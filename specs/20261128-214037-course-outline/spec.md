@@ -22,7 +22,7 @@ Resolved without asking, using the recommended defaults (non-interactive run). E
 - Q: How many cards does a page show, and where does paging appear? → A: My Learning shows the 12 most recently active courses per tab, with a "Show more" button that adds the next 12. The signed-in home looks the same as today: the course last active in, plus up to 3 other courses in progress.
 - Q: Must the tab counts ("In progress (n)", "Completed (n)") stay exact when the list is paged? → A: Yes. They count every enrolment, not only the cards loaded so far.
 - Q: What scale must a deployment handle on day one? → A: A learner with 150 courses, each with up to 100 lessons and 500 content items. The work for a page must not grow beyond that, and nothing in the design may stop at a lower number.
-- Q: What does a card show for a course whose outline isn't ready yet (moments after a change, or before an operator has built outlines for existing courses)? → A: The card still appears, with the course's title, image and progress, and a "Go to course" link to the course page in place of "Continue: <lesson>". The page never fails because one course's outline is missing.
+- Q: What does a card show for a course whose outline isn't ready yet (moments after a change, or before an operator has built outlines for existing courses)? → A: The card still appears, with the course's title, image and progress, and its "Continue" button opens the course's home page instead of a lesson, as a card with no next lesson does today. The page never fails because one course's outline is missing.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -85,12 +85,12 @@ An operator runs Discava for an organisation whose learners take many long cours
 
 ### Edge Cases
 
-- **An outline isn't ready yet** (a change moments ago, or an upgraded deployment before the one-off step): the card appears with title, image and progress and a "Go to course" link; the page doesn't fail.
+- **An outline isn't ready yet** (a change moments ago, or an upgraded deployment before the one-off step): the card appears with title, image and progress, and "Continue" opens the course's home page; the page doesn't fail.
 - **Two instructors change the same course at once**, or changes arrive out of order: the outline always ends up matching the course as it is after the last change.
 - **A course is archived**: its cards stay, marked as today. A draft course, or one that no longer exists, never appears.
 - **A learner's activity changes while they page through** (they finish a lesson in another tab): within one viewing no course appears twice; the moved course takes its new place on the next visit.
 - **A course has no visible lesson left**: the card shows no next lesson ("Review" if completed), as today.
-- **A lesson with no visible items**: skipped when choosing the next lesson, as today.
+- **A lesson with no visible items**: chosen as the next lesson if it is the first unfinished one, as today; this feature doesn't change which lesson is next.
 - **A very large course** (100 lessons, 500 items): its outline stays well within what one stored record can hold, so outlines never fail to build because of course size.
 - **A learner with no enrolments**: the empty states are unchanged.
 - **The outline rebuild fails** (a fault in the background process): the change is retried, failures go to the platform's failure queue with an alarm, as for other background work, and the cards show the last good outline until it succeeds.
