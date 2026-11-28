@@ -12,6 +12,18 @@
 
 **Design page**: [`design/progress-and-completion`](../../docs/src/content/docs/en/design/progress-and-completion.mdx) ("Reading progress" gains the outline and paging)
 
+## Clarifications
+
+### Session 2026-11-28
+
+Resolved without asking, using the recommended defaults (non-interactive run). Each is listed again under "Decisions to confirm" in the pull request.
+
+- Q: How soon after an instructor changes a course must a learner's cards show it? → A: Within one minute. Cards may lag a change by seconds, as course progress already does after a completion. A change is never lost.
+- Q: How many cards does a page show, and where does paging appear? → A: My Learning shows the 12 most recently active courses per tab, with a "Show more" button that adds the next 12. The signed-in home looks the same as today: the course last active in, plus up to 3 other courses in progress.
+- Q: Must the tab counts ("In progress (n)", "Completed (n)") stay exact when the list is paged? → A: Yes. They count every enrolment, not only the cards loaded so far.
+- Q: What scale must a deployment handle on day one? → A: A learner with 150 courses, each with up to 100 lessons and 500 content items. The work for a page must not grow beyond that, and nothing in the design may stop at a lower number.
+- Q: What does a card show for a course whose outline isn't ready yet (moments after a change, or before an operator has built outlines for existing courses)? → A: The card still appears, with the course's title, image and progress, and a "Go to course" link to the course page in place of "Continue: <lesson>". The page never fails because one course's outline is missing.
+
 ## User Scenarios & Testing *(mandatory)*
 
 My Learning and the signed-in home are where a learner picks up where they left off. Today each visit rebuilds every course card from scratch: for every course the learner is enrolled in, the platform reads that course's whole curriculum, every module, lesson and content item, including their content, all at once. The cost grows with the number of courses times the size of each one. A learner with 94 courses on `discava-development` already gets an error every time (#1130). Discava is deployed by other people for schools and companies, where long courses and learners with many of them are normal, and the operators of those deployments can't change how the page reads its data.
