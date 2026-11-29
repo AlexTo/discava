@@ -363,6 +363,18 @@ describe('settleOrderPaid', () => {
     },
   );
 
+  it('reports already-settled when the enrolment names this order', async () => {
+    const { fake } = setup();
+    fake.put('order', order());
+    fake.put('enrolment', {
+      courseId: 'course-1',
+      userId: 'user-1',
+      status: 'active',
+      orderId: 'order-1',
+    });
+    expect(await settle(fake)).toEqual({ result: 'already-settled' });
+  });
+
   it.each(['draft', 'archived', undefined])(
     'reports a course that is %s as unavailable',
     async (status) => {
@@ -549,6 +561,24 @@ describe('refundOrder', () => {
     ).toBe('active');
     await at('2026-11-19T00:07:00.000Z');
     expect(fake.row('order', { orderId: 'order-1' })?.status).toBe('refunded');
+  });
+
+  it('refunds in full a paid order whose enrolment does not name it, leaving the enrolment', async () => {
+    const { fake } = setup();
+    fake.put('order', paid({ refundFailedAt: NOW }));
+    fake.put('enrolment', {
+      courseId: 'course-1',
+      userId: 'user-1',
+      status: 'active',
+    });
+    await refund(fake, 1999);
+    expect(fake.row('order', { orderId: 'order-1' })).toMatchObject({
+      status: 'refunded',
+      refundedAmount: 1999,
+    });
+    expect(
+      fake.row('enrolment', { courseId: 'course-1', userId: 'user-1' })?.status,
+    ).toBe('active');
   });
 
   it('refunds in full: the order and the enrolment end together', async () => {
@@ -1772,6 +1802,26 @@ describe('reverseRefund', () => {
       orderId: 'order-2',
     });
   });
+
+  it.each(['active', 'completed'])(
+    'marks an order whose course the student now holds for free (%s), leaving the enrolment',
+    async (status) => {
+      const { fake } = setup();
+      fake.put('order', refunded());
+      fake.put('enrolment', {
+        courseId: 'course-1',
+        userId: 'user-1',
+        status,
+      });
+      await expect(reverse(fake)).resolves.toBe('repurchased');
+      expect(fake.row('order', { orderId: 'order-1' })).toMatchObject({
+        status: 'refunded',
+        refundedAmount: 1999,
+        refundFailedAt: LATER,
+      });
+      expect(fake.row('enrolment', key)).toMatchObject({ status });
+    },
+  );
 
   it('marks an order bought again only once', async () => {
     const { fake } = setup();
