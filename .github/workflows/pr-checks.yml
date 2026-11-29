@@ -155,6 +155,39 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           GH_TOKEN: ${{ github.token }}
 
+  # Every portal route has a step in packages/e2e's phone-width.e2e.ts, or an
+  # entry in the allow list beside the check with the reason it has none
+  # (packages/websites/CLAUDE.md asks for the step). It runs when a portal's
+  # routeTree.gen.ts, that scenario or the check itself changes.
+  phone-width-coverage:
+    name: Phone-width coverage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check whether a route or the phone-width scenario changed
+        id: changed
+        uses: ./.github/actions/changed-paths
+        with:
+          paths: |
+            packages/websites/*/src/routeTree.gen.ts
+            packages/e2e/src/scenarios/phone-width.e2e.ts
+            packages/tooling/agent/src/phone-width-coverage
+
+      - uses: ./.github/actions/init-monorepo
+        if: steps.changed.outputs.changed == 'true'
+        with:
+          setup-uv: "false"
+          set-nx-shas: "false"
+
+      - name: Check the routes
+        if: steps.changed.outputs.changed == 'true'
+        run: pnpm nx run @discava/tooling-agent:phone-width-coverage
+
   # End-to-end tests (#3): Playwright drives the portals in Chromium against
   # the whole local stack, which it starts with `pnpm dev` (DynamoDB local,
   # S3Mock and the local OIDC server in Docker; no AWS). Only when something
