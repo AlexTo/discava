@@ -146,8 +146,8 @@ function PreviewFile({
         <ItemMedia variant="icon">
           <Paperclip />
         </ItemMedia>
-        <ItemContent>
-          <ItemTitle>{item.fileName}</ItemTitle>
+        <ItemContent className="min-w-0 break-words">
+          <ItemTitle className="min-w-0 break-all">{item.fileName}</ItemTitle>
           <ItemDescription>
             {fileKind(item.fileName)} · {formatFileSize(item.fileSize)}
           </ItemDescription>
