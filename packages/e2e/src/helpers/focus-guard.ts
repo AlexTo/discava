@@ -52,9 +52,34 @@ const installFocusWatcher = (report: string) => {
       });
       token++;
     };
-    // Once for the synchronous re-render, once for a request that settles.
-    requestAnimationFrame(() => setTimeout(check, 250));
-    setTimeout(check, 1500);
+    // Settled: the DOM has been quiet for a moment and nothing is animating
+    // (a closing dialog hands focus back only when its exit animation ends).
+    // A request still running counts as settled once the page stops changing.
+    const QUIET = 400;
+    const LIMIT = 5000;
+    const started = performance.now();
+    let timer = 0;
+    const observer = new MutationObserver(() => arm());
+    const arm = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (
+          document.getAnimations().some((a) => a.playState === 'running') &&
+          performance.now() - started < LIMIT
+        ) {
+          arm();
+          return;
+        }
+        observer.disconnect();
+        check();
+      }, QUIET);
+    };
+    observer.observe(document, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+    arm();
   };
   document.addEventListener(
     'click',

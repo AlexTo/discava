@@ -85,7 +85,7 @@ After every scenario, the core table must still keep the rules in `@discava/core
 
 ## Focus guard
 
-`test` also merges in `focus-guard.ts`: after each scenario, no key press (Enter, Space, Escape, Delete, Backspace) or click on a focusable element may have left focus on `<body>` once the page settled (about a quarter of a second, and again after 1.5 seconds). Navigations (where `RouteAnnouncer` moves focus), clicks on the page background and keys pressed while focus was already on `<body>` don't count. A failure lists each action, the element and the URL. While a known case is tracked, opt out with an annotation naming its issue:
+`test` also merges in `focus-guard.ts`: after each scenario, no key press (Enter, Space, Escape, Delete, Backspace) or click on a focusable element may have left focus on `<body>` once the page settled (the DOM quiet for 400 ms and nothing animating, at most 5 seconds). Navigations (where `RouteAnnouncer` moves focus), clicks on the page background and keys pressed while focus was already on `<body>` don't count. A failure lists each action, the element and the URL. While a known case is tracked, opt out with an annotation naming its issue:
 
 ```ts
 test('removes a row', { annotation: { type: 'known-focus-loss', description: '#1310' } }, async ({ page }) => {
