@@ -1161,7 +1161,7 @@ test('the Coupons page and its dialogs fit a phone', async ({ page }) => {
   await page.getByLabel('Price', { exact: true }).fill('20');
   await page.getByRole('button', { name: 'Save price' }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Coupons' }).click();
+  await page.getByRole('link', { name: 'Coupons', exact: true }).click();
   await expect(page.getByText('No codes yet')).toBeVisible();
 
   await test.step('the empty page fits', async () => {
