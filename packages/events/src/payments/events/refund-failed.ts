@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import {
+  correctRefundedAmount,
   markRefundFailed,
   publishNotification,
   reverseRefund,
@@ -13,8 +14,10 @@ import type { WebhookDeps } from '../webhook-deps.js';
 /**
  * `refund.failed`, or `charge.refund.updated` with `status: failed`: records
  * on the order its payment intent names that the refund failed. An order still
- * `paid` only gets `refundFailedAt` (`markRefundFailed`, which leaves an order
- * with no request alone). An order `charge.refunded` already moved to
+ * `paid` gets `refundedAmount` set to what the charge says is still refunded
+ * (`correctRefundedAmount`, so a failed operator refund is not counted when
+ * the student asks), and `refundFailedAt` (`markRefundFailed`, which leaves an
+ * order with no request alone). An order `charge.refunded` already moved to
  * `refunded` is undone by `reverseRefund`: it is `paid` again and the
  * enrolment is restored, and the student is told (the notification's key is
  * the order, so a repeat is a duplicate). If the student bought the course
@@ -58,10 +61,24 @@ export const handleRefundFailed = async (
     return;
   }
   const now = deps.now();
-  const outcome =
-    order.status === 'refunded'
-      ? await reverseRefund({ coreTable, order, now })
-      : (await markRefundFailed({ coreTable, order, now })) && 'marked';
+  let outcome: Awaited<ReturnType<typeof reverseRefund>> | 'marked';
+  if (order.status === 'refunded') {
+    outcome = await reverseRefund({ coreTable, order, now });
+  } else {
+    const chargeId =
+      typeof refund.charge === 'string' ? refund.charge : refund.charge?.id;
+    const charge = chargeId
+      ? await deps.withStripe((stripe) => stripe.charges.retrieve(chargeId))
+      : undefined;
+    if (charge) {
+      await correctRefundedAmount({
+        coreTable,
+        order,
+        refundedTotal: charge.amount_refunded,
+      });
+    }
+    outcome = (await markRefundFailed({ coreTable, order, now })) && 'marked';
+  }
   if (!outcome) return;
   if (outcome !== 'marked') {
     // A publish error is not caught: the delivery fails and Stripe redelivers.

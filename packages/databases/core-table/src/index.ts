@@ -408,6 +408,7 @@ export {
   CHECKOUT_REUSE_MARGIN_SECONDS,
   CHECKOUT_TTL_SECONDS,
   CheckoutStartCancelledError,
+  correctRefundedAmount,
   EnrolmentPaidForError,
   expireOrder,
   expireOrderWrites,

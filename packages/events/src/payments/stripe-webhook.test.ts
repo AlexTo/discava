@@ -61,6 +61,12 @@ vi.mock('@discava/core-table', () => ({
       current.refundedAmount = refundedTotal;
     }
   }),
+  correctRefundedAmount: vi.fn(async ({ order, refundedTotal }: any) => {
+    const current = state.orders.get(order.orderId);
+    if (current.status !== 'paid') return false;
+    current.refundedAmount = refundedTotal || undefined;
+    return true;
+  }),
   markRefundFailed: vi.fn(async ({ order, now }: any) => {
     const current = state.orders.get(order.orderId);
     if (current.status === 'paid' && current.refundRequestedAt) {
@@ -125,6 +131,7 @@ import type { WebhookDeps } from './webhook-deps.js';
 
 const refunds = { create: vi.fn() };
 const paymentIntents = { retrieve: vi.fn() };
+const charges = { retrieve: vi.fn() };
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const deps: WebhookDeps = {
   getCoreTable: async () =>
@@ -140,7 +147,7 @@ const deps: WebhookDeps = {
         },
       },
     }) as any,
-  withStripe: async (call) => call({ refunds, paymentIntents } as any),
+  withStripe: async (call) => call({ refunds, paymentIntents, charges } as any),
   now: () => '2026-11-19T09:00:00.000Z',
   logger,
 };
@@ -190,6 +197,7 @@ beforeEach(() => {
   state.notifications = new Map();
   state.publishError = false;
   refunds.create.mockResolvedValue({ id: 're_1' });
+  charges.retrieve.mockResolvedValue({ id: 'ch_1', amount_refunded: 0 });
   paymentIntents.retrieve.mockResolvedValue({
     id: 'pi_1',
     metadata: { orderId: 'o1' },
@@ -581,6 +589,7 @@ describe('a failed refund', () => {
           id: 're_1',
           object: 'refund',
           payment_intent: 'pi_1',
+          charge: 'ch_1',
           status,
         },
       },
@@ -605,6 +614,31 @@ describe('a failed refund', () => {
       });
     },
   );
+
+  it('drops a failed operator refund from refundedAmount, once however often it is delivered', async () => {
+    state.orders.set('o1', {
+      ...order(),
+      status: 'paid',
+      paymentIntentId: 'pi_1',
+      refundedAmount: 500,
+    });
+    await send(failedEvent('refund.failed'));
+    await send(failedEvent('refund.failed'));
+    expect(charges.retrieve).toHaveBeenCalledWith('ch_1');
+    expect(state.orders.get('o1').refundedAmount).toBeUndefined();
+  });
+
+  it('keeps what Stripe still reports as refunded', async () => {
+    state.orders.set('o1', {
+      ...order(),
+      status: 'paid',
+      paymentIntentId: 'pi_1',
+      refundedAmount: 800,
+    });
+    charges.retrieve.mockResolvedValue({ id: 'ch_1', amount_refunded: 300 });
+    await send(failedEvent('refund.failed'));
+    expect(state.orders.get('o1').refundedAmount).toBe(300);
+  });
 
   it('logs the recorded failure once, not again after a no-op', async () => {
     await send(failedEvent('refund.failed'));
