@@ -39,7 +39,7 @@ import {
   searchTranscripts,
 } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/table-invariants.js';
-import { newUser, signIn, uniqueName } from '../helpers/users.js';
+import { longName, newUser, signIn, uniqueName } from '../helpers/users.js';
 import {
   openVideoQuestions,
   setVideoQuestionsViaApi,
@@ -58,7 +58,7 @@ import { waitForAnalytics } from '../helpers/wait-for-analytics.js';
 test.use({ viewport: PHONE });
 
 test('a lesson with long titles fits a phone', async ({ page }) => {
-  const title = uniqueName('E2E phone course');
+  const title = longName('E2E phone course');
   const instructor = await apiUser('Ivy', ['instructor', 'student']);
   const { lessonTitles } = await createLongTitledCourseViaApi(
     instructor,
@@ -122,9 +122,14 @@ test('a lesson with long titles fits a phone', async ({ page }) => {
 test('a course page with six section tabs fits a phone and scrolls its tabs', async ({
   page,
 }) => {
-  const title = uniqueName('E2E phone tabs course');
+  const title = longName('E2E phone tabs course');
   const instructor = await apiUser('Ivy', ['instructor']);
-  const { courseId } = await createPublishedCourseViaApi(instructor, title);
+  const { courseId } = await createPublishedCourseViaApi(
+    instructor,
+    title,
+    undefined,
+    { long: true },
+  );
   await setLandingViaApi(instructor, courseId, {
     learningOutcomes: ['Read a wide tab bar'],
     requirements: ['A phone'],
@@ -154,9 +159,11 @@ test('a course page with six section tabs fits a phone and scrolls its tabs', as
 test('search and the user menu work on a phone for an instructor-student', async ({
   page,
 }) => {
-  const title = uniqueName('E2E phone search course');
+  const title = longName('E2E phone search course');
   const instructor = await apiUser('Ivy', ['instructor', 'student']);
-  await createPublishedCourseViaApi(instructor, title);
+  await createPublishedCourseViaApi(instructor, title, undefined, {
+    long: true,
+  });
 
   await page.goto(PORTALS.student);
   await page.getByRole('link', { name: 'Sign in' }).click();
@@ -201,10 +208,15 @@ test('search and the user menu work on a phone for an instructor-student', async
 test('search results come first on a phone, with the filters collapsed', async ({
   page,
 }) => {
-  const title = uniqueName('E2E phone filter course');
+  const title = longName('E2E phone filter course');
   const instructor = await apiUser('Ivy', ['instructor']);
   const category = await createCategory(uniqueName('E2E phone category'));
-  const { courseId } = await createPublishedCourseViaApi(instructor, title);
+  const { courseId } = await createPublishedCourseViaApi(
+    instructor,
+    title,
+    undefined,
+    { long: true },
+  );
   await setCourseCatalogue(courseId, {
     categoryId: category.categoryId,
     level: 'beginner',
@@ -302,17 +314,19 @@ test('a long description does not make a tall card on a phone', async ({
 }) => {
   const scope = uniqueName('phonecards').toLowerCase();
   const instructor = await apiUser('Ivy', ['instructor']);
-  const longTitle = uniqueName('E2E phone long description');
-  const shortTitle = uniqueName('E2E phone short description');
+  const longTitle = longName('E2E phone long description');
+  const shortTitle = longName('E2E phone short description');
   const long = await createPublishedCourseViaApi(
     instructor,
     longTitle,
     'A long description of the course. '.repeat(15).slice(0, 500),
+    { long: true },
   );
   const short = await createPublishedCourseViaApi(
     instructor,
     shortTitle,
     'One line.',
+    { long: true },
   );
   await setCourseCatalogue(long.courseId, { tags: [scope] });
   await setCourseCatalogue(short.courseId, { tags: [scope] });
@@ -339,11 +353,14 @@ test('a long description does not make a tall card on a phone', async ({
 test('the caption languages card fits a phone and each checkbox is one target', async ({
   page,
 }) => {
-  const title = uniqueName('E2E phone caption course');
+  const title = longName('E2E phone caption course');
 
   await page.goto(`${PORTALS.instructor}/my-courses`);
   await signIn(page, newUser('Tess', ['instructor']));
-  await createCourse(page, { title, summary: 'A course for a phone.' });
+  await createCourse(page, {
+    title,
+    summary: `A course for a phone. ${'s'.repeat(70)}`,
+  });
   const card = page.getByRole('region', { name: 'Caption languages' });
   await expect(card.getByRole('checkbox').first()).toBeVisible();
 
@@ -375,7 +392,7 @@ test('the caption languages card fits a phone and each checkbox is one target', 
 test('transcript search results fit a phone, even for a 70-character word', async ({
   page,
 }) => {
-  const title = uniqueName('E2E phone transcript course');
+  const title = longName('E2E phone transcript course');
   const instructor = await apiUser('Ivy', ['instructor']);
   const video = await createCaptionedVideoViaApi(instructor, title);
   const word = uniqueName('nebula').replace(/[^a-z0-9]/gi, '');
@@ -431,21 +448,24 @@ test('a free preview lesson fits a phone and has its own title', async ({
 }) => {
   test.setTimeout(240_000);
   const instructor = await apiUser('Ivy', ['instructor']);
-  const title = uniqueName('E2E phone free preview');
-  const { courseId, open } = await createFreePreviewCourseViaApi(
+  const title = longName('E2E phone free preview');
+  const { courseId, open, openTitle } = await createFreePreviewCourseViaApi(
     instructor,
     title,
+    { long: true },
   );
 
   await page.goto(
     `${PORTALS.student}/learn/${courseId}/preview/${open.lessonId}`,
   );
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Open' }),
+    page.getByRole('heading', { level: 1, name: openTitle }),
   ).toBeVisible();
 
   await test.step('the page is titled lesson first, then course', async () => {
-    await expect(page).toHaveTitle(/^Open · .*E2E phone free preview/);
+    await expect(page).toHaveTitle(
+      new RegExp(`^${openTitle} · .*E2E phone free preview`),
+    );
   });
 
   await test.step('nothing scrolls sideways', async () => {
@@ -917,7 +937,12 @@ test('the instructor pages fit a phone with long content', async ({
   const instructor = await apiUserFor(ivy);
   const longWord = 'w'.repeat(70);
   const title = `${uniqueName('E2E phone pages')} ${longWord}`;
-  const course = await createPublishedCourseViaApi(instructor, title);
+  const course = await createPublishedCourseViaApi(
+    instructor,
+    title,
+    undefined,
+    { long: true },
+  );
   const { courseId } = course;
 
   // A lesson title and a quiz question with a 70-character word, the content
@@ -1029,8 +1054,13 @@ test('the instructor pages fit a phone with long content', async ({
 
   // A sale, so the earnings report draws its table: a student buys a priced
   // course of the instructor's on the local Stripe stand-in's hosted page.
-  const paidTitle = uniqueName('E2E phone paid');
-  const paid = await createPublishedCourseViaApi(instructor, paidTitle);
+  const paidTitle = longName('E2E phone paid');
+  const paid = await createPublishedCourseViaApi(
+    instructor,
+    paidTitle,
+    undefined,
+    { long: true },
+  );
   await instructor.instructor.course.setPrice.mutate({
     courseId: paid.courseId,
     priceAmount: 1999,

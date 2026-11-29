@@ -16,7 +16,7 @@ import {
 import type { AppRouter as InstructorApi } from '@discava/instructor-api';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import { SERVICES } from './portals.js';
-import { newUser, type Role } from './users.js';
+import { longName, newUser, type Role } from './users.js';
 import { THREE_SECOND_VIDEO } from './video.js';
 
 // Calling the APIs directly, as a portal would but without a browser, for
@@ -236,21 +236,24 @@ export const createPublishedCourseViaApi = async (
   instructor: ApiUser,
   title: string,
   description?: string,
+  { long = false }: { long?: boolean } = {},
 ) => {
   const api = instructor.instructor;
+  // Phone-width scenarios pass `long` so every title is a long one.
+  const name = (short: string) => (long ? longName(short) : short);
   const { courseId } = await api.course.create.mutate({ title, description });
   const { moduleId } = await api.module.create.mutate({
     courseId,
-    title: 'Module 1',
+    title: name('Module 1'),
   });
   const { lessonId } = await api.lesson.create.mutate({
     courseId,
     moduleId,
-    title: 'Lesson 1',
+    title: name('Lesson 1'),
   });
   const lesson = { courseId, moduleId, lessonId };
   const texts = [];
-  for (const title of ['Reading 1', 'Reading 2']) {
+  for (const title of [name('Reading 1'), name('Reading 2')]) {
     const { contentItemId } = await api.contentItem.createText.mutate({
       ...lesson,
       title,
@@ -260,7 +263,7 @@ export const createPublishedCourseViaApi = async (
   }
   const { contentItemId: quizId } = await api.contentItem.createQuiz.mutate({
     ...lesson,
-    title: 'Check',
+    title: name('Check'),
     questions: [
       {
         questionId: 'q1',

@@ -54,6 +54,12 @@ export const newUser = (givenName: string, roles: Role[]): NewUser => {
 // find each other's (or your local) data.
 export const uniqueName = (label: string) => `${label} ${uniqueSuffix()}`;
 
+// A unique name of about 90 characters that holds one 70-character word with
+// no spaces, for phone-width scenarios: a page that does not wrap or shrink
+// such text (no `break-words` / `min-w-0`) scrolls sideways at 375px.
+export const longName = (label: string) =>
+  `${uniqueName(label)} ${'w'.repeat(70)}`;
+
 // Signs in on the local OIDC page, which the portal has just sent the page to,
 // and waits to be back on the portal.
 export const signIn = async (page: Page, user: User) => {
