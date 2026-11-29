@@ -11,7 +11,7 @@ import { myEnrolments } from './my-enrolments.js';
 // Per course: its record and curriculum, from which its outline is built.
 // Per user: enrolments, progress and
 // completions.
-const { db, queries, inFlight, batchCalls } = vi.hoisted(() => ({
+const { db, queries, inFlight, batchCalls, returned } = vi.hoisted(() => ({
   db: {
     courses: {} as Record<string, any>,
     modules: {} as Record<string, any[]>,
@@ -27,6 +27,8 @@ const { db, queries, inFlight, batchCalls } = vi.hoisted(() => ({
     unprocessedAlways: [] as string[],
   },
   inFlight: { now: 0, peak: 0 },
+  // The stored size of everything the course reads returned, in bytes.
+  returned: { bytes: 0 },
   batchCalls: [] as { entity: string; keys: string[] }[],
   queries: [] as { entity: string; key: Record<string, unknown> }[],
 }));
@@ -40,7 +42,9 @@ const query = (entity: string, rows: (key: any) => any[]) => ({
         inFlight.peak = Math.max(inFlight.peak, inFlight.now);
         await new Promise((resolve) => setTimeout(resolve, 1));
         inFlight.now--;
-        return { data: rows(key) };
+        const data = rows(key);
+        returned.bytes += JSON.stringify(data).length;
+        return { data };
       }),
     }),
   },
@@ -60,12 +64,14 @@ const batchGet = (
         ...(first ? db.unprocessedOnce : []),
       ]);
       first = false;
+      const data = keys
+        .filter(({ courseId }) => !held.has(courseId))
+        .map(({ courseId }) => read(courseId))
+        .filter((record) => record !== undefined)
+        .reverse();
+      returned.bytes += JSON.stringify(data).length;
       return {
-        data: keys
-          .filter(({ courseId }) => !held.has(courseId))
-          .map(({ courseId }) => read(courseId))
-          .filter((record) => record !== undefined)
-          .reverse(),
+        data,
         unprocessed: keys.filter(({ courseId }) => held.has(courseId)),
       };
     },
@@ -81,7 +87,10 @@ vi.mock('@discava/core-table', async (importOriginal) => ({
           byUser: () => ({ go: async () => ({ data: db.enrolments }) }),
         },
       },
-      progress: query('progress', () => db.progress),
+      // Rows that name a course are only returned for it, as the real query does.
+      progress: query('progress', ({ courseId }) =>
+        db.progress.filter((row) => !row.courseId || row.courseId === courseId),
+      ),
       course: {
         get: batchGet('course', (courseId) => db.courses[courseId]),
       },
@@ -186,8 +195,13 @@ const enrol = (courseId: string, overrides: Record<string, unknown> = {}) =>
     ...overrides,
   });
 
-const completeLesson = (lessonId: string) =>
-  db.progress.push({ userId: USER_SUB, lessonId, status: 'completed' });
+const completeLesson = (lessonId: string, courseId?: string) =>
+  db.progress.push({
+    userId: USER_SUB,
+    courseId,
+    lessonId,
+    status: 'completed',
+  });
 
 beforeEach(() => {
   for (const key of [
@@ -208,6 +222,7 @@ beforeEach(() => {
   batchCalls.length = 0;
   inFlight.now = 0;
   inFlight.peak = 0;
+  returned.bytes = 0;
 });
 
 describe('course.myEnrolments', () => {
@@ -525,6 +540,121 @@ describe('course.myEnrolments', () => {
 
       expect(ids(second)).toEqual(['c02']);
       expect([...ids(first), ...ids(second)]).toEqual(['c00', 'c01', 'c02']);
+    });
+  });
+
+  describe('cost of a page', () => {
+    // Every course is the same size, so only the number of enrolments differs.
+    const enrolMany = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        const courseId = `c${String(i).padStart(3, '0')}`;
+        addCourse(courseId);
+        enrol(courseId, {
+          // Newest first in id order, so the first page is the same courses.
+          lastActivityAt: new Date(
+            Date.UTC(2026, 9, 1) - i * 1000,
+          ).toISOString(),
+        });
+        completeLesson(`${courseId}-l1`, courseId);
+        db.completions[courseId] = [{ contentItemId: `${courseId}-l1-item` }];
+      }
+    };
+    // The requests a page makes, apart from A1 (the enrolment list).
+    const requests = () => [
+      ...queries.map(({ entity, key }) => `${entity} ${JSON.stringify(key)}`),
+      ...batchCalls.map(
+        ({ entity, keys }) => `${entity} ${[...keys].sort().join(',')}`,
+      ),
+    ];
+
+    it('makes the same requests for 12 enrolments as for 150', async () => {
+      enrolMany(12);
+      await call();
+      const small = requests().sort();
+      const smallBytes = returned.bytes;
+
+      queries.length = 0;
+      batchCalls.length = 0;
+      returned.bytes = 0;
+      db.enrolments = [];
+      db.progress = [];
+      enrolMany(150);
+      await call();
+
+      expect(small.length).toBeGreaterThan(0);
+      expect(requests().sort()).toEqual(small);
+      expect(returned.bytes).toBe(smallBytes);
+    });
+
+    // A course of `itemCount` text items with 4 KB bodies: 5 items to a
+    // lesson, 5 lessons to a module.
+    const addLargeCourse = (courseId: string, itemCount: number) => {
+      const lessonCount = Math.ceil(itemCount / 5);
+      db.courses[courseId] = {
+        courseId,
+        title: `Course ${courseId}`,
+        status: 'published',
+      };
+      db.modules[courseId] = Array.from(
+        { length: Math.ceil(lessonCount / 5) },
+        (_, m) => ({
+          moduleId: `${courseId}-m${m}`,
+          title: `Module ${m}`,
+          order: m,
+          ...shown,
+        }),
+      );
+      db.lessons[courseId] = Array.from({ length: lessonCount }, (_, l) => ({
+        moduleId: `${courseId}-m${Math.floor(l / 5)}`,
+        lessonId: `${courseId}-l${l}`,
+        title: `Lesson ${l}`,
+        order: l,
+        ...shown,
+      }));
+      db.items[courseId] = Array.from({ length: itemCount }, (_, i) => ({
+        moduleId: `${courseId}-m${Math.floor(i / 25)}`,
+        lessonId: `${courseId}-l${Math.floor(i / 5)}`,
+        contentItemId: `${courseId}-i${i}`,
+        title: `Item ${i}`,
+        order: i,
+        body: 'x'.repeat(4096),
+        ...shown,
+      }));
+    };
+    const readPage = async (itemCount: number) => {
+      db.courses = {};
+      db.enrolments = [];
+      db.progress = [];
+      returned.bytes = 0;
+      for (let i = 0; i < 12; i++) {
+        const courseId = `big${i}`;
+        addLargeCourse(courseId, itemCount);
+        enrol(courseId, {
+          lastActivityAt: new Date(
+            Date.UTC(2026, 9, 1) - i * 1000,
+          ).toISOString(),
+        });
+        completeLesson(`${courseId}-l0`, courseId);
+        db.completions[courseId] = [{ contentItemId: `${courseId}-i0` }];
+      }
+      await call();
+      return returned.bytes;
+    };
+
+    it('reads about as much for a 500-item course as for a 20-item one', async () => {
+      const small = await readPage(20);
+      const large = await readPage(500);
+      const curriculum = JSON.stringify([
+        db.modules.big0,
+        db.lessons.big0,
+        db.items.big0,
+      ]).length;
+
+      // What the outlines add, per course, is a small part of the curriculum
+      // the page used to read (spec SC-002).
+      expect(curriculum).toBeGreaterThan(2_000_000);
+      expect((large - small) / 12).toBeLessThan(curriculum * 0.1);
+      expect(queries.map(({ entity }) => entity)).not.toContain('contentItem');
     });
   });
 

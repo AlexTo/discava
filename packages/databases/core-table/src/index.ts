@@ -39,6 +39,7 @@ export {
   diffContributions,
   type ExpectedAggregate,
   type FunnelTask,
+  funnelContributions,
   funnelTasksOfChange,
   type Member,
   mergeCounts,
@@ -370,6 +371,7 @@ export {
 export {
   checkAnalyticsMatchesRecords,
   checkTableInvariants,
+  emptyTableSnapshot,
   INVARIANTS,
   type InvariantName,
   type InvariantViolation,

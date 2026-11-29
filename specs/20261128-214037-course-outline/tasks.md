@@ -199,8 +199,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Independent test**: the read-count test passes for 12 and 150 enrolments and for 20- and 500-item courses. On `discava-development`, the backfill builds every outline, and the seeded learner's pages load in under 3 s (spec US3, SC-001, SC-002, SC-005).
 
-- [ ] T020 [US3] Test first, in `packages/apis/core-api/src/procedures/my-enrolments.test.ts`: a fake table that records every request and the stored size of every item it returns. It asserts that the first page for 12 and for 150 enrolments of equal courses makes the same requests apart from A1's pages. The bytes returned by A2 to A5 for courses of 20 and of 500 items (4 KB bodies) differ only by the outlines' sizes, under 10% of the 500-item course's curriculum size (spec SC-002, FR-008).
-- [ ] T021 [P] [US3] Test first, then add `packages/tooling/deploy/src/learning/seed-my-learning-load.ts` and its `seed-my-learning-load` target, per research R-10:
+- [x] T020 [US3] Test first, in `packages/apis/core-api/src/procedures/my-enrolments.test.ts`: a fake table that records every request and the stored size of every item it returns. It asserts that the first page for 12 and for 150 enrolments of equal courses makes the same requests apart from A1's pages. The bytes returned by A2 to A5 for courses of 20 and of 500 items (4 KB bodies) differ only by the outlines' sizes, under 10% of the 500-item course's curriculum size (spec SC-002, FR-008).
+- [x] T021 [P] [US3] Test first, then add `packages/tooling/deploy/src/learning/seed-my-learning-load.ts` and its `seed-my-learning-load` target, per research R-10:
   - `--user <sub>` and `--clean`; the table comes from `DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME` with AWS credentials in the environment, as for `rebuild-analytics`, and the script refuses to run without it, or when the table name contains `production`;
   - it writes 150 published courses (ID prefix `load-`) of 20 modules, 100 lessons and 500 text items with 4 KB bodies, plus a `courseInstructor` for a seeded instructor;
   - it writes enrolments for the user, with `lastActivityAt` spread over 150 days, and for 30 of them every item completion and lesson progress record of a completed course, with `progressPercent` 100 and `completedAt`, so `progress-matches-completions` and the other invariants still hold on the stage;
@@ -210,7 +210,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   The seeded courses are published, so search indexing adds them to the stage's public catalogue until `--clean` removes them; say so in the script's usage text. Tests for argument parsing and the refusals, that a seed passes `checkAllInvariants` on a fake table, and that `--clean` removes exactly what a seed wrote.
 
   The script writes curriculum, enrolment, completion and progress records directly from `tooling-deploy`, so the `Invariant coverage` PR check reports new writing packages. It is a load-test seeder for a development stage, run by hand and covered by the existing invariants, so the PR asks a maintainer for the `no-new-invariant` label and says why. Seeding 75,000 items through the APIs would take hours (research R-10).
-- [ ] T022 [US3] Add `seed-my-learning-load` to DEVELOPMENT.md beside `rebuild-course-outlines` (added in T009): what it seeds, that it needs a development stage's table, the catalogue side effect, and `--clean`.
+- [x] T022 [US3] Add `seed-my-learning-load` to DEVELOPMENT.md beside `rebuild-course-outlines` (added in T009): what it seeds, that it needs a development stage's table, the catalogue side effect, and `--clean`.
 - [ ] T023 [US3] (human) On `discava-development`, run quickstart.md "Deployed stage" steps 1 to 5. Record in the PR the backfill's count, and the median, p95 and maximum load times of My Learning and the home page over 100 loads each (SC-001), then clean up.
 
 ---
@@ -221,7 +221,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Goal**: the design pages describe how the feature works today.
 
-- [ ] T024 Update `docs/src/content/docs/en/design/progress-and-completion.mdx`, "Reading progress":
+- [x] T024 Update `docs/src/content/docs/en/design/progress-and-completion.mdx`, "Reading progress":
   - the outline: what it holds and where it lives;
   - how the `course-outline` feature keeps it current, the one-minute freshness, and what a card shows without one;
   - `myEnrolments`' paging, counts and reads;
@@ -229,8 +229,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the rebuild script.
 
   Add this spec to its "Spec" lines, and the design page to `spec.md`'s "Design page" line if it changed.
-- [ ] T025 [P] Add `course-outline` to the features table and diagram in `docs/src/content/docs/en/design/stream-event-router.mdx`: its queue, failure queue, filter, and what its handler skips.
-- [ ] T026 Run `pnpm nx affected --target build` and `pnpm nx run @discava/tooling-agent:validate-tasks`, tick every finished task in this file, and close #1272 from this PR.
+- [x] T025 [P] Add `course-outline` to the features table and diagram in `docs/src/content/docs/en/design/stream-event-router.mdx`: its queue, failure queue, filter, and what its handler skips.
+- [x] T026 Run `pnpm nx affected --target build` and `pnpm nx run @discava/tooling-agent:validate-tasks`, tick every finished task in this file, and close #1272 from this PR.
 
 ---
 
