@@ -993,6 +993,47 @@ export const readRefundLimits = async ({
 };
 
 /**
+ * Sets a `paid` order's `refundedAmount` to the total Stripe says is refunded,
+ * after a refund failed and took part of it back. At 0 the attribute is
+ * removed. Setting the total, not subtracting the failed amount, makes a
+ * redelivered failure a no-op. Conditioned on `status = paid`; a failed
+ * condition is not an error (the order moved meanwhile). Returns whether it
+ * wrote anything.
+ */
+export const correctRefundedAmount = async ({
+  coreTable,
+  order: named,
+  refundedTotal,
+}: {
+  coreTable: CoreTable;
+  order: Pick<OrderRecord, 'orderId'>;
+  refundedTotal: number;
+}): Promise<boolean> => {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const order = await get(coreTable, named.orderId);
+    if (!order) throw new NotFoundError();
+    if (order.status !== 'paid') return false;
+    if ((order.refundedAmount ?? 0) === refundedTotal) return false;
+    const patch = coreTable.entities.order.patch({ orderId: order.orderId });
+    try {
+      await (refundedTotal > 0
+        ? patch.set({ refundedAmount: refundedTotal })
+        : patch.remove(['refundedAmount'])
+      )
+        .where(
+          (attr, op) =>
+            `${op.eq(attr.status, 'paid')} AND ${order.refundedAmount === undefined ? op.notExists(attr.refundedAmount) : op.eq(attr.refundedAmount, order.refundedAmount)}`,
+        )
+        .go();
+      return true;
+    } catch (error) {
+      if (!isConditionalFailure(error)) throw error;
+    }
+  }
+  throw new Error('Could not correct the refunded amount; try again');
+};
+
+/**
  * Records that Stripe reported the student's requested refund as failed.
  * Conditioned on `status = paid` and a refund having been requested; a failed
  * condition is not an error (the order was refunded meanwhile, or no request

@@ -739,7 +739,13 @@ describe('fail-next-refund control', () => {
     expect(events[1].data.object).toMatchObject({
       payment_intent: session.payment_intent,
       status: 'failed',
+      charge: (events[0].data.object as { id: string }).id,
     });
+    // The charge the failure names no longer counts the failed refund.
+    const charge = await stripe.charges.retrieve(
+      (events[1].data.object as { charge: string }).charge,
+    );
+    expect(charge.amount_refunded).toBe(0);
     const listed = await request('/stripe/test/refunds', {
       method: 'POST',
       body: JSON.stringify({ sessionId: session.id }),
@@ -754,6 +760,45 @@ describe('fail-next-refund control', () => {
     await vi.waitFor(() =>
       expect(JSON.parse(hook.deliveries[0].body).type).toBe('charge.refunded'),
     );
+  });
+
+  it("applies to an operator's refund too, leaving the charge as it was", async () => {
+    const hook = await receiver();
+    const { stripe, session } = await paid(hook.url);
+    await request('/stripe/test/fail-next-refund', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId: session.id }),
+    });
+    await request('/stripe/test/refund', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId: session.id, amount: 500 }),
+    });
+    await vi.waitFor(
+      async () => {
+        const listed = await request('/stripe/test/refunds', {
+          method: 'POST',
+          body: JSON.stringify({ sessionId: session.id }),
+        });
+        expect(listed.body.refunds).toEqual([]);
+      },
+      { timeout: 5_000 },
+    );
+    const charge = await stripe.charges.retrieve(
+      `ch_${(session.payment_intent as string).slice(3)}`,
+    );
+    expect(charge.amount_refunded).toBe(0);
+  });
+
+  it('answers 404 for a charge of another account or an unknown one', async () => {
+    const hook = await receiver();
+    const { stripe, session } = await paid(hook.url);
+    const chargeId = `ch_${(session.payment_intent as string).slice(3)}`;
+    await expect(
+      stripeFor('sk_test_local_2').charges.retrieve(chargeId),
+    ).rejects.toMatchObject({ code: 'resource_missing' });
+    await expect(stripe.charges.retrieve('ch_nope')).rejects.toMatchObject({
+      code: 'resource_missing',
+    });
   });
 
   it('holds the next refund: accepted and announced, pending, never settled', async () => {
