@@ -83,6 +83,14 @@ Locally, each run leaves its users and courses behind. `pnpm nx run @discava/too
 
 After every scenario, the core table must still keep the rules in `@discava/core-table`'s `helpers/invariants/` (#57): every course has an instructor, quiz summaries agree with their attempts, progress matches completions, and so on. `test` from `table-invariants.ts` checks them automatically. A scenario fails if it leaves a violation that wasn't there when it started, so older local data can't fail a run. The check waits up to 30 seconds for the progress recalculation to catch up.
 
+## Focus guard
+
+`test` also merges in `focus-guard.ts`: after each scenario, no key press (Enter, Space, Escape, Delete, Backspace) or click on a focusable element may have left focus on `<body>` once the page settled (about a quarter of a second, and again after 1.5 seconds). Navigations (where `RouteAnnouncer` moves focus), clicks on the page background and keys pressed while focus was already on `<body>` don't count. A failure lists each action, the element and the URL. While a known case is tracked, opt out with an annotation naming its issue:
+
+```ts
+test('removes a row', { annotation: { type: 'known-focus-loss', description: '#1310' } }, async ({ page }) => {
+```
+
 When one fails, the message names the rule and the record. To check the whole local table yourself, with `pnpm dev` running:
 
 ```sh

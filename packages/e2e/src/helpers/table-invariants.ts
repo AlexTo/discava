@@ -9,7 +9,8 @@ import {
   loadTableSnapshot,
   violationId,
 } from '@discava/core-table';
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, mergeTests } from '@playwright/test';
+import { test as focusGuard } from './focus-guard.js';
 import { waitForAnalytics } from './wait-for-analytics.js';
 
 // The local table, as `pnpm dev`'s APIs see it.
@@ -26,7 +27,9 @@ const describe = ({ invariant, message, record }: InvariantViolation) =>
 // broke counts, so older local data can't fail a run. The progress
 // recalculation runs from the table's stream a few seconds after a change, so
 // the check waits for it to catch up.
-export const test = base.extend<{ tableInvariants: void }>({
+export const test = mergeTests(focusGuard, base).extend<{
+  tableInvariants: void;
+}>({
   tableInvariants: [
     async ({}, use, testInfo) => {
       const before = new Set((await findViolations()).map(violationId));
