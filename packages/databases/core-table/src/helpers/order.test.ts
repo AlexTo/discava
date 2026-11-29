@@ -12,6 +12,7 @@ import {
 import {
   attachCheckoutSession,
   CheckoutStartCancelledError,
+  correctRefundedAmount,
   EnrolmentPaidForError,
   expireOrder,
   expireOrderWrites,
@@ -363,6 +364,18 @@ describe('settleOrderPaid', () => {
     },
   );
 
+  it('reports already-settled when the enrolment names this order', async () => {
+    const { fake } = setup();
+    fake.put('order', order());
+    fake.put('enrolment', {
+      courseId: 'course-1',
+      userId: 'user-1',
+      status: 'active',
+      orderId: 'order-1',
+    });
+    expect(await settle(fake)).toEqual({ result: 'already-settled' });
+  });
+
   it.each(['draft', 'archived', undefined])(
     'reports a course that is %s as unavailable',
     async (status) => {
@@ -480,6 +493,30 @@ describe('expireOrder and refundUndeliverable', () => {
       });
     },
   );
+
+  it('reports whether it won the pending write', async () => {
+    const { fake } = setup();
+    fake.put('order', order());
+    const args = [fake.coreTable, { orderId: 'order-1' }] as const;
+    expect(await refundUndeliverable(...args, 'duplicate', LATER)).toBe(true);
+    expect(await refundUndeliverable(...args, 'duplicate', LATER)).toBe(false);
+  });
+
+  it('throws, rather than reporting a lost race, when the cancellation is not the order', async () => {
+    const { fake } = setup();
+    // No coupon rows to release, so the transaction cancels with the order
+    // still pending.
+    fake.put('order', order({ couponCode: 'SPRING-20' }));
+    await expect(
+      refundUndeliverable(
+        fake.coreTable,
+        { orderId: 'order-1' },
+        'duplicate',
+        LATER,
+      ),
+    ).rejects.toThrow();
+    expect(fake.row('order', { orderId: 'order-1' })?.status).toBe('pending');
+  });
 
   it('keeps an existing paidAt and does nothing the second time', async () => {
     const { fake } = setup();
@@ -1706,6 +1743,73 @@ describe('markRefundFailed', () => {
     expect(
       fake.row('order', { orderId: 'order-1' })?.refundFailedAt,
     ).toBeUndefined();
+  });
+});
+
+describe('correctRefundedAmount', () => {
+  const paid = (over: Partial<OrderRecord> = {}) =>
+    order({ status: 'paid', paidAt: NOW, paymentIntentId: 'pi', ...over });
+  const correct = (fake: ReturnType<typeof setup>['fake'], total: number) =>
+    correctRefundedAmount({
+      coreTable: fake.coreTable,
+      order: { orderId: 'order-1' },
+      refundedTotal: total,
+    });
+
+  it('lowers refundedAmount to the charge total, and again is a no-op', async () => {
+    const { fake } = setup();
+    fake.put('order', paid({ refundedAmount: 800 }));
+    await expect(correct(fake, 300)).resolves.toBe(true);
+    await expect(correct(fake, 300)).resolves.toBe(false);
+    expect(fake.row('order', { orderId: 'order-1' })?.refundedAmount).toBe(300);
+  });
+
+  it('removes refundedAmount at 0', async () => {
+    const { fake } = setup();
+    fake.put('order', paid({ refundedAmount: 500 }));
+    await expect(correct(fake, 0)).resolves.toBe(true);
+    await expect(correct(fake, 0)).resolves.toBe(false);
+    expect(
+      fake.row('order', { orderId: 'order-1' })?.refundedAmount,
+    ).toBeUndefined();
+  });
+
+  it('leaves an order that is not paid alone', async () => {
+    const { fake } = setup();
+    fake.put(
+      'order',
+      paid({
+        status: 'refunded',
+        refundedAmount: 1999,
+        refundReason: 'requested',
+      }),
+    );
+    await expect(correct(fake, 0)).resolves.toBe(false);
+    expect(fake.row('order', { orderId: 'order-1' })?.refundedAmount).toBe(
+      1999,
+    );
+  });
+
+  it('lets a later full refund end the order after the correction', async () => {
+    const { fake } = setup();
+    fake.put('order', paid({ refundedAmount: 500 }));
+    fake.put('enrolment', {
+      courseId: 'course-1',
+      userId: 'user-1',
+      status: 'active',
+      orderId: 'order-1',
+    });
+    await correct(fake, 0);
+    await refundOrder({
+      coreTable: fake.coreTable,
+      order: { orderId: 'order-1' },
+      refundedTotal: 1999,
+      now: LATER,
+    });
+    expect(fake.row('order', { orderId: 'order-1' })).toMatchObject({
+      status: 'refunded',
+      refundedAmount: 1999,
+    });
   });
 });
 

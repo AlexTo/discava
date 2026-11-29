@@ -61,6 +61,12 @@ vi.mock('@discava/core-table', () => ({
       current.refundedAmount = refundedTotal;
     }
   }),
+  correctRefundedAmount: vi.fn(async ({ order, refundedTotal }: any) => {
+    const current = state.orders.get(order.orderId);
+    if (current.status !== 'paid') return false;
+    current.refundedAmount = refundedTotal || undefined;
+    return true;
+  }),
   markRefundFailed: vi.fn(async ({ order, now }: any) => {
     const current = state.orders.get(order.orderId);
     if (current.status === 'paid' && current.refundRequestedAt) {
@@ -103,9 +109,9 @@ vi.mock('@discava/core-table', () => ({
   }),
   refundUndeliverable: vi.fn(async (_: unknown, order: any, reason: string) => {
     const current = state.orders.get(order.orderId);
-    if (current.status === 'pending') {
-      Object.assign(current, { status: 'refunded', refundReason: reason });
-    }
+    if (current.status !== 'pending') return false;
+    Object.assign(current, { status: 'refunded', refundReason: reason });
+    return true;
   }),
 }));
 
@@ -125,6 +131,7 @@ import type { WebhookDeps } from './webhook-deps.js';
 
 const refunds = { create: vi.fn() };
 const paymentIntents = { retrieve: vi.fn() };
+const charges = { retrieve: vi.fn() };
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const deps: WebhookDeps = {
   getCoreTable: async () =>
@@ -140,7 +147,7 @@ const deps: WebhookDeps = {
         },
       },
     }) as any,
-  withStripe: async (call) => call({ refunds, paymentIntents } as any),
+  withStripe: async (call) => call({ refunds, paymentIntents, charges } as any),
   now: () => '2026-11-19T09:00:00.000Z',
   logger,
 };
@@ -190,6 +197,7 @@ beforeEach(() => {
   state.notifications = new Map();
   state.publishError = false;
   refunds.create.mockResolvedValue({ id: 're_1' });
+  charges.retrieve.mockResolvedValue({ id: 'ch_1', amount_refunded: 0 });
   paymentIntents.retrieve.mockResolvedValue({
     id: 'pi_1',
     metadata: { orderId: 'o1' },
@@ -254,6 +262,40 @@ describe('checkout.session.completed', () => {
     },
   );
 
+  it('does not refund when another delivery settled the order first', async () => {
+    state.undeliverable = 'duplicate';
+    const { settleOrderPaid } = await import('@discava/core-table');
+    vi.mocked(settleOrderPaid).mockImplementationOnce(
+      async ({ order }: any) => {
+        Object.assign(state.orders.get(order.orderId), { status: 'paid' });
+        return { result: 'undeliverable', reason: 'duplicate' };
+      },
+    );
+    expect(await send(sessionEvent())).toEqual({ status: 200 });
+    expect(refunds.create).not.toHaveBeenCalled();
+    expect(state.orders.get('o1')?.status).toBe('paid');
+  });
+
+  it('treats a payment Stripe already refunded as refunded', async () => {
+    state.undeliverable = 'unavailable';
+    refunds.create.mockRejectedValueOnce(
+      Object.assign(new Error('already refunded'), {
+        code: 'charge_already_refunded',
+      }),
+    );
+    expect(await send(sessionEvent())).toEqual({ status: 200 });
+    expect(state.orders.get('o1')?.status).toBe('refunded');
+  });
+
+  it('retries the refund when Stripe failed after the order was recorded', async () => {
+    state.undeliverable = 'unavailable';
+    refunds.create.mockRejectedValueOnce(new Error('stripe down'));
+    expect(await send(sessionEvent())).toEqual({ status: 500 });
+    expect(state.orders.get('o1')?.status).toBe('refunded');
+    expect(await send(sessionEvent())).toEqual({ status: 200 });
+    expect(refunds.create).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ['amount', { amount_total: 100 }],
     ['currency', { currency: 'eur' }],
@@ -276,21 +318,53 @@ describe('checkout.session.completed', () => {
     expect(state.enrolments).toEqual([]);
     expect(logger.error).toHaveBeenCalled();
 
-    // A replay after the refund requests no second one.
+    // A replay repeats the refund request, which the idempotency key makes
+    // the same refund.
     expect(await send(body)).toEqual({ status: 200 });
-    expect(refunds.create).toHaveBeenCalledTimes(1);
+    expect(refunds.create).toHaveBeenCalledTimes(2);
+    expect(refunds.create).toHaveBeenLastCalledWith(
+      { payment_intent: 'pi_1' },
+      { idempotencyKey: 'refund-o1' },
+    );
   });
 
-  it('answers 500 and leaves the order pending when the mismatch refund fails, then the retry completes it', async () => {
+  it('answers 500 with the refund recorded when Stripe fails on a mismatch, then the retry completes it', async () => {
     const body = sessionEvent({ amount_total: 100 });
     refunds.create.mockRejectedValueOnce(new Error('stripe is down'));
     expect(await send(body)).toEqual({ status: 500 });
-    expect(state.orders.get('o1').status).toBe('pending');
+    expect(state.orders.get('o1').status).toBe('refunded');
     expect(await send(body)).toEqual({ status: 200 });
+    expect(refunds.create).toHaveBeenCalledTimes(2);
     expect(state.orders.get('o1')).toMatchObject({
       status: 'refunded',
       refundReason: 'mismatch',
     });
+  });
+
+  it('does not refund a mismatch twice when another delivery recorded it first', async () => {
+    const { refundUndeliverable } = await import('@discava/core-table');
+    vi.mocked(refundUndeliverable).mockImplementationOnce(
+      async (_: unknown, order: any) => {
+        Object.assign(state.orders.get(order.orderId), {
+          status: 'refunded',
+          refundReason: 'mismatch',
+        });
+        return false;
+      },
+    );
+    expect(await send(sessionEvent({ amount_total: 100 }))).toEqual({
+      status: 200,
+    });
+    expect(refunds.create).not.toHaveBeenCalled();
+  });
+
+  it('refunds nothing for a mismatch on an order that is already paid', async () => {
+    Object.assign(state.orders.get('o1'), { status: 'paid' });
+    expect(await send(sessionEvent({ amount_total: 100 }))).toEqual({
+      status: 200,
+    });
+    expect(refunds.create).not.toHaveBeenCalled();
+    expect(state.orders.get('o1').status).toBe('paid');
   });
 
   it('answers 500 on a table error and succeeds on the retry', async () => {
@@ -581,6 +655,7 @@ describe('a failed refund', () => {
           id: 're_1',
           object: 'refund',
           payment_intent: 'pi_1',
+          charge: 'ch_1',
           status,
         },
       },
@@ -605,6 +680,49 @@ describe('a failed refund', () => {
       });
     },
   );
+
+  it('drops a failed operator refund from refundedAmount, once however often it is delivered', async () => {
+    state.orders.set('o1', {
+      ...order(),
+      status: 'paid',
+      paymentIntentId: 'pi_1',
+      refundedAmount: 500,
+    });
+    await send(failedEvent('refund.failed'));
+    await send(failedEvent('refund.failed'));
+    expect(charges.retrieve).toHaveBeenCalledWith('ch_1');
+    expect(state.orders.get('o1').refundedAmount).toBeUndefined();
+  });
+
+  it('keeps refundedAmount and logs when the failed refund names no charge', async () => {
+    state.orders.set('o1', {
+      ...order(),
+      status: 'paid',
+      paymentIntentId: 'pi_1',
+      refundedAmount: 500,
+    });
+    const body = JSON.parse(failedEvent('refund.failed'));
+    body.data.object.charge = null;
+    await send(JSON.stringify(body));
+    expect(charges.retrieve).not.toHaveBeenCalled();
+    expect(state.orders.get('o1').refundedAmount).toBe(500);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Failed refund names no charge; refundedAmount kept',
+      expect.objectContaining({ orderId: 'o1' }),
+    );
+  });
+
+  it('keeps what Stripe still reports as refunded', async () => {
+    state.orders.set('o1', {
+      ...order(),
+      status: 'paid',
+      paymentIntentId: 'pi_1',
+      refundedAmount: 800,
+    });
+    charges.retrieve.mockResolvedValue({ id: 'ch_1', amount_refunded: 300 });
+    await send(failedEvent('refund.failed'));
+    expect(state.orders.get('o1').refundedAmount).toBe(300);
+  });
 
   it('logs the recorded failure once, not again after a no-op', async () => {
     await send(failedEvent('refund.failed'));

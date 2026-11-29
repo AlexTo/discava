@@ -93,6 +93,7 @@ Nested `CLAUDE.md` files hold the detail for the packages below that name one; C
 
 - Conventional Commits for commit and PR titles (enforced by commitlint via husky).
 - Biome (not ESLint/Prettier) formats and lints.
+- A change to what a user sees in a portal or `packages/common/shadcn` meets `packages/websites/CLAUDE.md`. That file is nested, so an agent that only loads the root `CLAUDE.md` must open it first.
 - Pre-commit runs `git-secrets` and `lint-staged`, and fails if either mutated the working tree. Stage the result and recommit.
 - A write that keeps a rule another API or handler relies on goes in a `core-table` helper every writer calls, with a check in `helpers/invariants/`. The details, and the `entity-writers` regeneration the `Invariant coverage` PR check needs, are in `packages/databases/core-table/CLAUDE.md`.
 - New business logic (tRPC procedures, entity access patterns) should ship with unit tests covering the main behavior and any invariants it's meant to enforce (authorization, transactional guarantees, etc.); `packages/apis/CLAUDE.md` has the pattern.

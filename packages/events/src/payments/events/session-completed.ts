@@ -25,13 +25,25 @@ const refund = async (
   if (!paymentIntentId) {
     throw new Error(`Order ${orderId} was paid with no payment intent`);
   }
-  await deps.withStripe((stripe) =>
-    stripe.refunds.create(
-      { payment_intent: paymentIntentId },
-      { idempotencyKey: `refund-${orderId}` },
-    ),
-  );
+  try {
+    await deps.withStripe((stripe) =>
+      stripe.refunds.create(
+        { payment_intent: paymentIntentId },
+        { idempotencyKey: `refund-${orderId}` },
+      ),
+    );
+  } catch (error) {
+    // The key expires after a day; a later repeat finds the money already back.
+    if ((error as { code?: string }).code === 'charge_already_refunded') return;
+    throw error;
+  }
 };
+
+// An order refunded because it couldn't be delivered, not at the student's request.
+const isUndeliverableRefund = (order: {
+  status: string;
+  refundReason?: string;
+}) => order.status === 'refunded' && order.refundReason !== 'requested';
 
 /**
  * `checkout.session.completed`: delivers a paid session's course, or refunds
@@ -78,9 +90,19 @@ export const handleSessionCompleted = async (
       receivedCurrency: session.currency,
     });
     if (order.status === 'pending') {
+      if (await refundUndeliverable(coreTable, order, 'mismatch', deps.now())) {
+        await refund(deps, orderId, paymentIntentId);
+      }
+    } else if (isUndeliverableRefund(order)) {
       await refund(deps, orderId, paymentIntentId);
-      await refundUndeliverable(coreTable, order, 'mismatch', deps.now());
     }
+    return;
+  }
+
+  // The refund was recorded but Stripe's call failed on a previous delivery;
+  // the key makes this the same refund.
+  if (isUndeliverableRefund(order)) {
+    await refund(deps, orderId, paymentIntentId);
     return;
   }
 
@@ -105,6 +127,9 @@ export const handleSessionCompleted = async (
     orderId,
     reason: settled.reason,
   });
-  await refund(deps, orderId, paymentIntentId);
-  await refundUndeliverable(coreTable, order, settled.reason, deps.now());
+  // The decision is recorded before money moves, and only the delivery that
+  // wins the conditional `pending` write refunds.
+  if (await refundUndeliverable(coreTable, order, settled.reason, deps.now())) {
+    await refund(deps, orderId, paymentIntentId);
+  }
 };
