@@ -28,6 +28,7 @@ import {
   Runtime,
   Tracing,
 } from 'aws-cdk-lib/aws-lambda';
+import type { CfnWebACL } from 'aws-cdk-lib/aws-wafv2';
 import { Construct } from 'constructs';
 import * as url from 'url';
 import {
@@ -52,6 +53,38 @@ type Operations = Procedures<AppRouter>;
 const PUBLIC: ReadonlySet<Operations> = new Set<Operations>(PUBLIC_OPERATIONS);
 // Has a throttle of its own, `publicSuggestThrottle`.
 const SUGGEST_OPERATION = 'course.publicSuggest' satisfies Operations;
+
+// What a visitor over the per-IP limit gets: tRPC's error shape, so the
+// portals show their "Too many requests" message and retry.
+const RATE_LIMITED_BODY_KEY = 'RateLimited';
+const RATE_LIMITED_BODY = JSON.stringify({
+  error: {
+    message: 'Too many requests. Wait a moment and try again.',
+    code: -32029,
+    data: { code: 'TOO_MANY_REQUESTS', httpStatus: 429 },
+  },
+});
+// WAF's rate-based rules count over a window of 60, 120, 300 or 600 seconds.
+const RATE_LIMIT_WINDOW_SECONDS = 300;
+
+/**
+ * Per-client-IP limits on the public operations, enforced by WAF (so only
+ * where `enableWaf` is on).
+ */
+export interface CoreApiPerIpRateLimit {
+  /**
+   * Requests one IP may make in 5 minutes to the public operations and routes
+   * other than `course.publicSuggest`. WAF's minimum is 10.
+   */
+  publicLimit: number;
+  /** The same, for `course.publicSuggest`. */
+  suggestLimit: number;
+  /**
+   * `count` only records what would be blocked (WAF metrics and logs); `block`
+   * answers 429.
+   */
+  mode: 'count' | 'block';
+}
 
 /**
  * Operations served by a dedicated function instead of the shared router,
@@ -186,6 +219,13 @@ export interface CoreApiProps<
    */
   publicSuggestThrottle?: ThrottleSettings;
   /**
+   * Per-client-IP limits on the public operations and public extra routes,
+   * as WAF rate-based rules. Needs `enableWaf`.
+   *
+   * @default none
+   */
+  publicPerIpRateLimit?: CoreApiPerIpRateLimit;
+  /**
    * Routes beside the router's operations. CORS is restricted like the rest
    * of the API's.
    *
@@ -193,6 +233,98 @@ export interface CoreApiProps<
    */
   extraRoutes?: readonly CoreApiExtraRoute[];
 }
+
+const pathMatch = (
+  searchString: string,
+  positionalConstraint: 'EXACTLY' | 'STARTS_WITH',
+): CfnWebACL.StatementProperty => ({
+  byteMatchStatement: {
+    searchString,
+    positionalConstraint,
+    fieldToMatch: { uriPath: {} },
+    textTransformations: [{ priority: 0, type: 'NONE' }],
+  },
+});
+
+/**
+ * The two rate-based rules, matched on the request path rather than on a
+ * missing `authorization` header, which a caller could add to dodge a rule.
+ * An extra route with a `{param}` matches on the path before it, e.g.
+ * `/unsubscribe/`.
+ */
+const perIpRateLimitRules = (
+  operations: Record<Operations, { path: string }>,
+  extraRoutes: readonly CoreApiExtraRoute[],
+  { publicLimit, suggestLimit, mode }: CoreApiPerIpRateLimit,
+  responseHeaders: CfnWebACL.CustomHTTPHeaderProperty[],
+): CfnWebACL.RuleProperty[] => {
+  const slash = (path: string) => (path.startsWith('/') ? path : `/${path}`);
+  const exact = [...PUBLIC]
+    .filter((op) => op !== SUGGEST_OPERATION)
+    .map((op) => pathMatch(slash(operations[op].path), 'EXACTLY'));
+  // GET and POST on one path share a match.
+  const routes = [
+    ...new Set(
+      extraRoutes
+        .filter((route) => route.public)
+        .map((route) => {
+          const prefix = route.path.split('{')[0];
+          return prefix === route.path
+            ? `${slash(route.path)}|EXACTLY`
+            : `${slash(prefix)}|STARTS_WITH`;
+        }),
+    ),
+  ].map((key) => {
+    const [path, constraint] = key.split('|');
+    return pathMatch(path, constraint as 'EXACTLY' | 'STARTS_WITH');
+  });
+  const rule = (
+    name: string,
+    priority: number,
+    limit: number,
+    scopeDownStatement: CfnWebACL.StatementProperty,
+  ): CfnWebACL.RuleProperty => ({
+    name,
+    priority,
+    statement: {
+      rateBasedStatement: {
+        limit,
+        aggregateKeyType: 'IP',
+        evaluationWindowSec: RATE_LIMIT_WINDOW_SECONDS,
+        scopeDownStatement,
+      },
+    },
+    action:
+      mode === 'block'
+        ? {
+            block: {
+              customResponse: {
+                responseCode: 429,
+                customResponseBodyKey: RATE_LIMITED_BODY_KEY,
+                responseHeaders,
+              },
+            },
+          }
+        : { count: {} },
+    visibilityConfig: {
+      cloudWatchMetricsEnabled: true,
+      metricName: `CoreApiWebAcl-${name}`,
+      sampledRequestsEnabled: true,
+    },
+  });
+  return [
+    // Priorities 0 and 1 are the managed rule groups.
+    rule('PublicPerIpRateLimit', 2, publicLimit, {
+      orStatement: { statements: [...exact, ...routes] },
+    }),
+    rule(
+      'PublicSuggestPerIpRateLimit',
+      3,
+      suggestLimit,
+      pathMatch(slash(operations[SUGGEST_OPERATION].path), 'EXACTLY'),
+    ),
+  ];
+};
 
 /**
  * A CDK construct that creates and configures an AWS API Gateway REST API
@@ -203,6 +335,7 @@ export class CoreApi<
 > extends RestApi<Operations, TIntegrations> {
   private allowedOrigins: readonly string[] = ['*'];
   private readonly extraRoutes: readonly CoreApiExtraRoute[];
+  private readonly rateLimitHeaders: CfnWebACL.CustomHTTPHeaderProperty[];
 
   /**
    * Whether `op` is served by a function of its own (see
@@ -294,11 +427,20 @@ export class CoreApi<
       enableTracing = true,
       publicThrottle,
       publicSuggestThrottle,
+      publicPerIpRateLimit,
       extraRoutes = [],
       ...props
     }: CoreApiProps<TIntegrations>,
   ) {
     const operations = routerToOperations(appRouter);
+    // The headers of WAF's 429, shared with the rules: `allowRateLimitResponseFrom`
+    // adds to it before synth.
+    const rateLimitHeaders: CfnWebACL.CustomHTTPHeaderProperty[] = [
+      {
+        name: 'Retry-After',
+        value: String(RATE_LIMIT_WINDOW_SECONDS / 5),
+      },
+    ];
     super(scope, id, {
       apiName: 'CoreApi',
       ...(domainName && certificate
@@ -353,9 +495,24 @@ export class CoreApi<
         ],
       }),
       operations,
+      ...(publicPerIpRateLimit && {
+        extraWafRules: perIpRateLimitRules(
+          operations,
+          extraRoutes,
+          publicPerIpRateLimit,
+          rateLimitHeaders,
+        ),
+        wafCustomResponseBodies: {
+          [RATE_LIMITED_BODY_KEY]: {
+            contentType: 'APPLICATION_JSON',
+            content: RATE_LIMITED_BODY,
+          },
+        },
+      }),
       ...props,
     });
     this.extraRoutes = extraRoutes;
+    this.rateLimitHeaders = rateLimitHeaders;
     for (const route of extraRoutes) this.addExtraRoute(route);
     Aspects.of(this).add(new AddCorsPreflightAspect(() => this.allowedOrigins));
   }
@@ -379,6 +536,22 @@ export class CoreApi<
         'Intentionally public route - see the extra route declared with public: true',
       );
     }
+  }
+
+  /**
+   * Lets a browser on `origin` read the 429 WAF answers over the per-IP limit.
+   * The Lambda adds CORS headers to its own responses, but WAF answers before
+   * it runs, so without these the browser hides the 429 from the page and
+   * shows a network error. WAF's headers are fixed, so this takes one origin:
+   * the student portal, where the public pages and the unsubscribe page live.
+   * A public call from another portal's origin still can't read the 429.
+   * Does nothing without `publicPerIpRateLimit`.
+   */
+  public allowRateLimitResponseFrom(origin: string) {
+    this.rateLimitHeaders.push(
+      { name: 'Access-Control-Allow-Origin', value: origin },
+      { name: 'Access-Control-Allow-Credentials', value: 'true' },
+    );
   }
 
   /**

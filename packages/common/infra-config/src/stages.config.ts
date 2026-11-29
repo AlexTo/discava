@@ -198,6 +198,13 @@ export default {
               publicThrottleBurstLimit: 40,
               publicSuggestThrottleRateLimit: 100,
               publicSuggestThrottleBurstLimit: 200,
+              // 300 per 5 minutes is about one request a second sustained;
+              // a course page is about 5 calls. Count only at first: check
+              // the per-IP peaks in the WAF metrics (shared campus and
+              // office IPs), then set the numbers and switch to 'block'.
+              publicRateLimitPerIp: 300,
+              publicSuggestRateLimitPerIp: 600,
+              rateLimitMode: 'count',
               reservedConcurrency: 50,
               timeoutSeconds: 10,
               logLevel: 'INFO',

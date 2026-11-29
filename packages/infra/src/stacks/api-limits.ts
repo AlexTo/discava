@@ -59,3 +59,17 @@ export const publicSuggestThrottle = (
     config?.publicSuggestThrottleBurstLimit ??
     DEFAULT_PUBLIC_SUGGEST_THROTTLE.burstLimit,
 });
+
+// The per-IP WAF limits for core-api's public operations, or undefined when
+// the stage sets none.
+export const publicPerIpRateLimit = (
+  config: CoreApiComponentConfig | undefined,
+) =>
+  config?.publicRateLimitPerIp === undefined
+    ? undefined
+    : {
+        publicLimit: config.publicRateLimitPerIp,
+        suggestLimit:
+          config.publicSuggestRateLimitPerIp ?? config.publicRateLimitPerIp,
+        mode: config.rateLimitMode ?? 'block',
+      };

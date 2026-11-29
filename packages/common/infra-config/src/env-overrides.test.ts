@@ -27,6 +27,8 @@ const ENV_KEYS = [
   'DISCAVA_TEST_STAGE_INFRA_CORE_API_THROTTLE_RATE_LIMIT',
   'DISCAVA_TEST_STAGE_INFRA_CORE_API_PUBLIC_SUGGEST_THROTTLE_RATE_LIMIT',
   'DISCAVA_TEST_STAGE_INFRA_CORE_API_LOG_LEVEL',
+  'DISCAVA_TEST_STAGE_INFRA_CORE_API_PUBLIC_RATE_LIMIT_PER_IP',
+  'DISCAVA_TEST_STAGE_INFRA_CORE_API_RATE_LIMIT_MODE',
   'DISCAVA_TEST_STAGE_INFRA_INSTRUCTOR_API_RESERVED_CONCURRENCY',
   'DISCAVA_TEST_STAGE_INFRA_CORE_TABLE_MAX_READ_REQUEST_UNITS',
   'DISCAVA_TEST_STAGE_INFRA_IDENTITY_ENABLE_SELF_SIGN_UP',
@@ -190,6 +192,11 @@ describe('applyEnvOverrides', () => {
       'lots',
     ],
     [
+      'an unknown rate limit mode',
+      'DISCAVA_TEST_STAGE_INFRA_CORE_API_RATE_LIMIT_MODE',
+      'maybe',
+    ],
+    [
       'an unknown log level',
       'DISCAVA_TEST_STAGE_INFRA_CORE_API_LOG_LEVEL',
       'verbose',
@@ -198,6 +205,16 @@ describe('applyEnvOverrides', () => {
     process.env[key] = value;
 
     expect(() => applyEnvOverrides(STAGE, {})).toThrow(new RegExp(key));
+  });
+
+  it('overrides the per-IP rate limit settings', () => {
+    process.env.DISCAVA_TEST_STAGE_INFRA_CORE_API_PUBLIC_RATE_LIMIT_PER_IP =
+      '10';
+    process.env.DISCAVA_TEST_STAGE_INFRA_CORE_API_RATE_LIMIT_MODE = 'block';
+
+    expect(applyEnvOverrides(STAGE, {})).toEqual({
+      infra: { coreApi: { publicRateLimitPerIp: 10, rateLimitMode: 'block' } },
+    });
   });
 
   it('overrides a string[] field as a comma-separated, trimmed list', () => {
