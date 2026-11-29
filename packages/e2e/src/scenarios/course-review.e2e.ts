@@ -80,8 +80,12 @@ test('an administrator reviews a submitted course as a learner, then approves it
       .getByRole('link', { name: 'Open as a learner' })
       .getAttribute('href');
     expect(href).toContain(`/learn/${courseId}`);
-    await reviewer.goto(new URL(href ?? '', PORTALS.student).toString());
+    // The landing page is public, so sign in through a page that needs it.
+    await reviewer.goto(
+      `${PORTALS.student}/learn/${courseId}/lesson/${course.lessonId}`,
+    );
     await signIn(reviewer, hana);
+    await reviewer.goto(new URL(href ?? '', PORTALS.student).toString());
     await expect(
       reviewer.getByText(
         "You're reviewing this course as an administrator. Nothing you do here is saved.",

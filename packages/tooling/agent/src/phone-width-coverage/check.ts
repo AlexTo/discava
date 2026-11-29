@@ -38,11 +38,6 @@ export const ALLOW_LIST: AllowedRoute[] = [
     reason: 'no phone-width step yet (#1310)',
   },
   {
-    portal: 'student',
-    route: '/certificates/$certificateId',
-    reason: 'certificate verification has no phone-width step yet (#1310)',
-  },
-  {
     portal: 'instructor',
     route: '/my-courses/$courseId/coupons',
     reason: 'Coupons has no phone-width step yet (#1311)',
@@ -64,19 +59,7 @@ export const ALLOW_LIST: AllowedRoute[] = [
   },
   {
     portal: 'student',
-    route: '/learn/$courseId',
-    reason:
-      'reached by clicking through from the course page in "a lesson with long titles", not by a goto',
-  },
-  {
-    portal: 'student',
     route: '/learn/$courseId/home',
-    reason:
-      'reached by clicking through in "a lesson with long titles", not by a goto',
-  },
-  {
-    portal: 'student',
-    route: '/learn/$courseId/lesson/$lessonId',
     reason:
       'reached by clicking through in "a lesson with long titles", not by a goto',
   },
@@ -90,11 +73,6 @@ export const ALLOW_LIST: AllowedRoute[] = [
     route: '/learn/$courseId/search',
     reason:
       'reached through the transcript search box in "transcript search results fit a phone", not by a goto',
-  },
-  {
-    portal: 'student',
-    route: '/instructors/$handle',
-    reason: 'no phone-width step yet',
   },
   {
     portal: 'student',
