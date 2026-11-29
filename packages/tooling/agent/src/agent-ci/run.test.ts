@@ -252,10 +252,45 @@ describe('a failed Codecov check on an agent pull request', () => {
     ).toEqual([]);
   });
 
+  it('names the bare check and links the check run when Codecov gives no summary or report', () => {
+    const { written } = runScenario({
+      checkRun: {
+        output: { title: null },
+        details_url: null,
+        pull_requests: [{ number: 312 }],
+      },
+    });
+    expect(written[1].fields).toContain(
+      'description=CI failed (fix attempt 1 of 5): codecov/patch |',
+    );
+    expect(written[1].fields).toContain(
+      'target_url=https://github.com/AlexTo/discava/runs/7',
+    );
+  });
+
   it('looks nothing up when the check has no branch', () => {
     const { calls } = runScenario({
       checkRun: { check_suite: { head_branch: null } },
     });
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('an event that is neither a workflow run nor a check run', () => {
+  it('fails before looking anything up', () => {
+    const eventPath = join(dir, 'event.json');
+    writeFileSync(eventPath, JSON.stringify({ action: 'completed' }));
+    const calls: string[][] = [];
+    expect(() =>
+      run({
+        env: { GITHUB_REPOSITORY: REPOSITORY, GITHUB_EVENT_PATH: eventPath },
+        log: () => {},
+        gh: (args) => {
+          calls.push(args);
+          return '';
+        },
+      }),
+    ).toThrow('Expected a workflow_run or check_run event');
     expect(calls).toEqual([]);
   });
 });
