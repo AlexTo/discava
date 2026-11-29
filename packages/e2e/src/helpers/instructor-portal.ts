@@ -114,8 +114,6 @@ export const publishCourse = async (page: Page) => {
   await admin.admin.course.approve.mutate({ courseId });
   await page.reload();
   await expect(page.getByText('Published', { exact: true })).toBeVisible();
-  // The Publish button is gone, so the course's heading takes focus.
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 };
 
 // Submits the open course for review from its editor, and waits for it to
@@ -130,6 +128,8 @@ export const submitCourseForReview = async (page: Page) => {
   await expect(
     page.getByText('Waiting for review', { exact: true }).first(),
   ).toBeVisible();
+  // The Submit button is gone, so the course's heading takes focus.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 };
 
 // Adds a video item to the last lesson, uploading `file`. Its transcode runs

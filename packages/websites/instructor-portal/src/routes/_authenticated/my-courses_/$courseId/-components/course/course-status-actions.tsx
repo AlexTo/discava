@@ -92,7 +92,17 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
         <AlertDialogTrigger asChild>
           <Button type="button">Submit for review</Button>
         </AlertDialogTrigger>
-        <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogContent
+          className="sm:max-w-md"
+          onCloseAutoFocus={(event) => {
+            // Submitting removes this dialog's trigger, so the course's
+            // heading takes focus instead of <body>.
+            if (isSuccess) {
+              event.preventDefault();
+              document.querySelector<HTMLElement>('h1')?.focus();
+            }
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Submit for review</AlertDialogTitle>
             <AlertDialogDescription>

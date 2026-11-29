@@ -115,6 +115,27 @@ describe('CourseStatusActions', () => {
       });
     });
 
+    it("hands focus to the course's heading once submitted, as the trigger goes", async () => {
+      const heading = document.createElement('h1');
+      heading.tabIndex = -1;
+      document.body.append(heading);
+      const { user } = renderActions('draft_review_required', {
+        'course.submitForReview': () => ({}),
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: 'Submit for review' }),
+      );
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Submit for review',
+        }),
+      );
+
+      await waitFor(() => expect(heading).toHaveFocus());
+      heading.remove();
+    });
+
     it('shows a refusal inside the dialog, which stays open', async () => {
       const { user } = renderActions('draft_review_required', {
         'course.submitForReview': () => {
