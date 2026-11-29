@@ -61,7 +61,9 @@ export const listQuestions = courseProcedure
   .query(async ({ ctx, input }) => {
     const coreTable = ctx.coreTable;
     const { cursor, ...ref } = input;
-    const access = await requireDiscussionAccess(coreTable, ctx.user, ref);
+    const access = await requireDiscussionAccess(coreTable, ctx.user, ref, {
+      mode: 'read',
+    });
     checkCursor(ref.courseId, cursor);
 
     const { data, cursor: next } = await coreTable.entities.discussionPost.query
@@ -106,7 +108,9 @@ export const thread = courseProcedure
   .query(async ({ ctx, input }) => {
     const coreTable = ctx.coreTable;
     const { cursor, threadId, ...ref } = input;
-    const access = await requireDiscussionAccess(coreTable, ctx.user, ref);
+    const access = await requireDiscussionAccess(coreTable, ctx.user, ref, {
+      mode: 'read',
+    });
     checkCursor(ref.courseId, cursor);
 
     const question = await getPost(

@@ -34,6 +34,8 @@ import {
   previewVideoUrl,
   publicListCourses,
   publicViewCourse,
+  reviewLandingCourse,
+  reviewPreviewVideoUrl,
   viewCourse,
 } from './procedures/course.js';
 import {
@@ -116,6 +118,8 @@ export const appRouter = router({
     publicSuggest: publicSuggestCourses,
     publicView: publicViewCourse,
     previewVideoUrl,
+    reviewLanding: reviewLandingCourse,
+    reviewPreviewVideoUrl,
     view: viewCourse,
   }),
   transcript: router({

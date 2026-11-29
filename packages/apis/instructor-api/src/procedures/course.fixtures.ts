@@ -32,6 +32,10 @@ export const spies = {
   transactionGo: vi.fn(),
   curriculumCollection: vi.fn(),
   ensureProfile: vi.fn(),
+  userGet: vi.fn(),
+  courseReviewEventQueryPrimary: vi.fn(),
+  readReviewSettings: vi.fn(),
+  submitForReview: vi.fn(),
 };
 export const {
   courseCreate,
@@ -57,6 +61,10 @@ export const {
   transactionGo,
   curriculumCollection,
   ensureProfile,
+  userGet,
+  courseReviewEventQueryPrimary,
+  readReviewSettings,
+  submitForReview,
 } = spies;
 
 export const INSTRUCTOR_SUB = 'instructor-1';
@@ -94,6 +102,14 @@ export const visibleCurriculum = {
     },
   ],
 };
+
+// Where each spec file's `vi.mock` of the settings reader points.
+export const mockedReviewSettings = () => ({
+  readCourseReviewSettings: readReviewSettings,
+});
+
+export const givenReviewRequired = (required: boolean) =>
+  readReviewSettings.mockReturnValue({ required });
 
 export const conditionalCheckFailed = () =>
   Object.assign(new Error('ElectroDB error'), {
@@ -140,6 +156,17 @@ export const givenPublishCommits = (published: Record<string, unknown>) =>
 
 export const installDefaults = () => {
   vi.clearAllMocks();
+  // Review isn't required, unless a test says otherwise.
+  readReviewSettings.mockReturnValue({ required: false });
+  userGet.mockReturnValue({
+    go: vi.fn().mockResolvedValue({
+      data: { givenName: 'Ada', familyName: 'Lovelace' },
+    }),
+  });
+  // A course has no review history, unless a test says otherwise.
+  courseReviewEventQueryPrimary.mockReturnValue({
+    go: vi.fn().mockResolvedValue({ data: [] }),
+  });
   // A course has no preview, unless a test says otherwise.
   coursePreviewGet.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: null }),

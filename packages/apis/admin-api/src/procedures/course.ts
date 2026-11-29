@@ -1,0 +1,325 @@
+/**
+ * Copyright Discava Contributors. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import {
+  approveCourse,
+  type CoreTable,
+  type CourseReviewOutcome,
+  type CourseReviewState,
+  courseReviewState,
+  filterEffectivelyVisible,
+} from '@discava/core-table';
+import { TRPCError } from '@trpc/server';
+import { adminProcedure } from '../init.js';
+import {
+  CourseIdInputSchema,
+  CourseQueueSummaryOutputSchema,
+  GetAdminCourseOutputSchema,
+  type IAdminCourseSummary,
+  type IGetAdminCourseOutput,
+  ListAdminCoursesInputSchema,
+  ListAdminCoursesOutputSchema,
+} from '../schema/index.js';
+
+// The admin course review screens (specs/20261130-002921-admin-course-review/
+// contracts/admin-api-course.md). Reads only here; every transition is a
+// core-table helper (helpers/course-review.ts), which also records the event
+// and notifies the instructors in the same transaction.
+
+type StoredCourse = NonNullable<
+  Awaited<ReturnType<ReturnType<CoreTable['entities']['course']['get']>['go']>>
+>['data'];
+
+const NO_CONTENT_MESSAGE =
+  'Add at least one visible content item before publishing the course';
+
+const invalidCursor = () =>
+  new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
+
+// A cursor the table can't read (not one it handed out) is the caller's
+// mistake, not a server error.
+const isCursorError = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  (('isElectroError' in error && error.isElectroError === true) ||
+    ('name' in error && error.name === 'ValidationException'));
+
+const withCursor = async <T>(
+  cursor: string | undefined,
+  read: () => Promise<T>,
+) => {
+  try {
+    return await read();
+  } catch (error) {
+    throw cursor !== undefined && isCursorError(error)
+      ? invalidCursor()
+      : error;
+  }
+};
+
+// Names of each course's instructors, in the order their records were added.
+// An instructor without a profile is left out.
+const readInstructors = async (coreTable: CoreTable, courseIds: string[]) => {
+  const memberships = await Promise.all(
+    courseIds.map(async (courseId) => {
+      const { data } = await coreTable.entities.courseInstructor.query
+        .primary({ courseId })
+        .go({ pages: 'all' });
+      return {
+        courseId,
+        ids: data
+          .slice()
+          .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))
+          .map(({ instructorId }) => instructorId),
+      };
+    }),
+  );
+  const unique = [...new Set(memberships.flatMap(({ ids }) => ids))];
+  const names = new Map<string, string>();
+  let pending = unique.map((instructorId) => ({ instructorId }));
+  for (let attempt = 0; pending.length > 0; attempt++) {
+    if (attempt === 4) {
+      throw new Error('Instructor profiles could not be read: throttled');
+    }
+    const { data, unprocessed } = await coreTable.entities.instructorProfile
+      .get(pending)
+      .go();
+    for (const profile of data) {
+      names.set(profile.instructorId, profile.displayName);
+    }
+    pending = unprocessed ?? [];
+  }
+  return new Map(
+    memberships.map(({ courseId, ids }) => [
+      courseId,
+      {
+        ids,
+        names: ids.flatMap((id) => (names.has(id) ? [names.get(id)!] : [])),
+      },
+    ]),
+  );
+};
+
+type Instructors = Awaited<ReturnType<typeof readInstructors>>;
+
+const toSummary = (
+  course: NonNullable<StoredCourse>,
+  state: CourseReviewState,
+  instructors: Instructors,
+): IAdminCourseSummary => ({
+  courseId: course.courseId,
+  title: course.title,
+  state,
+  takenDown: course.takedown !== undefined,
+  instructorNames: instructors.get(course.courseId)?.names ?? [],
+  priceAmount: course.priceAmount,
+  ...(course.priceCurrency !== undefined && { currency: course.priceCurrency }),
+  ...(state === 'in_review' &&
+    course.submittedForReviewAt !== undefined && {
+      submittedAt: course.submittedForReviewAt,
+    }),
+  updatedAt: course.updatedAt,
+});
+
+// The courses behind a page of queue entries, in the entries' order. An entry
+// whose course is gone is left out.
+const readCourses = async (coreTable: CoreTable, courseIds: string[]) => {
+  const found = new Map<string, NonNullable<StoredCourse>>();
+  let pending = courseIds.map((courseId) => ({ courseId }));
+  for (let attempt = 0; pending.length > 0; attempt++) {
+    if (attempt === 4) {
+      throw new Error('Courses could not be read: throttled');
+    }
+    const { data, unprocessed } = await coreTable.entities.course
+      .get(pending)
+      .go();
+    for (const course of data) {
+      found.set(course.courseId, course);
+    }
+    pending = unprocessed ?? [];
+  }
+  return courseIds.flatMap((id) => (found.has(id) ? [found.get(id)!] : []));
+};
+
+// `in_review` is the queue, oldest submission first. Every other state is the
+// status index, newest first (course IDs are UUIDv7), with taken_down and
+// archived splitting the archived courses on `takedown`, and draft and
+// archived leaving out the courses waiting for review.
+const readPage = async (
+  coreTable: CoreTable,
+  state: CourseReviewState,
+  cursor: string | undefined,
+  limit: number,
+) => {
+  if (state === 'in_review') {
+    const page = await withCursor(cursor, () =>
+      coreTable.entities.courseReviewQueueEntry.query
+        .primary({})
+        .go({ cursor, limit }),
+    );
+    return {
+      courses: await readCourses(
+        coreTable,
+        page.data.map(({ courseId }) => courseId),
+      ),
+      cursor: page.cursor,
+    };
+  }
+  const status = state === 'taken_down' ? 'archived' : state;
+  const page = await withCursor(cursor, () =>
+    coreTable.entities.course.query
+      .byStatus({ status })
+      .where(({ submittedForReviewAt, takedown }, { exists, notExists }) => {
+        const notWaiting = notExists(submittedForReviewAt);
+        if (state === 'taken_down') {
+          return `${notWaiting} AND ${exists(takedown)}`;
+        }
+        if (state === 'archived') {
+          return `${notWaiting} AND ${notExists(takedown)}`;
+        }
+        return notWaiting;
+      })
+      .go({ cursor, limit, order: 'desc' }),
+  );
+  return { courses: page.data, cursor: page.cursor };
+};
+
+const listCourses = adminProcedure
+  .input(ListAdminCoursesInputSchema)
+  .output(ListAdminCoursesOutputSchema)
+  .query(async ({ ctx, input }) => {
+    const { state, cursor, limit } = input;
+    const page = await readPage(ctx.coreTable, state, cursor, limit);
+    const instructors = await readInstructors(
+      ctx.coreTable,
+      page.courses.map(({ courseId }) => courseId),
+    );
+    return {
+      items: page.courses.map((course) =>
+        toSummary(course, state, instructors),
+      ),
+      cursor: page.cursor ?? null,
+    };
+  });
+
+const queueSummary = adminProcedure
+  .output(CourseQueueSummaryOutputSchema)
+  .query(async ({ ctx }) => {
+    // Tens of entries in one partition, oldest first.
+    const { data } = await ctx.coreTable.entities.courseReviewQueueEntry.query
+      .primary({})
+      .go({ pages: 'all' });
+    return {
+      waiting: data.length,
+      oldestSubmittedAt: data[0]?.submittedAt ?? null,
+    };
+  });
+
+// The course as `course.get` returns it; also what each transition returns.
+const loadCourse = async (
+  coreTable: CoreTable,
+  courseId: string,
+  callerId: string,
+): Promise<IGetAdminCourseOutput> => {
+  const { data: course } = await coreTable.entities.course
+    .get({ courseId })
+    .go();
+  if (!course) {
+    throw new TRPCError({ code: 'NOT_FOUND' });
+  }
+  const [
+    instructors,
+    {
+      data: { module: modules, lesson: lessons, contentItem: contentItems },
+    },
+    { data: events },
+  ] = await Promise.all([
+    readInstructors(coreTable, [courseId]),
+    coreTable.collections.curriculum({ courseId }).go({ pages: 'all' }),
+    coreTable.entities.courseReviewEvent.query
+      .primary({ courseId })
+      .go({ pages: 'all', order: 'desc' }),
+  ]);
+  const visible = filterEffectivelyVisible({ modules, lessons, contentItems });
+  const state = courseReviewState(course);
+  return {
+    ...toSummary(course, state, instructors),
+    description: course.description ?? '',
+    moduleCount: visible.modules.length,
+    lessonCount: visible.lessons.length,
+    itemCount: visible.contentItems.length,
+    ...(course.takedown !== undefined && {
+      takedown: {
+        at: course.takedown.at,
+        byName: course.takedown.byName,
+        reason: course.takedown.reason,
+      },
+    }),
+    history: events.map((event) => ({
+      eventId: event.eventId,
+      type: event.type,
+      occurredAt: event.occurredAt,
+      actorName: event.actorName,
+      actorRole: event.actorRole,
+      ...(event.message !== undefined && { message: event.message }),
+    })),
+    teachesCourse: instructors.get(courseId)?.ids.includes(callerId) ?? false,
+  };
+};
+
+const getCourse = adminProcedure
+  .input(CourseIdInputSchema)
+  .output(GetAdminCourseOutputSchema)
+  .query(({ ctx, input }) =>
+    loadCourse(ctx.coreTable, input.courseId, ctx.user.sub),
+  );
+
+// Maps a transition's refusal to the contract's errors.
+const refuse = (
+  outcome: Exclude<CourseReviewOutcome['outcome'], 'ok'>,
+  gone: string,
+): never => {
+  switch (outcome) {
+    case 'not_found':
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    case 'teaches_course':
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: "You can't review a course you teach",
+      });
+    case 'no_visible_content':
+      throw new TRPCError({
+        code: 'PRECONDITION_FAILED',
+        message: NO_CONTENT_MESSAGE,
+      });
+    case 'content_changed':
+      throw new TRPCError({
+        code: 'CONFLICT',
+        message: 'The course content changed. Try again',
+      });
+    default:
+      throw new TRPCError({ code: 'CONFLICT', message: gone });
+  }
+};
+
+const approve = adminProcedure
+  .input(CourseIdInputSchema)
+  .output(GetAdminCourseOutputSchema)
+  .mutation(async ({ ctx, input }) => {
+    const { sub, username, email } = ctx.user;
+    const result = await approveCourse({
+      coreTable: ctx.coreTable,
+      courseId: input.courseId,
+      actor: { id: sub, name: username ?? email ?? sub, role: 'admin' },
+    });
+    if (result.outcome !== 'ok') {
+      return refuse(
+        result.outcome,
+        'The course is no longer waiting for review',
+      );
+    }
+    return loadCourse(ctx.coreTable, input.courseId, sub);
+  });
+
+export { approve, getCourse, listCourses, queueSummary };

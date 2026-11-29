@@ -94,10 +94,12 @@ export interface CoreApiPerIpRateLimit {
  */
 export const CORE_API_DEDICATED_FUNCTIONS = {
   // Core-api's only holder of the CloudFront signing key: video playback and
-  // file download links, for enrolled students and for free preview lessons
+  // file download links, for enrolled students, administrators reviewing a
+  // course and free preview lessons
   MediaUrl: [
     'contentItem.videoUrl',
     'course.previewVideoUrl',
+    'course.reviewPreviewVideoUrl',
     'contentItem.fileUrl',
     'assignment.submissionFileUrl',
     'freePreview.videoUrl',

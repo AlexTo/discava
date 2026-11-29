@@ -43,8 +43,10 @@ const coreTable = {
 
 const student = { sub: 'u1', groups: ['student'] };
 const instructor = { sub: 'u1', groups: ['instructor'] };
-const run = (user = student, options?: { lessonMustBeShown?: boolean }) =>
-  requireDiscussionAccess(coreTable, user, ref, options);
+const run = (
+  user = student,
+  options?: { lessonMustBeShown?: boolean; mode?: 'read' | 'write' },
+) => requireDiscussionAccess(coreTable, user, ref, options);
 
 beforeEach(() => {
   instructorGet.mockReset();
@@ -193,5 +195,57 @@ describe('requireDiscussionAccess', () => {
     await expect(
       run(student, { lessonMustBeShown: false }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+
+describe('requireDiscussionAccess modes', () => {
+  const reviewer = { sub: 'a1', groups: ['admin'] };
+
+  it.each(['in_review', 'published', 'archived'])(
+    "lets an administrator who is not enrolled read a %s course's shown lesson in 'read' mode, as no instructor",
+    async (state) => {
+      records.enrolment = null;
+      records.course =
+        state === 'in_review'
+          ? { courseId: 'c1', status: 'draft', submittedForReviewAt: 'then' }
+          : { courseId: 'c1', status: state };
+      await expect(run(reviewer, { mode: 'read' })).resolves.toMatchObject({
+        isInstructor: false,
+      });
+    },
+  );
+
+  it("still needs the lesson to be shown for a reviewer in 'read' mode", async () => {
+    records.enrolment = null;
+    records.lesson = { visibility: 'hidden' };
+    await expect(run(reviewer, { mode: 'read' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it("refuses an administrator of a draft in 'read' mode", async () => {
+    records.enrolment = null;
+    records.course = { courseId: 'c1', status: 'draft' };
+    await expect(run(reviewer, { mode: 'read' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it.each([undefined, 'write' as const])(
+    'refuses an administrator who is not enrolled in mode %s, as any user who is not enrolled',
+    async (mode) => {
+      records.enrolment = null;
+      await expect(run(reviewer, { mode })).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        message: 'Enrol in the course to view it',
+      });
+    },
+  );
+
+  it("refuses a student who is not enrolled in 'read' mode", async () => {
+    records.enrolment = null;
+    await expect(run(student, { mode: 'read' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
   });
 });

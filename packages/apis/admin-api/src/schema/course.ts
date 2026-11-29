@@ -1,0 +1,86 @@
+/**
+ * Copyright Discava Contributors. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { z } from 'zod';
+
+// The admin course review screens (specs/20261130-002921-admin-course-review/
+// contracts/admin-api-course.md).
+
+export const CourseReviewStateSchema = z.enum([
+  'draft',
+  'in_review',
+  'published',
+  'taken_down',
+  'archived',
+]);
+
+export const CourseReviewEventSchema = z.object({
+  eventId: z.string(),
+  type: z.enum([
+    'submitted',
+    'withdrawn',
+    'approved',
+    'changes_requested',
+    'taken_down',
+    'restored',
+    'published',
+  ]),
+  occurredAt: z.string(),
+  actorName: z.string(),
+  actorRole: z.enum(['instructor', 'admin', 'system']),
+  message: z.string().optional(),
+});
+
+export const AdminCourseSummarySchema = z.object({
+  courseId: z.string(),
+  title: z.string(),
+  state: CourseReviewStateSchema,
+  // True for taken_down, and for in_review after a takedown.
+  takenDown: z.boolean(),
+  instructorNames: z.array(z.string()),
+  // Minor units; 0 is free.
+  priceAmount: z.number().int(),
+  currency: z.string().optional(),
+  // in_review only.
+  submittedAt: z.string().optional(),
+  updatedAt: z.string(),
+});
+
+export const ListAdminCoursesInputSchema = z.object({
+  state: CourseReviewStateSchema,
+  cursor: z.string().min(1).optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+
+export const ListAdminCoursesOutputSchema = z.object({
+  items: z.array(AdminCourseSummarySchema),
+  cursor: z.string().nullable(),
+});
+
+export const CourseQueueSummaryOutputSchema = z.object({
+  waiting: z.number().int().min(0),
+  oldestSubmittedAt: z.string().nullable(),
+});
+
+export const CourseIdInputSchema = z.object({
+  courseId: z.string().uuid(),
+});
+
+export const GetAdminCourseOutputSchema = AdminCourseSummarySchema.extend({
+  description: z.string(),
+  // Effectively visible only, as learners see.
+  moduleCount: z.number().int(),
+  lessonCount: z.number().int(),
+  itemCount: z.number().int(),
+  takedown: z
+    .object({ at: z.string(), byName: z.string(), reason: z.string() })
+    .optional(),
+  // Newest first, complete.
+  history: z.array(CourseReviewEventSchema),
+  // The caller is an instructor of the course.
+  teachesCourse: z.boolean(),
+});
+
+export type IAdminCourseSummary = z.output<typeof AdminCourseSummarySchema>;
+export type IGetAdminCourseOutput = z.output<typeof GetAdminCourseOutputSchema>;

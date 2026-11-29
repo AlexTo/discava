@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readCourseReviewSettings } from '@discava/common-server-utils/course-review-settings';
 import { transactionConflict } from '@discava/common-server-utils/trpc-api-base';
 import { validatePrice } from '@discava/common-web-utils/price';
 import {
   DEFAULT_CERTIFICATE_CRITERIA,
-  DEFAULT_FIRST_LESSON_PROMPT,
   ensureInstructorProfile,
   getConnection,
   isConditionalCheckFailed,
@@ -19,14 +19,14 @@ import {
 import { TRPCError } from '@trpc/server';
 import { v7 as uuidv7 } from 'uuid';
 import { getCourseOrThrow } from '../helpers/course-access.js';
-import { asPreviewSummary } from '../helpers/course-preview.js';
+import { instructorReviewActor } from '../helpers/course-review-actor.js';
+import { loadCourseView } from '../helpers/course-view.js';
 import { courseInstructorProcedure, courseProcedure } from '../init.js';
 import {
   ArchiveCourseInputSchema,
   ArchiveCourseOutputSchema,
   CreateCourseInputSchema,
   CreateCourseOutputSchema,
-  type IViewCourseOutput,
   PublishCourseInputSchema,
   PublishCourseOutputSchema,
   RestoreCourseInputSchema,
@@ -130,18 +130,36 @@ export const archiveCourse = courseProcedure
       throw new TRPCError({ code: 'FORBIDDEN' });
     }
 
-    const { data: course } = await coreTable.entities.course
-      .patch({ courseId })
-      .set({ status: 'archived' })
-      .go({ response: 'all_new' });
+    // A course waiting for review is withdrawn first, so the review queue
+    // never holds an archived course. The condition keeps that true when a
+    // submission lands between a read and this write.
+    try {
+      const { data: course } = await coreTable.entities.course
+        .patch({ courseId })
+        .set({ status: 'archived' })
+        .where((attr, op) => op.notExists(attr.submittedForReviewAt))
+        .go({ response: 'all_new' });
 
-    await refreshInstructorCourseUpdatedAt(
-      coreTable,
-      courseId,
-      course.updatedAt,
-    );
+      await refreshInstructorCourseUpdatedAt(
+        coreTable,
+        courseId,
+        course.updatedAt,
+      );
 
-    return course;
+      return course;
+    } catch (error) {
+      if (!isConditionalCheckFailed(error)) {
+        throw error;
+      }
+      const current = await getCourseOrThrow(coreTable, courseId);
+      if (current.submittedForReviewAt) {
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'Withdraw the course from review before archiving it',
+        });
+      }
+      throw error;
+    }
   });
 
 const courseChanged = () =>
@@ -158,12 +176,20 @@ export const publishCourse = courseInstructorProcedure(PublishCourseInputSchema)
   .output(PublishCourseOutputSchema)
   .mutation(async ({ ctx, input }) => {
     const { courseId } = input;
-    const { sub, username, email } = ctx.user;
+
+    // With review required a course goes live only through an
+    // administrator's approval (FR-001).
+    if (readCourseReviewSettings().required) {
+      throw new TRPCError({
+        code: 'PRECONDITION_FAILED',
+        message: 'Submit the course for review',
+      });
+    }
 
     const result = await publishCourseInTable({
       coreTable: ctx.coreTable,
       courseId,
-      actor: { id: sub, name: username ?? email ?? sub, role: 'instructor' },
+      actor: await instructorReviewActor(ctx.coreTable, ctx.user),
     });
     switch (result.outcome) {
       case 'published':
@@ -391,74 +417,9 @@ export const setCoursePrice = courseInstructorProcedure(
   });
 
 // The course editor's view: the whole curriculum, including hidden and
-// archived modules, lessons and content items, for instructors teaching the
-// course. Students read the course through core-api's course.view, which
-// only returns what they may see.
+// archived modules, lessons and content items, and the review state, for
+// instructors teaching the course. Students read the course through
+// core-api's course.view, which only returns what they may see.
 export const viewCourse = courseInstructorProcedure(ViewCourseInputSchema)
   .output(ViewCourseOutputSchema)
-  .query(async ({ ctx, input }) => {
-    const coreTable = ctx.coreTable;
-    const { courseId } = input;
-
-    // Course, its modules, their lessons, and each lesson's content items
-    // all share the `curriculum` collection's partition, so one query
-    // returns the whole curriculum -- every page of it, since a course's
-    // curriculum can exceed a single 1 MB query page.
-    const {
-      data: {
-        course: courses,
-        module: modules,
-        lesson: lessons,
-        contentItem: contentItems,
-      },
-    } = await coreTable.collections
-      .curriculum({ courseId })
-      .go({ pages: 'all' });
-    const [course] = courses;
-    if (!course) {
-      throw new TRPCError({ code: 'NOT_FOUND' });
-    }
-
-    const [{ data: category }, { data: preview }] = await Promise.all([
-      course.categoryId
-        ? coreTable.entities.category
-            .get({ categoryId: course.categoryId })
-            .go()
-        : { data: null },
-      coreTable.entities.coursePreview.get({ courseId }).go(),
-    ]);
-
-    const byOrder = (a: { order: number }, b: { order: number }) =>
-      a.order - b.order;
-
-    // contentItem's ElectroDB-inferred type is flat rather than a union
-    // keyed on `type`; the cast bridges that gap to the discriminated-union
-    // output type, and the zod output schema validates the shape at runtime.
-    return {
-      ...course,
-      defaultFirstLessonPrompt: DEFAULT_FIRST_LESSON_PROMPT,
-      ...(category && {
-        category: {
-          id: category.categoryId,
-          name: category.name,
-          archived: category.status === 'archived',
-        },
-      }),
-      ...(preview && { preview: asPreviewSummary(preview) }),
-      modules: modules
-        .slice()
-        .sort(byOrder)
-        .map((module) => ({
-          ...module,
-          lessons: lessons
-            .filter((lesson) => lesson.moduleId === module.moduleId)
-            .sort(byOrder)
-            .map((lesson) => ({
-              ...lesson,
-              contentItems: contentItems
-                .filter((item) => item.lessonId === lesson.lessonId)
-                .sort(byOrder),
-            })),
-        })),
-    } as IViewCourseOutput;
-  });
+  .query(({ ctx, input }) => loadCourseView(ctx.coreTable, input.courseId));

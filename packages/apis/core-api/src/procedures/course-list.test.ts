@@ -148,7 +148,10 @@ describe('listCoursesByInstructor', () => {
     expect(courseGet.mock.results[0].value.go).toHaveBeenCalledWith({
       preserveBatchOrder: true,
     });
-    expect(result).toEqual({ items: [course], cursor: 'next-page' });
+    expect(result).toEqual({
+      items: [{ ...course, reviewState: 'draft' }],
+      cursor: 'next-page',
+    });
   });
 
   it('filters out null gaps from the batch-get (e.g. a course deleted after its membership row was written)', async () => {
@@ -169,8 +172,56 @@ describe('listCoursesByInstructor', () => {
       instructorId: 'instructor-1',
     });
 
-    expect(result).toEqual({ items: [course], cursor: null });
+    expect(result).toEqual({
+      items: [{ ...course, reviewState: 'draft' }],
+      cursor: null,
+    });
   });
+});
+
+describe('listCoursesByInstructor reviewState', () => {
+  const stored = {
+    draft: course,
+    in_review: { ...course, submittedForReviewAt: '2026-01-01T00:00:00.000Z' },
+    published: { ...course, status: 'published' as const },
+    taken_down: {
+      ...course,
+      takedown: { reason: 'Secret reason', at: '2026-01-01T00:00:00.000Z' },
+    },
+    archived: { ...course, status: 'archived' as const },
+  };
+
+  it.each(Object.entries(stored))(
+    'lists a %s course with its state and nothing of its feedback or reason',
+    async (state, record) => {
+      courseInstructorQueryByInstructor.mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: [{ courseId: 'course-1', instructorId: 'instructor-1' }],
+          cursor: null,
+        }),
+      });
+      courseGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: [
+            {
+              ...record,
+              reviewFeedback: 'Secret feedback',
+              takedownReason: 'Secret reason',
+            },
+          ],
+        }),
+      });
+
+      // Any signed-in user, not the instructor.
+      const result = await callAsUser().listCoursesByInstructor({
+        instructorId: 'instructor-1',
+      });
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({ reviewState: state });
+      expect(JSON.stringify(result)).not.toMatch(/Secret|takedown|feedback/i);
+    },
+  );
 });
 
 describe('listInstructorsForCourse', () => {

@@ -18,6 +18,7 @@ import {
   coursePatchWhere,
   givenCourse,
   givenPublishCommits,
+  givenReviewRequired,
   INSTRUCTOR_SUB,
   installDefaults,
   lessonCheck,
@@ -34,13 +35,16 @@ const {
   courseInstructorGet,
   courseInstructorPatch,
   courseInstructorQueryPrimary,
+  courseReviewEventQueryPrimary,
   coursePatch,
   coursePreviewGet,
   courseReviewEventCreate,
   curriculumCollection,
   ensureProfile,
   paymentConnectionGet,
+  readReviewSettings,
   transactionWrite,
+  userGet,
 } = await vi.hoisted(async () => (await import('./course.fixtures.js')).spies);
 
 vi.mock('@discava/core-table', async (importActual) => ({
@@ -54,6 +58,8 @@ vi.mock('@discava/core-table', async (importActual) => ({
         patch: coursePatch,
       },
       coursePreview: { get: coursePreviewGet },
+      user: { get: userGet },
+      courseReviewEvent: { query: { primary: courseReviewEventQueryPrimary } },
       paymentConnection: { get: paymentConnectionGet },
       courseInstructor: {
         create: courseInstructorCreate,
@@ -71,6 +77,10 @@ vi.mock('@discava/core-table', async (importActual) => ({
       curriculum: curriculumCollection,
     },
   })),
+}));
+
+vi.mock('@discava/common-server-utils/course-review-settings', () => ({
+  readCourseReviewSettings: readReviewSettings,
 }));
 
 const router = t.router({
@@ -111,6 +121,29 @@ describe('publishCourse', () => {
 
     await expect(callAs().publishCourse(input)).rejects.toMatchObject({
       code: 'NOT_FOUND',
+    });
+  });
+
+  describe('when course review is required', () => {
+    beforeEach(() => givenReviewRequired(true));
+
+    it('refuses with PRECONDITION_FAILED and writes nothing', async () => {
+      await expect(callAs().publishCourse(input)).rejects.toMatchObject({
+        code: 'PRECONDITION_FAILED',
+        message: 'Submit the course for review',
+      });
+      expect(transactionWrite).not.toHaveBeenCalled();
+      expect(coursePatch).not.toHaveBeenCalled();
+    });
+
+    it('still refuses a caller who does not teach the course first', async () => {
+      courseInstructorGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: undefined }),
+      });
+
+      await expect(callAs().publishCourse(input)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      });
     });
   });
 
@@ -390,6 +423,7 @@ describe('publishCourse', () => {
         type: 'published',
         actorId: INSTRUCTOR_SUB,
         actorRole: 'instructor',
+        actorName: 'Ada Lovelace',
       }),
     );
     expect(transactionWrite).toHaveBeenCalledTimes(1);
