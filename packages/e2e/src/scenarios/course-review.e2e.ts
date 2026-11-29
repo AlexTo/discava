@@ -50,8 +50,10 @@ test('an administrator reviews a submitted course as a learner, then approves it
   });
 
   await test.step('a student cannot find it while it waits', async () => {
+    // Search matches any word, so use the title's unique suffix alone.
+    const suffix = title.split(' ').at(-1) ?? title;
     await student.goto(
-      `${PORTALS.student}/search?query=${encodeURIComponent(title)}`,
+      `${PORTALS.student}/search?query=${encodeURIComponent(suffix)}`,
     );
     await expect(
       student.getByText(/No courses match your search/),

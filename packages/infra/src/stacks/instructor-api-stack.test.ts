@@ -178,6 +178,9 @@ describe('caption languages (#755)', () => {
       ]);
       expect(setting({})).toEqual(['true/9']);
     },
+    // Three stack syntheses of about ten seconds each: the default 30 seconds
+    // is no margin on a busy CI runner.
+    90_000,
   );
 });
 
@@ -197,5 +200,5 @@ describe('course review setting', () => {
     expect(required({ courseReview: { required: false } })).toEqual(['false']);
     expect(required({ courseReview: { required: true } })).toEqual(['true']);
     expect(required({})).toEqual(['true']);
-  });
+  }, 90_000);
 });

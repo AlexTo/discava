@@ -1424,7 +1424,7 @@ test('the admin course review screens and the reviewer banner fit a phone', asyn
   });
 
   await test.step('the course screen fits and Approve is reachable', async () => {
-    await page.getByRole('link', { name: title }).click();
+    await page.goto(`${PORTALS.admin}/courses/${courseId}`);
     const approve = page.getByRole('button', { name: 'Approve' });
     await expect(approve).toBeVisible();
     await expectNoSidewaysScroll(page);
