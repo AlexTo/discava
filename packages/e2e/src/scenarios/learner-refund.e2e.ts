@@ -47,9 +47,9 @@ const buy = async (student: Page) => {
 // A student who bought a course asks for their money back from its page. The
 // request goes to Stripe; the enrolment ends when Stripe's signed notice
 // arrives, and the page moves to the ended state on its own.
-test('a student requests a refund and the enrolment ends', async ({
-  browser,
-}) => {
+test('a student requests a refund and the enrolment ends', {
+  annotation: { type: 'known-focus-loss', description: '#1310' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E refundable course');
   await connectLocalStripe();
 
@@ -126,7 +126,9 @@ test('a student requests a refund and the enrolment ends', async ({
 
 // A refund is refused once half the course is done, and once a student has
 // been refunded for the course at their own request.
-test('refund limits: half the course, once per course', async ({ browser }) => {
+test('refund limits: half the course, once per course', {
+  annotation: { type: 'known-focus-loss', description: '#1310' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E refund limits course');
   await connectLocalStripe();
 
@@ -224,9 +226,9 @@ test('refund limits: half the course, once per course', async ({ browser }) => {
 // Stripe sends `charge.refunded` as soon as a refund is created, and can report
 // later that it failed. Access ends, then comes back with the order paid, and
 // the page says the refund failed.
-test('a failed refund gives the access back and is shown to the student', async ({
-  browser,
-}) => {
+test('a failed refund gives the access back and is shown to the student', {
+  annotation: { type: 'known-focus-loss', description: '#1310' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E failed refund course');
   await connectLocalStripe();
 
@@ -293,9 +295,9 @@ test('a failed refund gives the access back and is shown to the student', async 
 // The refund is still pending when the student buys the course again, and then
 // fails. The new order and enrolment stay as they are, the old order is marked
 // and listed for support, and the student is told to contact support.
-test('a failed refund for a course bought again is shown to the student and to an admin', async ({
-  browser,
-}) => {
+test('a failed refund for a course bought again is shown to the student and to an admin', {
+  annotation: { type: 'known-focus-loss', description: '#1310' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E repurchase failed refund course');
   await connectLocalStripe();
 
@@ -390,9 +392,9 @@ test('a failed refund for a course bought again is shown to the student and to a
 // The refund is still pending when the course is made free and the student
 // enrols again, and then fails. The free enrolment stays as it is, the order is
 // marked and listed for support, and the table invariants still hold.
-test('a failed refund for a course the student now holds for free is shown to an admin', async ({
-  browser,
-}) => {
+test('a failed refund for a course the student now holds for free is shown to an admin', {
+  annotation: { type: 'known-focus-loss', description: '#1310' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E free re-enrol failed refund course');
   await connectLocalStripe();
 
@@ -488,7 +490,9 @@ test('a failed refund for a course the student now holds for free is shown to an
 
 // A refund Stripe still has pending is announced with `charge.refunded`, so
 // access ends at once, as it does for a refund that has settled.
-test('a pending refund ends the enrolment', async ({ browser }) => {
+test('a pending refund ends the enrolment', {
+  annotation: { type: 'known-focus-loss', description: '#1310' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E pending refund course');
   await connectLocalStripe();
 

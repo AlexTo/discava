@@ -32,9 +32,9 @@ import { newUser, signIn, uniqueName } from '../helpers/users.js';
 // what happens to their progress, as the instructor hides, publishes,
 // archives, restores and reorders content. Progress is recalculated from the
 // core table's stream after each change.
-test('an instructor reworks a published course while a student is taking it', async ({
-  browser,
-}) => {
+test('an instructor reworks a published course while a student is taking it', {
+  annotation: { type: 'known-focus-loss', description: '#1311' },
+}, async ({ browser }) => {
   const course = uniqueName('E2E lifecycle course');
   const instructor = await browser.newPage();
   const student = await browser.newPage();

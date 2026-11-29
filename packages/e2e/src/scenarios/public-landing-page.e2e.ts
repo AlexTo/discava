@@ -173,9 +173,9 @@ test('an archived course is not found for a visitor or an enrolled student', asy
 // transcodes it with ffmpeg, standing in for MediaConvert, #137); a signed-out
 // visitor plays it, but no lesson video; an over-long replacement is refused
 // with the current preview still playing; removing it brings the image back.
-test('an instructor uploads a preview and a signed-out visitor watches it', async ({
-  browser,
-}) => {
+test('an instructor uploads a preview and a signed-out visitor watches it', {
+  annotation: { type: 'known-focus-loss', description: '#1311' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E preview course');
   const instructor = await browser.newPage();
   const visitor = await browser.newPage();

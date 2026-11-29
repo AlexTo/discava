@@ -22,9 +22,9 @@ import { uniqueName } from '../helpers/users.js';
 // The learner flow end to end on the local stack alone, with no Stripe: an
 // instructor makes codes on the Coupons screen, a student applies them, and
 // a code that takes the whole price enrols directly (FR-014).
-test('an instructor makes codes and a student uses them', async ({
-  browser,
-}) => {
+test('an instructor makes codes and a student uses them', {
+  annotation: { type: 'known-focus-loss', description: '#1311' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E coupon flow');
   const percent20 = uniqueCode('TWENTY');
   const free = uniqueCode('FREE');
