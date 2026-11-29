@@ -36,6 +36,7 @@ const {
   courseInstructorQueryPrimary,
   coursePatch,
   coursePreviewGet,
+  courseReviewEventCreate,
   curriculumCollection,
   ensureProfile,
   paymentConnectionGet,
@@ -376,6 +377,22 @@ describe('publishCourse', () => {
     transactionGo.mockRejectedValue(new Error('DynamoDB is unavailable'));
 
     await expect(callAs().publishCourse(input)).rejects.toThrow();
+  });
+
+  it('records who published it, in the same transaction, as a published event', async () => {
+    givenPublishCommits({});
+
+    await callAs().publishCourse(input);
+
+    expect(courseReviewEventCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        courseId: course.courseId,
+        type: 'published',
+        actorId: INSTRUCTOR_SUB,
+        actorRole: 'instructor',
+      }),
+    );
+    expect(transactionWrite).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes the denormalized courseUpdatedAt on every instructor', async () => {

@@ -122,6 +122,7 @@ describe('deploy-time settings per function', () => {
     InstructorApiRouterHandler: [
       'DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME',
       'DISCAVA_CAPTION_TRANSLATION_SETTINGS_ENABLED',
+      'DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED',
     ],
     InstructorApiMediaUrlHandler: [
       'DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME',
@@ -178,4 +179,23 @@ describe('caption languages (#755)', () => {
       expect(setting({})).toEqual(['true/9']);
     },
   );
+});
+
+describe('course review setting', () => {
+  const required = (components: Parameters<typeof synth>[0]) =>
+    Object.entries(
+      synth(components)('InstructorApi').findResources('AWS::Lambda::Function'),
+    )
+      .filter(([id]) => id.startsWith('InstructorApiRouterHandler'))
+      .map(
+        ([, fn]) =>
+          fn.Properties.Environment.Variables
+            .DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED,
+      );
+
+  it('hands the router the stage setting, and review required without one', () => {
+    expect(required({ courseReview: { required: false } })).toEqual(['false']);
+    expect(required({ courseReview: { required: true } })).toEqual(['true']);
+    expect(required({})).toEqual(['true']);
+  });
 });

@@ -86,6 +86,7 @@ const snapshotOf = (seed: ReturnType<typeof buildLoadSeed>): TableSnapshot => {
     ...emptyTableSnapshot(),
     courses: seed.courses,
     courseInstructors: seed.courseInstructors,
+    courseReviewEvents: seed.courseReviewEvents,
     modules: seed.modules,
     lessons: seed.lessons,
     contentItems: seed.contentItems,
@@ -235,6 +236,22 @@ describe('buildLoadSeed', () => {
     expect(Math.max(...days)).toBe(149);
   });
 
+  it('gives each published course a published event by the system', () => {
+    const seed = buildLoadSeed(small);
+
+    expect(seed.courseReviewEvents).toHaveLength(10);
+    expect(seed.courseReviewEvents).toEqual(
+      seed.courses.map((course) =>
+        expect.objectContaining({
+          courseId: course.courseId,
+          type: 'published',
+          actorId: 'system',
+          actorRole: 'system',
+        }),
+      ),
+    );
+  });
+
   it('passes every invariant', () => {
     const violations = checkTableInvariants(snapshotOf(buildLoadSeed(small)));
 
@@ -257,6 +274,7 @@ describe('writeLoadSeed and cleanLoadSeed', () => {
       seed.contentItems.length,
     );
     expect(table.stored.get('enrolment')?.size).toBe(10);
+    expect(table.stored.get('courseReviewEvent')?.size).toBe(10);
     expect(Math.max(...table.batchSizes)).toBeLessThanOrEqual(25);
   });
 

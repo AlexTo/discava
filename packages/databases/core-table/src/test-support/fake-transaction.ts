@@ -32,22 +32,41 @@ export class Cancelled extends Error {
 // A `where` callback builds its condition from the operations below, each of
 // which returns a token standing for its predicate; DynamoDB treats a
 // comparison with a missing attribute as false (but `<>` as true).
+// A name or a dotted path into a map (`takedown.at`), read from a row.
+const read = (row: Row | undefined, name: unknown) =>
+  String(name)
+    .split('.')
+    .reduce<any>((value, part) => value?.[part], row);
+
+// An attribute as a `where` callback sees it: `attr.status` and
+// `attr.takedown.at` both stand for their dotted path.
+const pathOf = (path: string): any =>
+  new Proxy(
+    { toString: () => path, [Symbol.toPrimitive]: () => path },
+    {
+      get: (target, name) =>
+        name === 'toString' || name === Symbol.toPrimitive
+          ? Reflect.get(target, name)
+          : pathOf(`${path}.${String(name)}`),
+    },
+  );
+
 const conditionOf = (where?: Where) => {
   const tests: ((row?: Row) => boolean)[] = [];
   const token = (test: (row?: Row) => boolean) => {
     tests.push(test);
     return `[${tests.length - 1}]`;
   };
-  const attr = new Proxy({}, { get: (_, name) => String(name) });
+  const attr = new Proxy({}, { get: (_, name) => pathOf(String(name)) });
   const op = {
-    eq: (n: string, v: unknown) => token((r) => r?.[n] === v),
-    ne: (n: string, v: unknown) => token((r) => r?.[n] !== v),
+    eq: (n: string, v: unknown) => token((r) => read(r, n) === v),
+    ne: (n: string, v: unknown) => token((r) => read(r, n) !== v),
     lt: (n: string, v: number) =>
-      token((r) => r?.[n] !== undefined && r[n] < v),
+      token((r) => read(r, n) !== undefined && read(r, n) < v),
     gte: (n: string, v: number) =>
-      token((r) => r?.[n] !== undefined && r[n] >= v),
-    exists: (n: string) => token((r) => r?.[n] !== undefined),
-    notExists: (n: string) => token((r) => r?.[n] === undefined),
+      token((r) => read(r, n) !== undefined && read(r, n) >= v),
+    exists: (n: string) => token((r) => read(r, n) !== undefined),
+    notExists: (n: string) => token((r) => read(r, n) === undefined),
     contains: (n: string, v: string) =>
       token((r) => (r?.[n] as Set<string> | undefined)?.has(v) ?? false),
     name: (n: string) => `@${n}`,
@@ -109,6 +128,11 @@ export const createFakeTable = ({
       subtract: (v: Row) => (Object.assign(changes.subtract, v), self),
       remove: (names: string[]) => (changes.remove.push(...names), self),
       where: (fn: Where) => ((where = fn), self),
+      // The operation on its own, outside a transaction, as ElectroDB's `go`.
+      go: async () => {
+        transact([self.commit()]);
+        return { data: undefined };
+      },
       commit: (): Operation => {
         const holds = conditionOf(where);
         return {

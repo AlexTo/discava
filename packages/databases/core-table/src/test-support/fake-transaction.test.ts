@@ -70,6 +70,22 @@ describe('createFakeTable', () => {
     );
   });
 
+  it('reads a condition on an attribute inside a map', () => {
+    rows.set('thing|m', { id: 'm', count: 0, takedown: { at: 't1' } });
+    const where = (build: (attr: any, op: any) => string) =>
+      table.succeeds([
+        thing
+          .check({ id: 'm' })
+          .where((attr: any, op: any) => build(attr, op))
+          .commit(),
+      ]);
+
+    expect(where((a, o) => o.eq(a.takedown.at, 't1'))).toBe(true);
+    expect(where((a, o) => o.eq(a.takedown.at, 't2'))).toBe(false);
+    expect(where((a, o) => o.notExists(a.takedown.at))).toBe(false);
+    expect(where((a, o) => o.exists(a.takedown))).toBe(true);
+  });
+
   it('applies none of the items when one condition fails', () => {
     rows.set('thing|b', { id: 'b', count: 1 });
     const ok = thing.patch({ id: 'b' }).set({ name: 'x' }).commit();

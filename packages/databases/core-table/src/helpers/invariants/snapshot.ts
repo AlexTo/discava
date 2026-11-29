@@ -17,6 +17,8 @@ import type { createCourseInstructorEntity } from '../../entities/course-instruc
 import type { createCourseOutlineEntity } from '../../entities/course-outline.js';
 import type { createCoursePreviewEntity } from '../../entities/course-preview.js';
 import type { createCourseRatingEntity } from '../../entities/course-rating.js';
+import type { createCourseReviewEventEntity } from '../../entities/course-review-event.js';
+import type { createCourseReviewQueueEntryEntity } from '../../entities/course-review-queue-entry.js';
 import type { createCourseStatsEntity } from '../../entities/course-stats.js';
 import type { createDiscussionPostEntity } from '../../entities/discussion-post.js';
 import type { createDiscussionVoteEntity } from '../../entities/discussion-vote.js';
@@ -65,6 +67,8 @@ export interface TableSnapshot {
     | 'status'
     | 'publishedAt'
     | 'updatedAt'
+    | 'submittedForReviewAt'
+    | 'takedown'
     | 'lastChildOrder'
     | 'categoryId'
     | 'tags'
@@ -78,6 +82,14 @@ export interface TableSnapshot {
     | 'priceCurrency'
     | 'pricedAt'
     | 'certificateCriteria'
+  >[];
+  courseReviewEvents: Pick<
+    Item<typeof createCourseReviewEventEntity>,
+    'courseId' | 'eventId' | 'occurredAt' | 'type' | 'actorId' | 'actorRole'
+  >[];
+  courseReviewQueueEntries: Pick<
+    Item<typeof createCourseReviewQueueEntryEntity>,
+    'courseId' | 'submittedAt' | 'takenDown'
   >[];
   modules: Pick<
     Item<typeof createModuleEntity>,
@@ -599,6 +611,8 @@ export interface TableSnapshot {
 // to the snapshot is its `TableSnapshot` field above and a line here.
 export const SNAPSHOT_ENTITIES = {
   courses: 'course',
+  courseReviewEvents: 'courseReviewEvent',
+  courseReviewQueueEntries: 'courseReviewQueueEntry',
   modules: 'module',
   lessons: 'lesson',
   contentItems: 'contentItem',

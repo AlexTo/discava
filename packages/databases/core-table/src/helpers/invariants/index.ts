@@ -13,6 +13,7 @@ import { CERTIFICATES_CHECKS } from './certificates.js';
 import type { Violation } from './common.js';
 import { COUPONS_CHECKS } from './coupons.js';
 import { COURSE_OUTLINE_CHECKS } from './course-outline.js';
+import { COURSE_REVIEW_CHECKS } from './course-review.js';
 import { CURRICULUM_CHECKS } from './curriculum.js';
 import { DISCUSSION_CHECKS } from './discussion.js';
 import { EARNINGS_CHECKS } from './earnings.js';
@@ -29,6 +30,7 @@ import { STUDENT_ACTIVITY_CHECKS } from './student-activity.js';
 const CHECKS = [
   ...CURRICULUM_CHECKS,
   ...COURSE_OUTLINE_CHECKS,
+  ...COURSE_REVIEW_CHECKS,
   ...STUDENT_ACTIVITY_CHECKS,
   ...ASSIGNMENT_GRADING_CHECKS,
   ...CERTIFICATES_CHECKS,

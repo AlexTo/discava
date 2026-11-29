@@ -100,6 +100,17 @@ const tableWithoutOutlines = (): TableSnapshot => ({
       certificateCriteria: { version: 1, requireQuizPass: false },
     },
   ],
+  courseReviewEvents: [
+    {
+      courseId: 'c1',
+      eventId: '01900000-0000-7000-8000-000000000001',
+      occurredAt: T,
+      type: 'published',
+      actorId: 'instructor-1',
+      actorRole: 'instructor',
+    },
+  ],
+  courseReviewQueueEntries: [],
   modules: [{ ...ids, ...shown, title: 'Module', order: 1, lastChildOrder: 1 }],
   lessons: [
     {

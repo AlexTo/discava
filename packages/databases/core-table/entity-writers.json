@@ -66,7 +66,8 @@
     "core-table": [
       "packages/databases/core-table/src/helpers/certificate-criteria.ts",
       "packages/databases/core-table/src/helpers/course-catalogue.ts",
-      "packages/databases/core-table/src/helpers/course-landing.ts"
+      "packages/databases/core-table/src/helpers/course-landing.ts",
+      "packages/databases/core-table/src/helpers/course-review.ts"
     ],
     "instructor-api": [
       "packages/apis/instructor-api/src/helpers/ancestor-writes.ts",
@@ -76,13 +77,10 @@
   },
   "courseInstructor": {
     "core-table": [
-      "packages/databases/core-table/src/helpers/course-catalogue.ts",
+      "packages/databases/core-table/src/helpers/course-instructor.ts",
       "packages/databases/core-table/src/helpers/course-landing.ts"
     ],
-    "instructor-api": [
-      "packages/apis/instructor-api/src/helpers/course-access.ts",
-      "packages/apis/instructor-api/src/procedures/course.ts"
-    ]
+    "instructor-api": ["packages/apis/instructor-api/src/procedures/course.ts"]
   },
   "courseOutline": {
     "core-table": [
@@ -103,6 +101,12 @@
   },
   "courseRating": {
     "core-table": ["packages/databases/core-table/src/helpers/review.ts"]
+  },
+  "courseReviewEvent": {
+    "core-table": ["packages/databases/core-table/src/helpers/course-review.ts"]
+  },
+  "courseReviewQueueEntry": {
+    "core-table": ["packages/databases/core-table/src/helpers/course-review.ts"]
   },
   "courseStats": {
     "core-table": [

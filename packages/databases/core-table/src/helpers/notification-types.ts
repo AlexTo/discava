@@ -146,6 +146,55 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
       },
     }),
   }),
+  'course_review.approved': defineType({
+    id: 'course_review.approved',
+    name: 'Course approved',
+    description: 'An administrator approves a course you teach for publishing.',
+    params: ['courseId', 'courseTitle'],
+    emailPolicy: 'default-on',
+    build: (p) => ({
+      title: `${inTitle(p.courseTitle)} was approved and is published`,
+      body: `An administrator approved ${p.courseTitle}. It is now open to learners.`,
+      link: { portal: 'instructor', path: `/my-courses/${p.courseId}` },
+    }),
+  }),
+  'course_review.changes_requested': defineType({
+    id: 'course_review.changes_requested',
+    name: 'Course changes requested',
+    description:
+      'An administrator asks for changes to a course you submitted for review.',
+    params: ['courseId', 'courseTitle', 'message'],
+    emailPolicy: 'default-on',
+    build: (p) => ({
+      title: `Changes requested for ${inTitle(p.courseTitle)}`,
+      body: `An administrator asked for changes to ${p.courseTitle}: ${p.message}`,
+      link: { portal: 'instructor', path: `/my-courses/${p.courseId}` },
+    }),
+  }),
+  'course_review.taken_down': defineType({
+    id: 'course_review.taken_down',
+    name: 'Course taken down',
+    description: 'An administrator takes down a course you teach.',
+    params: ['courseId', 'courseTitle', 'message'],
+    emailPolicy: 'default-on',
+    build: (p) => ({
+      title: `${inTitle(p.courseTitle)} was taken down`,
+      body: `An administrator took down ${p.courseTitle}: ${p.message}`,
+      link: { portal: 'instructor', path: `/my-courses/${p.courseId}` },
+    }),
+  }),
+  'course_review.restored': defineType({
+    id: 'course_review.restored',
+    name: 'Course restored',
+    description: 'An administrator lifts the takedown of a course you teach.',
+    params: ['courseId', 'courseTitle'],
+    emailPolicy: 'default-on',
+    build: (p) => ({
+      title: `${inTitle(p.courseTitle)} was restored`,
+      body: `An administrator lifted the takedown of ${p.courseTitle}.`,
+      link: { portal: 'instructor', path: `/my-courses/${p.courseId}` },
+    }),
+  }),
   'certificate.revoked': defineType({
     id: 'certificate.revoked',
     name: 'Certificate revoked',
