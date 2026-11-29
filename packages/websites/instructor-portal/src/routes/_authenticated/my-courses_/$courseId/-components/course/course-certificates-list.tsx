@@ -478,8 +478,9 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
         onDone={() => {
           if (revoking) {
             focusNext.current = { id: revoking.certificateId, kind: 'restore' };
+            // Names the learner so a second revoke is announced again.
+            setAnnouncement(`${revoking.learnerName}'s certificate revoked.`);
           }
-          setAnnouncement('Certificate revoked.');
         }}
         focusAfterClose={focusAfterClose}
       />
@@ -490,8 +491,8 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
         onDone={() => {
           if (restoring) {
             focusNext.current = { id: restoring.certificateId, kind: 'revoke' };
+            setAnnouncement(`${restoring.learnerName}'s certificate restored.`);
           }
-          setAnnouncement('Certificate restored.');
         }}
         focusAfterClose={focusAfterClose}
       />

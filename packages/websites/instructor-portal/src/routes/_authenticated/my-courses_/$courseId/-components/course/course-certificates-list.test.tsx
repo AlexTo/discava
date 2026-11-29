@@ -236,7 +236,45 @@ describe('CourseCertificatesList', () => {
         name: "Restore Sam Learner's certificate",
       }),
     ).toHaveFocus();
-    expect(await screen.findByText('Certificate revoked.')).toBeInTheDocument();
+    expect(
+      await screen.findByText("Sam Learner's certificate revoked."),
+    ).toBeInTheDocument();
+  });
+
+  it('announces each of two revokes in a row', async () => {
+    const second = {
+      ...valid,
+      certificateId: 'JJJJ-KKKK-LLLL',
+      learnerName: 'Di Learner',
+    };
+    const done = new Set<string>();
+    const { user } = render({
+      'certificate.list': () => ({
+        items: [valid, second].map((item) =>
+          done.has(item.certificateId)
+            ? { ...item, status: 'revoked', canRestore: true }
+            : item,
+        ),
+      }),
+      'certificate.revoke': (input: { certificateId: string }) => {
+        done.add(input.certificateId);
+        return revoked;
+      },
+    });
+
+    for (const name of ['Sam Learner', 'Di Learner']) {
+      await user.click(
+        await screen.findByRole('button', {
+          name: `Revoke ${name}'s certificate`,
+        }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Revoke certificate' }),
+      );
+      expect(
+        await screen.findByText(`${name}'s certificate revoked.`),
+      ).toBeInTheDocument();
+    }
   });
 
   it('moves focus to Revoke and announces after restoring', async () => {
@@ -266,7 +304,7 @@ describe('CourseCertificatesList', () => {
       }),
     ).toHaveFocus();
     expect(
-      await screen.findByText('Certificate restored.'),
+      await screen.findByText("Bo Learner's certificate restored."),
     ).toBeInTheDocument();
   });
 
