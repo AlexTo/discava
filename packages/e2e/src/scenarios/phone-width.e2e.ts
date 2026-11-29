@@ -377,7 +377,11 @@ test('transcript search results fit a phone, even for a 70-character word', asyn
 }) => {
   const title = uniqueName('E2E phone transcript course');
   const instructor = await apiUser('Ivy', ['instructor']);
-  const video = await createCaptionedVideoViaApi(instructor, title);
+  const video = await createCaptionedVideoViaApi(
+    instructor,
+    title,
+    `Long video ${'v'.repeat(70)}`,
+  );
   const word = uniqueName('nebula').replace(/[^a-z0-9]/gi, '');
   const target =
     await instructor.instructor.contentItem.captionUploadUrl.mutate(video);
@@ -416,6 +420,7 @@ test('transcript search results fit a phone, even for a 70-character word', asyn
     });
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'transcript search results at phone width');
+    await expect(result).toContainText('v'.repeat(70));
   });
 
   await test.step('a 70-character query does not push the page sideways', async () => {
