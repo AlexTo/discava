@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// What to do when the PR Checks workflow finishes on an agent's pull request.
+// What to do when the PR Checks workflow, or a Codecov check, finishes on an
+// agent's pull request.
 // The Issue-to-PR automation sends its agent back to revise a pull request
 // whose latest commit carries a `software-factory/review` status in state
 // `failure` or `error` (worker.py in the automation's package). This turns a
