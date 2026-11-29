@@ -273,7 +273,7 @@ The feature writes no shared record, so there is no invariant work. Write each t
 **Independent test**: the bullet is in `packages/websites/CLAUDE.md`; reverting T004 locally makes the admin phone-width case fail.
 
 - [x] T045 [US9] Add the bullet in [contracts/ui-rules.md](./contracts/ui-rules.md) to "Layout" in `packages/websites/CLAUDE.md` (FR-031). Read it against the bullets the instructor-portal spec adds (its T084) and the root `CLAUDE.md`, and remove anything said twice. Run `pnpm lint` and `graphify update .`.
-- [ ] T046 [US9] (human) Confirm the e2e admin cases from T008 and T013 fail when their fix is reverted (FR-032): on a local branch, revert T004's classes, run `pnpm nx e2e @discava/e2e -- phone-width` against `pnpm dev`, and note the failure in the pull request.
+- [x] T046 [US9] (human) Confirm the e2e admin cases from T008 and T013 fail when their fix is reverted (FR-032): on a local branch, revert T004's classes, run `pnpm nx e2e @discava/e2e -- phone-width` against `pnpm dev`, and note the failure in the pull request.
 
 ---
 
