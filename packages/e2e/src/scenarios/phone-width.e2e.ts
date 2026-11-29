@@ -20,7 +20,11 @@ import {
   openSubmissions,
   uploadSubmissionFile,
 } from '../helpers/assignment.js';
-import { chooseCaptionLanguages, webVttOf } from '../helpers/captions.js';
+import {
+  chooseCaptionLanguages,
+  openCaptionsDialog,
+  webVttOf,
+} from '../helpers/captions.js';
 import { createCategory, setCourseCatalogue } from '../helpers/catalogue.js';
 import { createRevokableCertificateViaApi } from '../helpers/certificate.js';
 import { newPostId } from '../helpers/discussion.js';
@@ -1230,5 +1234,75 @@ test('the issued certificates list and the Revoke dialog fit a phone', async ({
       dialog.getByRole('button', { name: 'Revoke certificate' }),
     );
     await screenshot(page, 'revoke dialog at phone width');
+  });
+});
+
+// The captions dialog on a phone: its track rows wrap and its form is on screen.
+test('the captions dialog fits a phone', async ({ page }) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const video = await createCaptionedVideoViaApi(
+    await apiUserFor(ivy),
+    uniqueName('E2E phone captions'),
+  );
+
+  await page.goto(`${PORTALS.instructor}/my-courses/${video.courseId}`);
+  await signIn(page, ivy);
+  const dialog = await openCaptionsDialog(page, 'Video');
+
+  await expectDialogFits(dialog);
+  await expectNoSidewaysScroll(page);
+  await expectOnScreen(dialog.getByRole('button', { name: 'Close' }));
+  await screenshot(page, 'captions dialog at phone width');
+});
+
+// The dashboard's video questions panel on a phone: rows wrap and the results
+// table scrolls inside a focusable region.
+test('the video questions panel on the dashboard fits a phone', async ({
+  page,
+}) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const instructor = await apiUserFor(ivy);
+  const video = await createCaptionedVideoViaApi(
+    instructor,
+    uniqueName('E2E phone video questions'),
+  );
+  await setVideoQuestionsViaApi(instructor, video, [
+    {
+      questionId: 'q1',
+      prompt: `What is on screen? ${'w'.repeat(70)}`,
+      options: ['Colour bars', 'A cat'],
+      correct: 0,
+      atSeconds: 1,
+    },
+  ]);
+  await instructor.instructor.course.publish.mutate({
+    courseId: video.courseId,
+  });
+  expect(await waitForAnalytics()).toEqual([]);
+
+  await page.goto(`${PORTALS.instructor}/dashboard/${video.courseId}`);
+  await signIn(page, ivy);
+  const card = page.getByRole('article', { name: 'Video questions' });
+  await expectAfterReloads(page, async () => {
+    await expect(card).toContainText('1 question', { timeout: 2_000 });
+  });
+
+  await test.step('the video row fits', async () => {
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(
+      card.getByRole('button', { name: /^Show results for / }),
+    );
+  });
+
+  await test.step('the results table scrolls inside its own region', async () => {
+    await card.getByRole('button', { name: /^Show results for / }).click();
+    const region = card.getByRole('region', {
+      name: /^Question results for /,
+    });
+    await expect(region).toBeVisible();
+    await region.focus();
+    await expect(region).toBeFocused();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'dashboard video questions at phone width');
   });
 });
