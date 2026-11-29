@@ -7,6 +7,8 @@ sidebar:
 
 import Link from '@components/link.astro';
 
+**Spec:** [`specs/20261128-214037-course-outline/`](https://github.com/AlexTo/discava/tree/main/specs/20261128-214037-course-outline/) (the course outline and paged My Learning)
+
 ## The rule
 
 **Lesson and course progress and completion are only ever written server-side, by one Lambda.** They never depend on a student reloading a page or on any other client-side trigger.
@@ -52,7 +54,27 @@ Text, video and file items never complete on their own: there is no scroll, watc
 
 - **Completions:** `course.myItemCompletions` returns a student's completions in a course, including ones for items since hidden or archived. Which of them still count is decided from the current curriculum.
 - **Lesson progress:** `course.myLessonProgress` returns a student's lesson progress records in a course, as progress recalculation last wrote them; a lesson without one hasn't been started. The course-level rollup comes with the enrolment (`course.myEnrolment`).
-- **Across courses:** `course.myEnrolments` lists a student's enrolments that aren't dropped, most recently active first, each with its progress, the next lesson (the first effectively visible lesson whose progress isn't `completed`) and how many items are new. It powers the signed-in home and My Learning.
+- **Across courses:** `course.myEnrolments` lists a student's enrolments that aren't dropped, most recently active first, one page at a time. Each card has its progress, the next lesson (the first effectively visible lesson whose progress isn't `completed`) and how many items are new. It powers the signed-in home and My Learning.
+
+#### The course outline
+
+A card needs the course's visible lessons and items, and reading every course's curriculum for every card made My Learning slow for a student with many courses. So each course keeps a **`courseOutline`**: one record (`pk` `courseId`, empty `sk`) holding the course's effectively visible modules, lessons and item IDs in order, with the module and lesson titles, and when it was built. Hidden and archived modules, lessons and items, and everything under a hidden module, are left out. It is not part of the `curriculum` collection, so loading a curriculum never returns it. An outline over 380 KB encoded is refused (`CourseOutlineTooLargeError`); the spec's large course (20 modules, 100 lessons, 500 items) is under 60 KB.
+
+The next lesson and the new-item count are worked out from the outline and the student's progress and completions, by the same rules as before.
+
+**Keeping it current.** The `course-outline` stream feature (see <Link path="design/stream-event-router">Stream event router</Link>) receives changes to modules, lessons and items, and the creation of a course. Its handler keeps only the changes that can alter an outline: showing, hiding, archiving, creating or removing a module, lesson or item that was shown, reordering, and renaming a module or lesson. A change to an item's body or captions, or a hidden record's creation, is skipped. For each distinct course in the batch it runs `rebuildCourseOutline`, which reads the course's curriculum with consistent reads, writes the outline only if it differs from the stored one, then reads again and repeats if the curriculum changed meanwhile (at most 3 rounds, then it fails). It deletes the outline when the course is gone. It reads no enrolment, so its cost doesn't grow with students. An instructor's change reaches the card within about a minute. If a rebuild fails, the whole batch is retried, which is safe because a rebuild is idempotent; two batches rebuilding one course at once end with the newest state.
+
+**Without an outline.** A course whose outline doesn't exist yet (a deployment upgraded from before outlines, until the backfill below runs) still appears, with no next lesson and a new-item count of 0.
+
+**Paging.** `myEnrolments` takes `{ status, cursor?, limit }` (`status` is `active` or `completed`; `limit` is 1 to 24, 12 by default) and returns `{ items, nextCursor, counts, enrolledCourseIds }`.
+
+- Enrolments are ordered by recency (`lastActivityAt`, else `createdAt`, newest first), then `courseId`. The cursor is that position, so an enrolment whose activity changes between pages doesn't show twice.
+- `counts` and `enrolledCourseIds` come from the enrolment records alone, so the tab counts are exact without building every card. `enrolledCourseIds` lets the home page leave enrolled courses out of "Courses to start".
+- A page makes a bounded set of reads: the enrolments, a batch get of the page's courses and outlines, and each page course's progress (plus its completions when it has a completed lesson). No module, lesson or item record is read, so a page costs the same for 12 or 150 enrolments and for a 20- or 500-item course.
+
+**Invariant.** `course-outline-matches-curriculum` checks that every course has exactly one outline, that no outline names a missing course, and that each outline equals the one built from the course's current curriculum.
+
+**Rebuilding.** `pnpm nx run @discava/tooling-deploy:rebuild-course-outlines [-- <courseId> ...]` rebuilds the named outlines, or every course's with none named. Run it once, with no course ids, after deploying a version with outlines to a stage that already has courses. It exits non-zero if any course failed.
 
 ## Lesson and course completion
 

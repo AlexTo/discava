@@ -657,7 +657,7 @@ At 1440px nothing changes, apart from long-content fixes.
   - **Before the pieces exist:** where a rule names a piece that isn't merged yet (`PendingButton`, `useDiscardGuard`, `useUnsavedChangesGuard`, `StatusMessage`, `expectOnScreen`, `expectDialogFits`), write it as merged. This phase merges after Phase 1, which adds the shared pieces, except `useDiscardGuard` and `useUnsavedChangesGuard`.
   - **Before Phase 7:** if Phase 7 has not merged, word those two rules without the hook names ("asks before discarding"), and add the names in Phase 7's pull request.
 - [x] T085 [US11] Read the changed file against the root `CLAUDE.md`, `packages/common/shadcn/CLAUDE.md` and `.specify/memory/constitution.md`, and remove anything said twice or contradicted (FR-034). Run `pnpm lint` and `graphify update .`.
-- [ ] T086 [US11] (human) Start a fresh agent session in `packages/websites/instructor-portal`. Ask it to add an edit dialog with a Save button, and a row with a title and four controls. Review the result against the rules, and note in the pull request any defect the rules should have prevented.
+- [x] T086 [US11] (human) Start a fresh agent session in `packages/websites/instructor-portal`. Ask it to add an edit dialog with a Save button, and a row with a title and four controls. Review the result against the rules, and note in the pull request any defect the rules should have prevented.
 
 ---
 
@@ -666,7 +666,7 @@ At 1440px nothing changes, apart from long-content fixes.
 **Goal**: Confirm on a running stack what tests cannot.
 
 - [x] T087 (human) With all phases merged, walk [quickstart.md](./quickstart.md) at 375px and 1440px on the local stack, saving screenshots to `tmp/screenshots/pr-<number>/`. Compare the network panel with `main` on the course editor, a submission and earnings: the same requests, in the same order (FR-031).
-- [ ] T088 (human) On a real phone, or the browser's device mode with touch:
+- [x] T088 (human) On a real phone, or the browser's device mode with touch:
   - rename a lesson, hide it, save a quiz edit, and grade a submission. Confirm nothing needs a sideways scroll or a zoom to reach (SC-003);
   - at 1440px with the browser's text zoom at 200%, confirm that the course editor and a dialog still don't scroll sideways.
 - [x] T089 Record in `spec.md`'s Assumptions, as a dated note, anything the walk found that this spec left out of scope, so that the next audit starts from it. Do not widen this feature.

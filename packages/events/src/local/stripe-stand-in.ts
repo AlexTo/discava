@@ -18,9 +18,12 @@ import { LOCAL_STRIPE } from '@discava/common-server-utils/local-dev';
 // error shape, so a code path that starts to use more of Stripe fails here
 // instead of silently. The Connect slice (Express accounts, onboarding links,
 // transfers) keeps its state in a file, so a restart of `pnpm dev` doesn't
-// strand stored payout accounts. The rest of the slice is Checkout (sessions, the hosted
-// page), payment intents and refunds, and the signed delivery of events to the
-// endpoints an account registered.
+// strand stored payout accounts. The rest of the slice is Checkout (sessions,
+// the hosted page, retrieving and expiring a session), payment intents and
+// refunds, and the signed delivery of events to the endpoints an account
+// registered. The webhook endpoints, sessions and payment intents are kept in
+// the same file, so a restart of the event runner doesn't lose the endpoint
+// the platform registered or a checkout still open.
 
 interface Endpoint {
   id: string;
@@ -110,6 +113,10 @@ interface ConnectState {
   keys: Record<string, { kind: 'account' | 'transfer'; id: string }>;
   /** Onboarding link tokens and where each returns to. */
   links: Record<string, { accountId: string; returnUrl: string }>;
+  /** Checkout and webhook state, kept so an event runner restart keeps it. */
+  endpoints: Endpoint[];
+  sessions: Session[];
+  intents: PaymentIntent[];
 }
 
 type Form = { [key: string]: string | Form };
@@ -210,16 +217,38 @@ export const createStripeStandIn = ({
         transfers: [],
         keys: {},
         links: {},
+        endpoints: [],
+        sessions: [],
+        intents: [],
         ...JSON.parse(readFileSync(connectPath, 'utf-8')),
       };
     } catch {
-      return { accounts: {}, transfers: [], keys: {}, links: {} };
+      return {
+        accounts: {},
+        transfers: [],
+        keys: {},
+        links: {},
+        endpoints: [],
+        sessions: [],
+        intents: [],
+      };
     }
   };
   const connect = loadConnect();
+  for (const endpoint of connect.endpoints)
+    endpoints.set(endpoint.id, endpoint);
+  for (const session of connect.sessions) sessions.set(session.id, session);
+  for (const intent of connect.intents) intents.set(intent.id, intent);
+  let saved = '';
   const saveConnect = () => {
+    connect.endpoints = [...endpoints.values()];
+    connect.sessions = [...sessions.values()];
+    connect.intents = [...intents.values()];
+    const text = JSON.stringify(connect, null, 2);
+    if (text === saved) return;
+    saved = text;
     mkdirSync(dirname(connectPath), { recursive: true });
-    writeFileSync(connectPath, JSON.stringify(connect, null, 2));
+    writeFileSync(connectPath, text);
   };
   // What the next transfer request does instead of succeeding, once.
   let nextTransferFailure: TransferFailure | undefined;
@@ -384,6 +413,7 @@ export const createStripeStandIn = ({
   const expireSession = async (session: Session) => {
     if (session.status !== 'open') return;
     session.status = 'expired';
+    saveConnect();
     await notify(session, 'checkout.session.expired');
   };
 
@@ -398,6 +428,10 @@ export const createStripeStandIn = ({
       expireSession(session).catch(() => {});
     }, delay).unref();
   };
+
+  for (const session of sessions.values()) {
+    if (session.status === 'open') scheduleExpiry(session);
+  }
 
   const refundIntent = async (
     intent: PaymentIntent,
@@ -490,6 +524,7 @@ export const createStripeStandIn = ({
   ) => {
     intent.refunded -= refund.amount;
     intent.refunds = intent.refunds.filter(({ id }) => id !== refund.id);
+    saveConnect();
     deliver(
       intent.accountId,
       newEvent('refund.failed', {
@@ -988,6 +1023,18 @@ export const createStripeStandIn = ({
     response: ServerResponse,
     path: string,
   ): Promise<boolean> => {
+    try {
+      return await route(request, response, path);
+    } finally {
+      saveConnect();
+    }
+  };
+
+  const route = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+    path: string,
+  ): Promise<boolean> => {
     if (path === '/stripe/test/endpoints' && request.method === 'GET') {
       // What each account has registered, so a test can prove an old
       // registration was removed. Never a secret.
@@ -1116,6 +1163,34 @@ export const createStripeStandIn = ({
         refunds: [],
       });
       if (slot) idempotent.set(slot, session);
+      send(response, 200, sessionObject(session));
+      return true;
+    }
+
+    const sessionMatch = /^\/v1\/checkout\/sessions\/([^/]+)(\/expire)?$/.exec(
+      path,
+    );
+    if (sessionMatch && request.method === (sessionMatch[2] ? 'POST' : 'GET')) {
+      const session = sessions.get(
+        decodeURIComponent(sessionMatch[1] as string),
+      );
+      if (!session || session.accountId !== who.accountId) {
+        notFound(response, 'checkout.session', sessionMatch[1]);
+        return true;
+      }
+      if (sessionMatch[2]) {
+        await readBody(request);
+        if (session.status !== 'open') {
+          error(
+            response,
+            400,
+            'invalid_request_error',
+            `Only Checkout Sessions with a status of \`open\` can be expired. This Session has a status of \`${session.status}\`.`,
+          );
+          return true;
+        }
+        await expireSession(session);
+      }
       send(response, 200, sessionObject(session));
       return true;
     }

@@ -31,7 +31,7 @@ Le regole WAF di CloudFront vivono sempre in `us-east-1`. Uno stage con WAF sui 
 
 ### Quanto costa
 
-Tutto è serverless e fatturato a consumo. `discava-development` è configurato per scalare a zero: nessun costo quando è inattivo, e un ritardo di 10-30 secondi alla prima ricerca dopo un periodo di quiete. `discava-production` mantiene una piccola capacità di ricerca sempre attiva e attiva WAF e chiavi KMS, che hanno costi mensili fissi.
+Tutto è serverless e fatturato a consumo. `discava-development` e `discava-production` sono configurati per scalare a zero: nessun costo quando sono inattivi, e un ritardo di 2-5 minuti alla prima ricerca dopo un periodo di quiete (il portale riprova in automatico). `discava-production` attiva WAF e chiavi KMS, che hanno costi mensili fissi.
 
 ## Strumenti sulla tua macchina
 

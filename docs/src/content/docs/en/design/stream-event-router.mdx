@@ -5,11 +5,13 @@ sidebar:
   order: 7
 ---
 
+import Link from '@components/link.astro';
+
 **Spec:** [`specs/20261116-183449-stream-event-router/`](https://github.com/AlexTo/discava/tree/main/specs/20261116-183449-stream-event-router/)
 
 The core table's DynamoDB stream has **one reader**: the stream router. It sends each change to the queue of every feature that wants it, and each feature's handler reads its own queue.
 
-A feature that reacts to table changes adds a registration, a handler and the handler's wiring (below). It adds no queue, alarm or stream mapping of its own. Eight features are registered today; the [table below](#metrics-to-watch) lists them.
+A feature that reacts to table changes adds a registration, a handler and the handler's wiring (below). It adds no queue, alarm or stream mapping of its own. Nine features are registered today; the [table below](#metrics-to-watch) lists them.
 
 ```d2 title="One stream reader, one queue and failure queue per feature"
 table: "Core table"
@@ -21,6 +23,9 @@ pf: "progress failure queue"
 sf: "search failure queue"
 ph: "progress handler"
 sh: "search handler"
+oq: "course-outline queue"
+of: "course-outline failure queue"
+oh: "course-outline handler"
 
 table -> stream
 stream -> router
@@ -30,6 +35,9 @@ pq -> ph
 sq -> sh
 pq -> pf: "after maxReceiveCount"
 sq -> sf: "after maxReceiveCount"
+router -> oq: "filters match"
+oq -> oh
+oq -> of: "after maxReceiveCount"
 ```
 
 ## The registration
@@ -76,7 +84,7 @@ The router has a failure queue and alarm of its own (`StreamRouterFailures`) for
 
 The router doesn't promise per-record order or exactly-once delivery. Every handler MUST be safe to run twice with the same records, and with records in any order, and MUST say in its file's header comment how:
 
-- **Derive the result from current data** where order matters, never from the record alone. Search indexing reads only the course's identity from the change and re-reads the course from the core table, then indexes it if published and removes it if not published or gone. Progress recalculation recomputes each student's progress from the curriculum and completions on every run.
+- **Derive the result from current data** where order matters, never from the record alone. Search indexing reads only the course's identity from the change and re-reads the course from the core table, then indexes it if published and removes it if not published or gone. Progress recalculation recomputes each student's progress from the curriculum and completions on every run. Course outline reads only the course's identity from the change and rebuilds the course's outline from its curriculum.
 - A change that can't be handled (it names no course, say) **fails** rather than being skipped, so it ends up in the failure queue where someone can see it.
 - Counters and other values that accumulate from the records themselves (applying a change twice or out of order drifts them) need their own check that duplicate and reordered delivery give the same result, or they must be recomputed from the table.
 
@@ -108,8 +116,17 @@ Every SQS queue publishes depth and age metrics under the `AWS/SQS` namespace, w
 | `notification-delivery` | `NotificationDeliveryQueue` | `NotificationDeliveryFailures` |
 | `caption-translation` | `CaptionTranslationQueue` | `CaptionTranslationFailures` |
 | `brand-publishing` | `BrandPublishingQueue` | `BrandPublishingFailures` |
+| `course-outline` | `CourseOutlineQueue` | `CourseOutlineFailures` |
 
 The names are the construct's logical ids (the deployed queue names carry the stack's prefix and a suffix). A new feature adds a row here.
+
+### `course-outline`
+
+Keeps each course's outline (see <Link path="design/progress-and-completion">Progress and completion</Link>) current.
+
+- **Filter:** INSERT, MODIFY and REMOVE of `module`, `lesson` and `contentItem`, and INSERT of `course`. A `course` MODIFY and the outline's own writes (`courseOutline`) reach no feature, so a rebuild doesn't trigger another.
+- **Queue and failure queue:** `CourseOutlineQueue` and `CourseOutlineFailures`, batches of up to 100 records over 5 seconds, 5 receives, at most 2 concurrent runs.
+- **What the handler skips:** records that can't change an outline (`changesCourseOutline`): a modification of an item's body, captions or activity count, a lesson or module change that leaves `visibility`, `archivedAt`, `order` and `title` as they were, and the creation or removal of a record that was never shown (new records in a published course start hidden). It rebuilds each remaining course once per batch. If a rebuild fails, the others still run and then the batch fails and is retried; an outline over the size limit fails the batch too.
 
 ## Local behaviour
 

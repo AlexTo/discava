@@ -8,6 +8,7 @@ export * from './events-analytics-update.js';
 export * from './events-brand-publishing.js';
 export * from './events-caption-translation.js';
 export * from './events-certificate-reminder.js';
+export * from './events-course-outline.js';
 export * from './events-earnings-recording.js';
 export * from './events-notification-delivery.js';
 export * from './events-notification-unsubscribe.js';

@@ -30,6 +30,7 @@ For anything not covered here, follow the [Web Interface Guidelines](https://git
 - A link to a part of the same page is a router `Link` with `hash`, never `<a href="#id">`: the portals set `<base href="/">`, so a bare fragment goes to the home page.
 - A link works when opened in a new tab. Navigation is a `Link`, never an `onClick` on a button or a `div`.
 - No link points at the element it sits in, or at a page that does not exist.
+- A new page is reachable without typing its address: from the top bar, from `UserMenu`'s `items` when the top bar is full at 375px, or from the page it belongs to. A full top bar is a reason to use `UserMenu`, not to leave the page unlinked.
 - Every route calls `usePageTitle` with its own name first, then its parent's ("Lesson · Course"). The hook adds the application name.
 - Every page has exactly one `h1`, and heading levels are not skipped. `RouteAnnouncer` focuses the `h1` after navigation, so a page without one is silent to a screen reader.
 - State a person would want to share or come back to (filters, sort, search text, the open tab) lives in the address, and an input that mirrors the address is kept in step with it, Back included.

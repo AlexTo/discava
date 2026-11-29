@@ -194,6 +194,8 @@ It gets no `comprehend:DetectDominantLanguage` (the source language is always st
 
 **Scale, as an estimate only**: speech at 150 words a minute is about 9,000 words an hour, around 55,000 characters. At the listed price that is roughly $0.80 per hour of video per language, so a 20-hour course in nine languages would be on the order of $150, once. These figures are arithmetic on an assumed speaking rate, not measurements; T049 measures a real lecture.
 
+**Measured** (T049, `discava-development`, 2026-11-29): a 39.8-minute lecture's Transcribe track had 1,193 cues and 25,416 characters, about 38,300 characters per hour of video. That is roughly $0.57 per hour of video per language at $15.00 per million characters, so the 20-hour, nine-language course above would be about $105. Spanish, French and German finished 15 to 30 seconds after the source captions were ready (SC-001: 15 minutes), with no `ChunkFallbacks`: French kept all 1,193 cues one for one. On the first attempt TranslateText threw `ThrottlingException: Rate exceeded` for two of the three languages, so the service does throttle, whatever the quotas page says (see R-3).
+
 **Bounds** (spec, clarification 5): the same source is not translated into the same language twice (R-6), a stage can lower the languages per course or turn translation off (R-9), and a source track over 300,000 characters is not translated (R-7). There is no spending quota per course or instructor.
 
 **Observability per stage** (FR-028, SC-007):

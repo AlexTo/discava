@@ -31,7 +31,7 @@ CloudFront's WAF rules always live in `us-east-1`. A stage with WAF on its porta
 
 ### What it costs
 
-Everything is serverless and billed by use. `discava-development` is configured to scale to zero: no cost while idle, and a 10 to 30 second delay on the first search after a quiet spell. `discava-production` keeps a small warm search capacity and turns on WAF and KMS keys, which have fixed monthly charges.
+Everything is serverless and billed by use. `discava-development` and `discava-production` are configured to scale to zero: no cost while idle, and a 2 to 5 minute delay on the first search after a quiet spell (the portal retries on its own). `discava-production` turns on WAF and KMS keys, which have fixed monthly charges.
 
 ## Tools on your machine
 

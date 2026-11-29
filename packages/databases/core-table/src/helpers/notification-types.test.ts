@@ -355,6 +355,25 @@ describe('buildNotification', () => {
     expect(built.body.endsWith('…')).toBe(true);
   });
 
+  it.each([
+    ['certificate.issued', { certificateId: 'x' }, 'is ready'],
+    ['certificate.revoked', { courseId: 'c1', reason: 'r' }, 'was revoked'],
+    ['certificate.restored', { courseId: 'c1' }, 'was restored'],
+    ['order.refund_failed', { courseId: 'c1' }, 'failed'],
+  ])(
+    'keeps the outcome of %s visible with a long course title',
+    (type, params, outcome) => {
+      const built = buildNotification(type, {
+        ...params,
+        courseTitle: 'y'.repeat(150),
+      });
+
+      expect(built.title.endsWith(outcome)).toBe(true);
+      expect(built.title.length).toBeLessThanOrEqual(120);
+      expect(built.title).toContain('…');
+    },
+  );
+
   it('leaves short text alone', () => {
     const built = buildNotification('discussion.reply', {
       courseId: 'c1',

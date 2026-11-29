@@ -161,6 +161,44 @@ describe('course.publicSearch', () => {
     });
   });
 
+  it.each([503, 429])(
+    'turns an AOSS %i while the collection wakes into a retriable error',
+    async (statusCode) => {
+      searchMock.mockRejectedValue(
+        new openSearchErrors.ResponseError({
+          statusCode,
+          body: 'Service Unavailable',
+          headers: {},
+          meta: {} as never,
+          warnings: [],
+        }),
+      );
+
+      await expect(
+        callAnonymously().publicSearch({ q: 'dynamodb' }),
+      ).rejects.toMatchObject({
+        code: 'TIMEOUT',
+        message: 'Search is starting up. Try again in a few seconds.',
+      });
+    },
+  );
+
+  it('does not hide other OpenSearch failures', async () => {
+    searchMock.mockRejectedValue(
+      new openSearchErrors.ResponseError({
+        statusCode: 400,
+        body: 'bad',
+        headers: {},
+        meta: {} as never,
+        warnings: [],
+      }),
+    );
+
+    await expect(
+      callAnonymously().publicSearch({ q: 'dynamodb' }),
+    ).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
+  });
+
   it('returns the next offset only when more results remain', async () => {
     searchMock.mockResolvedValue(
       esResponse([{ _source: { courseId: 'c1', title: 'A' } }], 5),

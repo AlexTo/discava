@@ -9,6 +9,11 @@ import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import {
+  isColdStart,
+  retryDelayQuery,
+  retryQuery,
+} from '@discava/common-web-utils/query-retry';
+import {
   keepPreviousData,
   useInfiniteQuery,
   useQuery,
@@ -27,13 +32,6 @@ import { CatalogueFilterPanel } from './catalogue-filters';
 import { CourseCard } from './course-card';
 
 const PAGE_SIZE = 12;
-
-// Whether `error` is the cold-start timeout course.publicSearch returns when
-// the search collection has scaled to zero and hasn't woken up yet (#267):
-// retriable, unlike a real failure, so it gets its own message and an
-// automatic retry rather than the generic error state.
-const isColdStart = (error: unknown) =>
-  (error as { data?: { code?: string } } | null)?.data?.code === 'TIMEOUT';
 
 /**
  * Courses matching a text query (or none, to browse) and the filters, with
@@ -83,12 +81,11 @@ export function CatalogueResults({
         // on screen while a filter change loads.
         placeholderData: keepPreviousData,
         getNextPageParam: (lastPage) => lastPage.cursor,
-        // A cold collection's first request times out server-side (#267);
-        // the wake it triggered keeps going, so the same query a few
-        // seconds later usually lands. One retry covers that without
-        // leaving a real failure spinning.
-        retry: (failureCount, error) => isColdStart(error) && failureCount < 1,
-        retryDelay: 3_000,
+        // A cold collection answers TIMEOUT for 2-5 minutes while it wakes
+        // (#1280); keep asking, with growing delays, while the spinner stays
+        // up.
+        retry: retryQuery,
+        retryDelay: retryDelayQuery,
       },
     ),
   );
@@ -126,7 +123,7 @@ export function CatalogueResults({
             <Spinner />
             {coldStart && (
               <p className="text-sm text-muted-foreground">
-                Search is starting up. This can take a few seconds.
+                Search is starting up. This can take a minute or two.
               </p>
             )}
           </div>
