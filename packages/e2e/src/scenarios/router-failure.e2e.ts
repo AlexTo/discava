@@ -58,9 +58,10 @@ test('a failing search handler fills only its own failure queue, and a redrive r
       await expect
         .poll(
           async () =>
-            (await student.core.course.myEnrolments.query()).items.find(
-              (item) => item.courseId === courseId,
-            )?.progressPercent ?? 0,
+            (
+              await student.core.course.myEnrolments.query({ status: 'active' })
+            ).items.find((item) => item.courseId === courseId)
+              ?.progressPercent ?? 0,
           { timeout: 30_000 },
         )
         .toBeGreaterThan(0);

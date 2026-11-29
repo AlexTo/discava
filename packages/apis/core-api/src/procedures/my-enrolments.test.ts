@@ -115,7 +115,17 @@ vi.mock('@discava/core-table', async (importOriginal) => ({
 
 const router = t.router({ myEnrolments });
 const USER_SUB = 'student-1';
-const call = () => callerFor(router, { sub: USER_SUB }).myEnrolments();
+const call = (
+  input: {
+    status?: 'active' | 'completed';
+    cursor?: string;
+    limit?: number;
+  } = {},
+) =>
+  callerFor(router, { sub: USER_SUB }).myEnrolments({
+    status: 'active',
+    ...input,
+  });
 
 const shown = { visibility: 'visible' };
 
@@ -285,7 +295,7 @@ describe('course.myEnrolments', () => {
       contentItemId: `c1-${l}-item`,
     }));
 
-    const [course] = (await call()).items;
+    const [course] = (await call({ status: 'completed' })).items;
 
     expect(course).toMatchObject({
       status: 'completed',
@@ -395,24 +405,135 @@ describe('course.myEnrolments', () => {
     ]);
   });
 
-  it('completes 94 enrolments with at most 24 reads in flight (#1130)', async () => {
+  it('pages 94 enrolments with at most 24 reads in flight (#1130)', async () => {
     for (let i = 0; i < 94; i++) {
       addCourse(`c${i}`);
       enrol(`c${i}`);
       completeLesson(`c${i}-l1`);
     }
 
-    const { items } = await call();
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await call({ limit: 24, cursor });
+      seen.push(...page.items.map((item) => item.courseId));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
 
-    expect(items).toHaveLength(94);
+    expect(new Set(seen).size).toBe(94);
+    expect(seen).toHaveLength(94);
     expect(inFlight.peak).toBeLessThanOrEqual(24);
     expect(batchCalls.every((c) => c.keys.length <= 100)).toBe(true);
+  });
+
+  describe('paging', () => {
+    // 30 active enrolments, c00 the most recently active, c29 the least.
+    const enrolMany = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        const id = `c${String(i).padStart(2, '0')}`;
+        addCourse(id);
+        enrol(id, {
+          lastActivityAt: new Date(
+            Date.UTC(2026, 9, 1) - i * 1000,
+          ).toISOString(),
+        });
+      }
+    };
+    const ids = (page: { items: { courseId: string }[] }) =>
+      page.items.map((item) => item.courseId);
+
+    it('pages 30 enrolments: first, middle and last pages', async () => {
+      enrolMany(30);
+
+      const first = await call();
+      const middle = await call({ cursor: first.nextCursor ?? undefined });
+      const last = await call({ cursor: middle.nextCursor ?? undefined });
+
+      expect(ids(first)).toEqual(
+        Array.from({ length: 12 }, (_, i) => `c${String(i).padStart(2, '0')}`),
+      );
+      expect(ids(middle)[0]).toBe('c12');
+      expect(ids(middle)).toHaveLength(12);
+      expect(ids(last)).toHaveLength(6);
+      expect(ids(last).at(-1)).toBe('c29');
+      expect(first.nextCursor).not.toBeNull();
+      expect(middle.nextCursor).not.toBeNull();
+      expect(last.nextCursor).toBeNull();
+    });
+
+    it('has no next cursor when the last page is exactly full', async () => {
+      enrolMany(12);
+
+      expect((await call()).nextCursor).toBeNull();
+    });
+
+    it('counts enrolments that are not on the page, and lists enrolled courses', async () => {
+      enrolMany(14);
+      addCourse('done');
+      enrol('done', { status: 'completed' });
+      addCourse('gone');
+      enrol('gone', { status: 'dropped' });
+
+      const page = await call();
+
+      expect(page.items).toHaveLength(12);
+      expect(page.counts).toEqual({ active: 14, completed: 1 });
+      expect(page.enrolledCourseIds).toHaveLength(15);
+      expect(page.enrolledCourseIds).toContain('done');
+      expect(page.enrolledCourseIds).not.toContain('gone');
+      expect(
+        (await call({ status: 'completed' })).items.map((i) => i.courseId),
+      ).toEqual(['done']);
+    });
+
+    it('rejects an invalid cursor', async () => {
+      await expect(call({ cursor: 'not-a-cursor' })).rejects.toMatchObject({
+        code: 'BAD_REQUEST',
+        message: 'Invalid cursor',
+      });
+    });
+
+    it('rejects a limit of 25', async () => {
+      await expect(call({ limit: 25 })).rejects.toThrow();
+    });
+
+    it('skips a draft course and still fills the page', async () => {
+      enrolMany(5);
+      db.courses.c01.status = 'draft';
+
+      const page = await call({ limit: 3 });
+
+      expect(ids(page)).toEqual(['c00', 'c02', 'c03']);
+      expect(page.nextCursor).not.toBeNull();
+      expect(
+        ids(await call({ limit: 3, cursor: page.nextCursor ?? undefined })),
+      ).toEqual(['c04']);
+    });
+
+    it('does not show a course twice when its activity changes between pages', async () => {
+      enrolMany(4);
+      const first = await call({ limit: 2 });
+      expect(ids(first)).toEqual(['c00', 'c01']);
+      // The learner finishes something in c03, so it is now the newest.
+      db.enrolments.find((e) => e.courseId === 'c03').lastActivityAt =
+        '2027-01-01T00:00:00.000Z';
+
+      const second = await call({
+        limit: 2,
+        cursor: first.nextCursor ?? undefined,
+      });
+
+      expect(ids(second)).toEqual(['c02']);
+      expect([...ids(first), ...ids(second)]).toEqual(['c00', 'c01', 'c02']);
+    });
   });
 
   it('rejects unauthenticated callers', async () => {
     const anonymous = callerFor(router);
 
-    await expect(anonymous.myEnrolments()).rejects.toMatchObject({
+    await expect(
+      anonymous.myEnrolments({ status: 'active' }),
+    ).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
   });
