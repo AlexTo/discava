@@ -307,10 +307,21 @@ export function GradingForm({
               disabled={
                 returnWork.isPending || amend.isPending || !hasText(feedback)
               }
+              aria-describedby={
+                hasText(feedback) ? undefined : 'grading-resubmission-help'
+              }
               onClick={onRequestResubmission}
             >
               Request resubmission
             </PendingButton>
+          ) : null}
+          {submission.state === 'submitted' && !hasText(feedback) ? (
+            <p
+              id="grading-resubmission-help"
+              className="basis-full text-xs text-muted-foreground"
+            >
+              Write feedback to request a resubmission.
+            </p>
           ) : null}
           {returned ? (
             <Button

@@ -171,6 +171,29 @@ describe('Coupons screen', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
+    it('moves focus to the Create code button in the list after the first code', async () => {
+      let created = false;
+      const rendered = render({
+        'coupon.list': () => ({ items: created ? [coupon()] : [] }),
+        'coupon.create': (input) => {
+          created = true;
+          return coupon(input as object);
+        },
+      });
+      const dialog = await open(rendered);
+      const { user } = rendered;
+
+      await user.type(within(dialog).getByLabelText('Percent'), '15');
+      await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+      expect(await screen.findByText('SPRING-25')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Create code' }),
+        ).toHaveFocus(),
+      );
+    });
+
     it('converts a fixed amount to minor units', async () => {
       const rendered = render({
         ...empty,
