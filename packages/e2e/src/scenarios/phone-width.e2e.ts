@@ -58,7 +58,12 @@ import { waitForAnalytics } from '../helpers/wait-for-analytics.js';
 test.use({ viewport: PHONE });
 
 test('a lesson with long titles fits a phone', async ({ page }) => {
-  const title = longName('E2E phone course');
+  // The module and lesson titles are long (createLongTitledCourseViaApi). The
+  // course title stays short: it shows in the breadcrumb, the header and the
+  // enrolled notice, and long there it would push the lesson below the first
+  // screen, which this scenario checks. The transcript scenario covers a long
+  // course title in the player.
+  const title = uniqueName('E2E phone course');
   const instructor = await apiUser('Ivy', ['instructor', 'student']);
   const { lessonTitles } = await createLongTitledCourseViaApi(
     instructor,
@@ -85,13 +90,16 @@ test('a lesson with long titles fits a phone', async ({ page }) => {
       lessonHeading,
       page.getByText("You're enrolled in"),
     ]) {
-      // Long titles wrap onto several lines, so a heading may run past the
-      // fold; what matters is that it starts on the first screen.
       const box = await locator.boundingBox();
       expect(box).not.toBeNull();
-      expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(PHONE.height);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
+        PHONE.height,
+      );
     }
-    await screenshot(page, 'lesson with long titles at phone width');
+    await screenshot(
+      page,
+      'lesson with long module and lesson titles at phone width',
+    );
   });
 
   await test.step('the outline opens and leads to the second lesson', async () => {
@@ -112,7 +120,9 @@ test('a lesson with long titles fits a phone', async ({ page }) => {
       page.getByRole('button', { name: /^Course outline/ }),
     ).toHaveAttribute('aria-expanded', 'false');
     const box = await second.boundingBox();
-    expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(PHONE.height);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
+      PHONE.height,
+    );
     await expectNoSidewaysScroll(page);
   });
 });
