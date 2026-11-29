@@ -38,7 +38,12 @@ const handlers: Record<string, Handler> = {
   'course.publicSearch': () => ({ items: [], cursor: null, facets }),
   'course.publicView': () => course,
   'course.myEnrolment': () => null,
-  'course.myEnrolments': () => ({ items: [] }),
+  'course.myEnrolments': () => ({
+    items: [],
+    nextCursor: null,
+    counts: { active: 0, completed: 0 },
+    enrolledCourseIds: [],
+  }),
   'certificate.myCertificates': () => [],
   'category.list': () => [],
   'category.bySlug': () => ({

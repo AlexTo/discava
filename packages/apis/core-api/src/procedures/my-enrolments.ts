@@ -3,11 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import {
+  type CoreTable,
   hasCompletedLesson,
   newItemCountFrom,
   nextLessonFrom,
 } from '@discava/core-table';
 import { batchGetByCourse, mapLimited } from '../helpers/batch-get.js';
+import {
+  compareByRecency,
+  decodeEnrolmentCursor,
+  encodeEnrolmentCursor,
+} from '../helpers/enrolment-cursor.js';
 import { courseProcedure } from '../init.js';
 import {
   type IMyEnrolment,
@@ -15,27 +21,39 @@ import {
   MyEnrolmentsOutputSchema,
 } from '../schema/index.js';
 
+type Enrolment = Awaited<
+  ReturnType<
+    ReturnType<CoreTable['entities']['enrolment']['query']['byUser']>['go']
+  >
+>['data'][number];
+type Course = Awaited<
+  ReturnType<ReturnType<CoreTable['entities']['course']['get']>['go']>
+>['data'][number];
+
 // How many courses' progress and completions are read at once.
 const CONCURRENCY = 24;
 
 /**
- * The caller's courses, for the signed-in home and My Learning: each
- * enrolment that isn't dropped, with its course's title, the student's
- * progress, the lesson to continue with and how many items were added to
- * lessons they'd completed. Most recently active first.
+ * One page of the caller's courses, for the signed-in home and My Learning:
+ * the enrolments of one status that aren't dropped, with each course's title,
+ * the student's progress, the lesson to continue with and how many items were
+ * added to lessons they'd completed. Most recently active first.
  *
- * The lesson and the count come from the course's stored outline, never from
- * its curriculum. Per course this reads the course and its outline (batch
- * gets), the student's lesson progress there, and their item completions only
- * if a lesson is completed. A course with no outline (not yet built) shows no
- * next lesson and no new items.
+ * Counts and ordering come from the enrolment records alone. Only the page's
+ * courses are read: the course and its outline (batch gets), the student's
+ * lesson progress there, and their item completions only if a lesson is
+ * completed. The lesson and the count come from the stored outline, never from
+ * the curriculum; a course with no outline (not yet built) shows no next
+ * lesson and no new items.
  */
 export const myEnrolments = courseProcedure
   .input(MyEnrolmentsInputSchema)
   .output(MyEnrolmentsOutputSchema)
-  .query(async ({ ctx }) => {
+  .query(async ({ ctx, input }) => {
     const coreTable = ctx.coreTable;
     const userId = ctx.user.sub;
+    const { status, limit } = input;
+    const after = input.cursor ? decodeEnrolmentCursor(input.cursor) : null;
 
     const { data: allEnrolments } = await coreTable.entities.enrolment.query
       .byUser({ userId })
@@ -43,30 +61,62 @@ export const myEnrolments = courseProcedure
     const enrolments = allEnrolments.filter(
       (enrolment) => enrolment.status !== 'dropped',
     );
-    const courseIds = enrolments.map(({ courseId }) => courseId);
-    const [courses, outlines] = await Promise.all([
-      batchGetByCourse(
-        (keys) => coreTable.entities.course.get(keys),
-        courseIds,
-      ),
-      batchGetByCourse(
-        (keys) => coreTable.entities.courseOutline.get(keys),
-        courseIds,
-      ),
-    ]);
+    const counts = { active: 0, completed: 0 };
+    for (const { status: enrolmentStatus } of enrolments) {
+      counts[enrolmentStatus === 'completed' ? 'completed' : 'active']++;
+    }
 
-    const items = await mapLimited(
-      enrolments,
-      CONCURRENCY,
-      async (enrolment): Promise<IMyEnrolment | null> => {
-        const { courseId } = enrolment;
-        const course = courses.get(courseId);
+    const positionOf = (enrolment: Enrolment) => ({
+      recency: enrolment.lastActivityAt ?? enrolment.createdAt,
+      courseId: enrolment.courseId,
+    });
+    const remaining = enrolments
+      .filter((enrolment) => enrolment.status === status)
+      .sort((a, b) => compareByRecency(positionOf(a), positionOf(b)))
+      .filter(
+        (enrolment) =>
+          !after || compareByRecency(positionOf(enrolment), after) > 0,
+      );
+
+    // Fill the page. A course that is missing or a draft is skipped and
+    // doesn't count against the limit, so read further enrolments for it.
+    const page: { enrolment: Enrolment; course: Course }[] = [];
+    let consumed = 0;
+    while (page.length < limit && consumed < remaining.length) {
+      const batch = remaining.slice(consumed, consumed + limit);
+      const courses = await batchGetByCourse(
+        (keys) => coreTable.entities.course.get(keys),
+        batch.map(({ courseId }) => courseId),
+      );
+      for (const enrolment of batch) {
+        consumed++;
+        const course = courses.get(enrolment.courseId);
         // A course can't be deleted or unpublished with students in it,
         // but a list shouldn't fail on one that somehow was.
-        if (!course || course.status === 'draft') {
-          return null;
+        if (course && course.status !== 'draft') {
+          page.push({ enrolment, course });
+          if (page.length === limit) {
+            break;
+          }
         }
+      }
+    }
+    const last = page.at(-1);
+    const nextCursor =
+      last && consumed < remaining.length
+        ? encodeEnrolmentCursor(positionOf(last.enrolment))
+        : null;
 
+    const outlines = await batchGetByCourse(
+      (keys) => coreTable.entities.courseOutline.get(keys),
+      page.map(({ enrolment }) => enrolment.courseId),
+    );
+
+    const items = await mapLimited(
+      page,
+      CONCURRENCY,
+      async ({ enrolment, course }): Promise<IMyEnrolment> => {
+        const { courseId } = enrolment;
         const outline = outlines.get(courseId);
         let next = null;
         let newItemCount = 0;
@@ -115,12 +165,10 @@ export const myEnrolments = courseProcedure
         };
       },
     );
-
-    const recency = (item: IMyEnrolment) =>
-      item.lastActivityAt ?? item.enrolledAt;
     return {
-      items: items
-        .filter((item): item is IMyEnrolment => item !== null)
-        .sort((a, b) => recency(b).localeCompare(recency(a))),
+      items,
+      nextCursor,
+      counts,
+      enrolledCourseIds: enrolments.map(({ courseId }) => courseId),
     };
   });

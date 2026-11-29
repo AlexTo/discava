@@ -147,8 +147,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Independent test**: a learner with 13 courses in progress sees 12 cards, "In progress (13)" and "Show more". Choosing it adds the 13th card, and the button goes away. The home page shows the course last active in plus three others, and leaves every enrolled course out of "Courses to start" (spec US1).
 
-- [ ] T014 [US1] Test first, then add `packages/apis/core-api/src/helpers/enrolment-cursor.ts`: `encodeEnrolmentCursor({ recency, courseId })` and `decodeEnrolmentCursor(cursor)` (base64url JSON `{ r, c }`; anything else throws `TRPCError` `BAD_REQUEST` "Invalid cursor"), and `compareByRecency` (recency descending, then `courseId` ascending). Tests: a round trip; malformed base64, JSON or fields rejected; the ordering, including ties on recency.
-- [ ] T015 [US1] Test first, then change the `myEnrolments` input and output in `packages/apis/core-api/src/schema/enrolment.ts`, and the procedure, per contracts/core-api-my-enrolments.md:
+- [x] T014 [US1] Test first, then add `packages/apis/core-api/src/helpers/enrolment-cursor.ts`: `encodeEnrolmentCursor({ recency, courseId })` and `decodeEnrolmentCursor(cursor)` (base64url JSON `{ r, c }`; anything else throws `TRPCError` `BAD_REQUEST` "Invalid cursor"), and `compareByRecency` (recency descending, then `courseId` ascending). Tests: a round trip; malformed base64, JSON or fields rejected; the ordering, including ties on recency.
+- [x] T015 [US1] Test first, then change the `myEnrolments` input and output in `packages/apis/core-api/src/schema/enrolment.ts`, and the procedure, per contracts/core-api-my-enrolments.md:
   - input `{ status, cursor?, limit }`;
   - output `{ items, nextCursor, counts, enrolledCourseIds }`;
   - sort with `compareByRecency`, count per status, and start after the cursor;
@@ -162,11 +162,11 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - `limit` 25 rejected;
   - a draft course skipped with the page still filled;
   - an enrolment whose `lastActivityAt` changes between pages doesn't appear twice.
-- [ ] T016 [P] [US1] Test first, then change `packages/websites/student-portal/src/routes/-components/signed-in-home.tsx` to call `course.myEnrolments({ status: 'active', limit: 4 })`, and to leave out every ID in `enrolledCourseIds` from "Courses to start", per contracts/student-portal-ui.md. Tests (`renderWithCoreApi`):
+- [x] T016 [P] [US1] Test first, then change `packages/websites/student-portal/src/routes/-components/signed-in-home.tsx` to call `course.myEnrolments({ status: 'active', limit: 4 })`, and to leave out every ID in `enrolledCourseIds` from "Courses to start", per contracts/student-portal-ui.md. Tests (`renderWithCoreApi`):
   - the hero and three others from one call with that input;
   - a published course that is enrolled but not among the four is left out of "Courses to start";
   - the loading, empty and error states are unchanged.
-- [ ] T017 [US1] Test first, then change `packages/websites/student-portal/src/routes/my-learning/index.tsx` to one infinite query per tab, per contracts/student-portal-ui.md:
+- [x] T017 [US1] Test first, then change `packages/websites/student-portal/src/routes/my-learning/index.tsx` to one infinite query per tab, per contracts/student-portal-ui.md:
   - tab counts from `counts`;
   - the Completed tab's first page loads on first open;
   - "Show more" while `nextCursor` isn't null, disabled with "Loading…" while it runs;
@@ -180,8 +180,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - a duplicate `courseId` in a later page is not shown twice;
   - a failed page keeps earlier cards and retries;
   - the Completed tab doesn't load until opened.
-- [ ] T018 [US1] Update `packages/e2e/src/scenarios/router.e2e.ts` and `router-failure.e2e.ts` to call `course.myEnrolments` with the new input (`{ status: 'active' }`, or `'completed'` where they read a completed enrolment) and read `items` as before. No assertion changes. Name this in the PR description.
-- [ ] T019 [US1] Add `packages/e2e/src/scenarios/my-learning-paging.e2e.ts` (read `packages/e2e/README.md` first). A new instructor publishes 14 one-lesson courses through the API helpers, and a new learner enrols in all 14, completing the lesson of one. Then:
+- [x] T018 [US1] Update `packages/e2e/src/scenarios/router.e2e.ts` and `router-failure.e2e.ts` to call `course.myEnrolments` with the new input (`{ status: 'active' }`, or `'completed'` where they read a completed enrolment) and read `items` as before. No assertion changes. Name this in the PR description.
+- [x] T019 [US1] Add `packages/e2e/src/scenarios/my-learning-paging.e2e.ts` (read `packages/e2e/README.md` first). A new instructor publishes 14 one-lesson courses through the API helpers, and a new learner enrols in all 14, completing the lesson of one. Then:
   - My Learning shows "In progress (13)", "Completed (1)" and 12 cards with "Show more";
   - choosing it shows the 13th in-progress card once, and the button goes away;
   - the home page shows "Welcome back" with the most recently active course and three others;

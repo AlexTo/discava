@@ -85,7 +85,9 @@ test('two instructors changing a course at once leave its outline matching', asy
   const expectedFirst = final.map(({ lessonId }) => lessonId)[0];
 
   await expect(async () => {
-    const { items } = await student.core.course.myEnrolments.query();
+    const { items } = await student.core.course.myEnrolments.query({
+      status: 'active',
+    });
     expect(
       items.find((item) => item.courseId === courseId)?.nextLesson?.lessonId,
     ).toBe(expectedFirst);
