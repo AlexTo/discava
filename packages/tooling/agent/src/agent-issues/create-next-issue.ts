@@ -5,7 +5,7 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { lockAgentIssue } from '../helpers/conversation-lock.js';
+import { lockAgentIssue, numberFromUrl } from '../helpers/conversation-lock.js';
 import { type IssueSummary, isTrustedIssue } from '../helpers/issue-author.js';
 import { closedIssue, specFolders } from './discover.js';
 import { decide } from './gate.js';
@@ -14,15 +14,19 @@ import {
   isSpecFolderName,
   MARKER_PREFIX,
   markerFolder,
+  parentIssue,
 } from './issue.js';
+import { finishParent, linkSubIssue, openHumanTasks } from './parent.js';
 import { planIssue } from './plan-issue.js';
+import { parsePhases } from './tasks.js';
 import { formatProblem, validateTasks } from './validate.js';
 
 // Opens the next implementation issue for the implementing agent. Run by
 // .github/workflows/agent-issues.yml (through main.ts) when a pull request
 // merges, or by hand for one spec folder (workflow_dispatch, SPEC_FOLDER).
 // See gate.ts for which merges count and tasks.ts for how a feature is split
-// into issues. DRY_RUN=true prints the issue instead of creating it.
+// into issues, and parent.ts for what it does to a feature's parent issue.
+// DRY_RUN=true prints the issue instead of creating it.
 
 export interface Deps {
   env: Record<string, string | undefined>;
@@ -169,6 +173,9 @@ export const run = (deps: Deps): void => {
   // Issues opened but not handed to the agent, because they could not be
   // locked. The run fails for them: nobody reads its warnings.
   const notHandedOver: string[] = [];
+  // Parent issues that could not be closed or commented on: the run fails
+  // for them too, so the parent doesn't quietly stay open.
+  const parentsNotFinished: string[] = [];
   for (const folder of withTasks) {
     const read = (file: string) =>
       readFileSync(join(root, 'specs', folder, file), 'utf8');
@@ -181,15 +188,34 @@ export const run = (deps: Deps): void => {
       unreadable.push(folder);
       continue;
     }
+    const specMd = read('spec.md');
+    const parent = parentIssue(specMd);
     const plan = planIssue({
       folder,
       tasksMd,
-      specMd: read('spec.md'),
+      specMd,
       templateMd,
       existingIssueBodies,
     });
     if (plan.action === 'done') {
       notice(`No issue created: ${plan.reason}`);
+      if (parent !== undefined && !dryRun) {
+        try {
+          notice(
+            finishParent({
+              repository,
+              folder,
+              parent,
+              humanTasks: openHumanTasks(parsePhases(tasksMd)),
+              gh,
+              bodyFile,
+            }),
+          );
+        } catch (error) {
+          log(`::warning::Parent #${parent}: ${(error as Error).message}`);
+          parentsNotFinished.push(`#${parent}`);
+        }
+      }
       continue;
     }
     if (plan.action === 'stalled') {
@@ -226,6 +252,18 @@ export const run = (deps: Deps): void => {
       bodyFile(plan.issue.body),
     ]).trim();
     notice(`Created ${url}`);
+    const issue = numberFromUrl(url);
+    if (parent !== undefined && issue !== undefined) {
+      // Shows the feature's progress on its parent. Not worth failing the
+      // run over: the issue is still handed to the agent.
+      try {
+        linkSubIssue({ repository, parent, issue, gh });
+      } catch (error) {
+        log(
+          `::warning::Could not link #${issue} to parent #${parent} as a sub-issue: ${(error as Error).message}`,
+        );
+      }
+    }
     if (
       !lockAgentIssue({
         repository,
@@ -241,6 +279,11 @@ export const run = (deps: Deps): void => {
   if (notHandedOver.length > 0) {
     throw new Error(
       `Not handed to the agent: ${notHandedOver.join(', ')}. Lock what the warnings above name, then add the ${AGENT_LABEL} label by hand`,
+    );
+  }
+  if (parentsNotFinished.length > 0) {
+    throw new Error(
+      `Could not close or comment on parent ${parentsNotFinished.join(', ')} (see the warnings above); run the workflow by hand for its spec folder to try again`,
     );
   }
   if (unreadable.length > 0) {

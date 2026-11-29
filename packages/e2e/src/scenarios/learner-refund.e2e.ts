@@ -18,7 +18,9 @@ import {
   failHeldRefund,
   failNextRefund,
   holdNextRefund,
+  refundSession,
   sessionIdOf,
+  sessionRefunds,
 } from '../helpers/stripe-stand-in.js';
 import {
   markItemDone,
@@ -27,6 +29,7 @@ import {
 } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/table-invariants.js';
 import { newUser, signIn, testUser, uniqueName } from '../helpers/users.js';
+import { expectNoSidewaysScroll, PHONE } from '../helpers/viewport.js';
 
 const TERMS =
   "14-day refund while you've completed less than half of the course. One refund per course.";
@@ -378,6 +381,9 @@ test('a failed refund for a course bought again is shown to the student and to a
     ).toBeVisible();
     await expect(admin.getByText(title)).toBeVisible();
     await screenshot(admin, 'payments-failed-refunds-listed');
+    await admin.setViewportSize(PHONE);
+    await expectNoSidewaysScroll(admin);
+    await screenshot(admin, 'payments-failed-refunds-at-phone-width');
   });
 });
 
@@ -535,5 +541,75 @@ test('a pending refund ends the enrolment', async ({ browser }) => {
       timeout: 30_000,
     });
     await screenshot(student, 'refund-pending-enrolment-ended');
+  });
+});
+
+// An operator refunds part of the order from the Stripe dashboard and Stripe
+// fails it. The order must not keep that amount, or the student's own refund
+// would come back short and could not be asked for again (#1283).
+test("a failed partial refund does not shorten the student's own refund", async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E failed partial refund course');
+  await connectLocalStripe();
+
+  await test.step('an instructor publishes a course priced at 19.99', async () => {
+    const instructor = await browser.newPage();
+    await instructor.goto(`${PORTALS.instructor}/my-courses`);
+    await signIn(instructor, newUser('Rae', ['instructor']));
+    await createCourse(instructor, {
+      title,
+      summary: 'A course whose partial refund fails.',
+    });
+    await instructor.getByLabel('Price', { exact: true }).fill('19.99');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+    await addModule(instructor, 'Module one');
+    await addLesson(instructor, 'Lesson one');
+    await addTextItem(instructor, { title: 'Reading one', body: 'Refund.' });
+    await publishCourse(instructor);
+  });
+
+  const student = await browser.newPage();
+  let sessionId = '';
+  await test.step('a student buys the course', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Sign in to buy' }).click();
+    await student
+      .getByRole('dialog', { name: 'Sign in to buy' })
+      .getByRole('link', { name: 'Continue to sign in' })
+      .click();
+    await signIn(student, newUser('Hal', ['student']));
+    await student.getByRole('button', { name: 'Buy now' }).click();
+    await student.waitForURL(/\/stripe\/pay\//);
+    sessionId = sessionIdOf(student.url());
+    await student.getByRole('button', { name: 'Pay', exact: true }).click();
+    await student.waitForURL(
+      /\/learn\/[0-9a-f-]+\/(lesson\/[0-9a-f-]+|home)$/,
+      { timeout: 30_000 },
+    );
+  });
+
+  await test.step("an operator's partial refund of 5.00 fails", async () => {
+    await failNextRefund(sessionId);
+    await refundSession(sessionId, 500);
+    await expect
+      .poll(() => sessionRefunds(sessionId), { timeout: 30_000 })
+      .toEqual([]);
+  });
+
+  await test.step('the student asks for a refund and gets the whole 19.99 back', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Request a refund' }).click();
+    await student
+      .getByRole('dialog', { name: 'Request a refund' })
+      .getByRole('button', { name: 'Request refund' })
+      .click();
+    await expect(student.getByText(/Your enrolment has ended\./)).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(
+      (await sessionRefunds(sessionId)).map(({ amount }) => amount),
+    ).toEqual([1999]);
   });
 });

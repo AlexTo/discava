@@ -42,6 +42,23 @@
 
 [Gates determined based on constitution file]
 
+## UI Rules
+
+<!--
+  Fill for a feature that changes a portal or `packages/common/shadcn`;
+  otherwise write "No UI change". The rules are in `packages/websites/CLAUDE.md`.
+-->
+
+List the rules from [packages/websites/CLAUDE.md](../../packages/websites/CLAUDE.md) this feature touches, and the shared component or hook that meets each:
+
+| Area | Rule it touches | Shared component to use |
+|------|-----------------|-------------------------|
+| [Dialogs] | [Cancel and Escape share one handler; typed work is guarded] | [`useDiscardGuard`, `useReturnFocus`] |
+| [Tables, paging] | [Stacks or scrolls at 375px; removing a row moves focus] | [neighbour focus, `overflow-x-auto` region] |
+| [Live status] | [A awaited result is in `role="status"`] | [`StatusMessage`] |
+| [Destructive actions] | [A running action is a `PendingButton`; an irreversible use says so] | [`PendingButton`] |
+| [Failed loads] | [Offers "Try again"] | [`ErrorAlert onRetry`, `apiErrorMessage`] |
+
 ## Project Structure
 
 ### Documentation (this feature)

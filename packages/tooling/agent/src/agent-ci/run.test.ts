@@ -22,6 +22,8 @@ afterEach(() => {
 
 interface Scenario {
   workflowRun?: Record<string, unknown>;
+  /** Sends a Codecov check_run event instead of the workflow_run one. */
+  checkRun?: Record<string, unknown>;
   pr?: { state?: string; sha?: string; labels?: string[] };
   statuses?: { context: string; state: string }[];
   failedJobs?: string[];
@@ -33,18 +35,34 @@ const runScenario = (scenario: Scenario) => {
   const eventPath = join(dir, 'event.json');
   writeFileSync(
     eventPath,
-    JSON.stringify({
-      workflow_run: {
-        id: 99,
-        event: 'pull_request',
-        conclusion: 'failure',
-        head_branch: 'openhands/issue-308',
-        head_sha: SHA,
-        html_url: 'https://github.com/AlexTo/discava/actions/runs/99',
-        pull_requests: [{ number: 312 }],
-        ...scenario.workflowRun,
-      },
-    }),
+    JSON.stringify(
+      scenario.checkRun
+        ? {
+            check_run: {
+              name: 'codecov/patch',
+              conclusion: 'failure',
+              head_sha: SHA,
+              html_url: 'https://github.com/AlexTo/discava/runs/7',
+              details_url: 'https://app.codecov.io/gh/AlexTo/discava/pull/312',
+              output: { title: '60.00% of diff hit (target 80.00%)' },
+              check_suite: { head_branch: 'openhands/issue-308' },
+              pull_requests: [],
+              ...scenario.checkRun,
+            },
+          }
+        : {
+            workflow_run: {
+              id: 99,
+              event: 'pull_request',
+              conclusion: 'failure',
+              head_branch: 'openhands/issue-308',
+              head_sha: SHA,
+              html_url: 'https://github.com/AlexTo/discava/actions/runs/99',
+              pull_requests: [{ number: 312 }],
+              ...scenario.workflowRun,
+            },
+          },
+    ),
   );
   const calls: string[][] = [];
   const logs: string[] = [];
@@ -187,5 +205,92 @@ describe('a run that passed', () => {
     expect(
       calls.some((args) => args.some((arg) => arg.includes('/jobs'))),
     ).toBe(false);
+  });
+});
+
+describe('a failed Codecov check on an agent pull request', () => {
+  it('sends the pull request back with the coverage summary and the Codecov report', () => {
+    const { written, calls } = runScenario({
+      checkRun: {},
+      foundByBranch: '312\n',
+    });
+    expect(written).toEqual([
+      {
+        path: `repos/${REPOSITORY}/issues/312/labels`,
+        fields: 'labels[]=ci-fix-1',
+      },
+      {
+        path: `repos/${REPOSITORY}/statuses/${SHA}`,
+        fields: [
+          'state=failure',
+          'context=software-factory/review',
+          'description=CI failed (fix attempt 1 of 5): codecov/patch (60.00% of diff hit (target 80.00%))',
+          'target_url=https://app.codecov.io/gh/AlexTo/discava/pull/312',
+        ].join(' | '),
+      },
+    ]);
+    // The failure is the check itself: there are no workflow jobs to list.
+    expect(
+      calls.some((args) => args.some((arg) => arg.includes('/jobs'))),
+    ).toBe(false);
+  });
+
+  it('uses no second attempt when PR Checks already sent the commit back', () => {
+    expect(
+      runScenario({
+        checkRun: { pull_requests: [{ number: 312 }] },
+        statuses: [{ context: 'software-factory/review', state: 'failure' }],
+      }).written,
+    ).toEqual([]);
+  });
+
+  it('writes nothing for a passing check', () => {
+    expect(
+      runScenario({
+        checkRun: { conclusion: 'success', pull_requests: [{ number: 312 }] },
+      }).written,
+    ).toEqual([]);
+  });
+
+  it('names the bare check and links the check run when Codecov gives no summary or report', () => {
+    const { written } = runScenario({
+      checkRun: {
+        output: { title: null },
+        details_url: null,
+        pull_requests: [{ number: 312 }],
+      },
+    });
+    expect(written[1].fields).toContain(
+      'description=CI failed (fix attempt 1 of 5): codecov/patch |',
+    );
+    expect(written[1].fields).toContain(
+      'target_url=https://github.com/AlexTo/discava/runs/7',
+    );
+  });
+
+  it('looks nothing up when the check has no branch', () => {
+    const { calls } = runScenario({
+      checkRun: { check_suite: { head_branch: null } },
+    });
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('an event that is neither a workflow run nor a check run', () => {
+  it('fails before looking anything up', () => {
+    const eventPath = join(dir, 'event.json');
+    writeFileSync(eventPath, JSON.stringify({ action: 'completed' }));
+    const calls: string[][] = [];
+    expect(() =>
+      run({
+        env: { GITHUB_REPOSITORY: REPOSITORY, GITHUB_EVENT_PATH: eventPath },
+        log: () => {},
+        gh: (args) => {
+          calls.push(args);
+          return '';
+        },
+      }),
+    ).toThrow('Expected a workflow_run or check_run event');
+    expect(calls).toEqual([]);
   });
 });
