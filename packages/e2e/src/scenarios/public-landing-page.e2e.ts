@@ -21,7 +21,7 @@ import {
 import { PAGE_RENDERER, PORTALS, SERVICES } from '../helpers/portals.js';
 import { coursePageUrl, setLandingViaApi } from '../helpers/public-pages.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 import { expectToPlay, THREE_SECOND_VIDEO } from '../helpers/video.js';
 

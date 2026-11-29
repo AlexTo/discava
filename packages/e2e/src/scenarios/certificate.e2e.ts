@@ -21,7 +21,7 @@ import {
 import { PAGE_RENDERER, PORTALS } from '../helpers/portals.js';
 import { waitForQueuesToDrain } from '../helpers/router.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // Certificates of completion (#276): issued when a student completes a

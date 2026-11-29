@@ -14,7 +14,7 @@ import {
 } from './instructor-portal.js';
 import { PORTALS, SERVICES } from './portals.js';
 import { openCourse } from './student-portal.js';
-import { expect } from './table-invariants.js';
+import { expect } from './test.js';
 import { newUser, signIn, uniqueName } from './users.js';
 
 // Steps for the instructor's Earnings page: a priced course, students who buy

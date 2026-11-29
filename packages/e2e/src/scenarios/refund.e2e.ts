@@ -16,7 +16,7 @@ import {
   connectStripeStandIn,
   refundSession,
 } from '../helpers/stripe-stand-in.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // An operator's refund in the Stripe dashboard ends the enrolment but not the

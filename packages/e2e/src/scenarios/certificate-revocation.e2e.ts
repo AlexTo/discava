@@ -15,7 +15,7 @@ import {
 import { certificateCourseIdOf, localSubFor } from '../helpers/notification.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // Revoking a certificate (#594): the instructor revokes it, and the public

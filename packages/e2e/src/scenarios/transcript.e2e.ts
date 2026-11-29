@@ -20,7 +20,7 @@ import {
   startFirstLesson,
   transcriptLines,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { transcriptDocumentCount } from '../helpers/transcripts.js';
 import { newUser, uniqueName } from '../helpers/users.js';
 

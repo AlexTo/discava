@@ -8,7 +8,7 @@ import { createPricedCourseViaApi } from '../helpers/payment.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { connectStripeStandIn } from '../helpers/stripe-stand-in.js';
 import { openCourse } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // A student applies a discount code on the course page and pays the

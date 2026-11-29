@@ -9,7 +9,7 @@ import {
   routerQueues,
   waitForQueuesToDrain,
 } from '../helpers/router.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 const SEARCH = 'search-indexing';

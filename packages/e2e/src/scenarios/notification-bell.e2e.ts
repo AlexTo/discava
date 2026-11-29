@@ -5,7 +5,7 @@
 
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn } from '../helpers/users.js';
 
 // The shared bell in each portal's header: someone with nothing yet sees no

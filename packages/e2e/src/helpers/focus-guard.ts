@@ -80,7 +80,7 @@ const installFocusWatcher = (report: string) => {
 };
 
 // Every scenario's tests get this automatically (merged into the exported
-// `test` of table-invariants.ts): after each one, no action may have left
+// `test` of test.ts): after each one, no action may have left
 // focus on <body>. Only what the scenario did counts. Contexts made with
 // `browser.newContext()` are watched too.
 export const test = base.extend<{ focusGuard: void }>({

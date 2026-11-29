@@ -25,7 +25,7 @@ import {
   openCourse,
   startFirstLesson,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, testUser, uniqueName } from '../helpers/users.js';
 
 const TERMS =

@@ -12,7 +12,7 @@ import {
 import { PORTALS } from '../helpers/portals.js';
 import { waitForQueuesToDrain } from '../helpers/router.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // A notification, from publish to the bell, the email and its unsubscribe
