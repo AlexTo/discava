@@ -168,7 +168,7 @@ export function QuizItem({
       quiz={quiz}
       summary={attempts?.summary ?? null}
       lastAttempt={attempts?.attempts.items[0] ?? null}
-      reveal={attempts?.reveal}
+      reveal={attempts?.reveal ?? null}
       quizKey={`${studentId}:${item.contentItemId}`}
       onSubmit={onSubmit}
       onReview={() => void quizQuery.refetch()}

@@ -46,7 +46,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Goal**: confirm that no generator applies.
 
-- [ ] T001 Confirm with the `nx-plugin-for-aws` MCP server (`list-generators`, `generator-guide`) that no generator creates what this feature adds (core-table entities, tRPC procedures in existing APIs, portal routes, a tooling script), as research R-13 expects, and record that in the PR description (constitution II).
+- [x] T001 Confirm with the `nx-plugin-for-aws` MCP server (`list-generators`, `generator-guide`) that no generator creates what this feature adds (core-table entities, tRPC procedures in existing APIs, portal routes, a tooling script), as research R-13 expects, and record that in the PR description (constitution II).
 
 ---
 
