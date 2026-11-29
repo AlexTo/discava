@@ -202,6 +202,11 @@ export const publishCourse = courseInstructorProcedure(PublishCourseInputSchema)
           code: 'PRECONDITION_FAILED',
           message: 'Restore the course before publishing it',
         });
+      case 'in_review':
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'Withdraw the course from review before publishing it',
+        });
       case 'no_visible_content':
         throw new TRPCError({
           code: 'PRECONDITION_FAILED',

@@ -299,6 +299,16 @@ describe('publishCourse', () => {
     expect(coursePatch).not.toHaveBeenCalled();
   });
 
+  it('refuses to publish a course waiting for review', async () => {
+    givenCourse({ submittedForReviewAt: '2026-03-01T00:00:00.000Z' });
+
+    await expect(callAs().publishCourse(input)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'Withdraw the course from review before publishing it',
+    });
+    expect(coursePatch).not.toHaveBeenCalled();
+  });
+
   it('writes nothing when the course is already published', async () => {
     givenCourse({
       status: 'published',

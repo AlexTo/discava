@@ -242,6 +242,28 @@ describe('publishCourse', () => {
     expect(fake.transactionCount()).toBe(0);
   });
 
+  it('refuses a course waiting for review, writing nothing', async () => {
+    const { fake, publish } = direct({
+      submittedForReviewAt: '2026-03-01T00:00:00.000Z',
+    });
+    expect(await publish()).toEqual({ outcome: 'in_review' });
+    expect(fake.transactionCount()).toBe(0);
+  });
+
+  it('reports in_review when a submission lands between the read and the write', async () => {
+    const { fake, publish } = direct();
+    fake.interfereOnce(() =>
+      fake.put('course', {
+        courseId: 'c1',
+        title: 'Intro',
+        status: 'draft',
+        submittedForReviewAt: '2026-03-01T00:00:00.000Z',
+        updatedAt: T0,
+      }),
+    );
+    expect(await publish()).toEqual({ outcome: 'in_review' });
+  });
+
   it('says not_found for an unknown course', async () => {
     const { fake } = direct();
     expect(

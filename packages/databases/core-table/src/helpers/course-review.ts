@@ -200,6 +200,7 @@ export type PublishCourseOutcome =
       outcome:
         | 'not_found'
         | 'archived'
+        | 'in_review'
         | 'no_visible_content'
         | 'content_changed'
         | 'course_changed'
@@ -271,6 +272,11 @@ export const publishCourse = async ({
       outcome: course.status === 'archived' ? 'archived' : 'course_changed',
     };
   }
+  // A waiting course is published only by an administrator's approval, which
+  // also takes it out of the queue.
+  if (course.submittedForReviewAt) {
+    return { outcome: 'in_review' };
+  }
 
   const witness = await findVisibleWitness(coreTable, courseId);
   if (!witness) {
@@ -286,6 +292,8 @@ export const publishCourse = async ({
         expectedStatus,
         witness,
         now: at,
+        // A submission that lands between the read and the write wins.
+        when: (attr, op) => op.notExists(attr.submittedForReviewAt),
       }),
       eventItem(entities, {
         courseId,
@@ -303,8 +311,11 @@ export const publishCourse = async ({
     if (failure === 'course') {
       // Another request moved the course on between the read and the write.
       const current = await readCourse(coreTable, courseId);
-      return current?.status === 'published'
-        ? { outcome: 'already_published', course: current }
+      if (current?.status === 'published') {
+        return { outcome: 'already_published', course: current };
+      }
+      return current?.submittedForReviewAt
+        ? { outcome: 'in_review' }
         : { outcome: 'course_changed' };
     }
     if (failure === 'content') {
