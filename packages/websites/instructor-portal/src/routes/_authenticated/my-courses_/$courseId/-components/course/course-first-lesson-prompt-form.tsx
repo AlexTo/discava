@@ -6,7 +6,6 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { StatusMessage } from '@discava/common-shadcn/components/status-message';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
@@ -58,6 +57,10 @@ export function CourseFirstLessonPromptForm({
     await queryClient.invalidateQueries({
       queryKey: course.view.queryKey({ courseId }),
     });
+    if (prompt === null) {
+      // Use default unmounts with the saved prompt: focus goes to the field.
+      document.getElementById(`first-lesson-prompt-${courseId}`)?.focus();
+    }
   };
 
   const fieldId = `first-lesson-prompt-${courseId}`;
@@ -124,14 +127,15 @@ export function CourseFirstLessonPromptForm({
           Save prompt
         </PendingButton>
         {firstLessonPrompt !== undefined && (
-          <Button
+          <PendingButton
             type="button"
             variant="outline"
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel="Saving…"
             onClick={() => void save(null)}
           >
             Use default
-          </Button>
+          </PendingButton>
         )}
         <StatusMessage message={saved ? 'Saved' : null} />
       </div>

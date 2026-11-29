@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { relativeTime } from '@discava/common-web-utils/discussion';
 import { Link } from '@tanstack/react-router';
+import { useLayoutEffect, useRef } from 'react';
 
 export interface SubmissionRow {
   userId: string;
@@ -51,6 +52,19 @@ export function SubmissionsTable({
     fetchNextPage: () => unknown;
   };
 }) {
+  const body = useRef<HTMLTableSectionElement>(null);
+  // The row count when Load more was pressed: the first new row's link takes
+  // focus once it renders, even when the button goes with the last page.
+  const loadedFrom = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (loadedFrom.current === undefined || rows.length <= loadedFrom.current) {
+      return;
+    }
+    const link = body.current?.children[loadedFrom.current]?.querySelector('a');
+    loadedFrom.current = undefined;
+    link?.focus();
+  }, [rows.length]);
+
   if (query.isPending) {
     return (
       <div className="space-y-3" role="status" aria-label="Loading submissions">
@@ -79,7 +93,12 @@ export function SubmissionsTable({
   }
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-xl border">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label="Submissions"
+        className="overflow-x-auto rounded-xl border"
+      >
         <table className="w-full text-left text-sm">
           <thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground">
             <tr>
@@ -90,7 +109,7 @@ export function SubmissionsTable({
               <th className="px-4 py-2 font-medium">Points</th>
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody ref={body} className="divide-y">
             {rows.map((row) => (
               <tr key={row.userId}>
                 <td className="px-4 py-2">
@@ -128,13 +147,17 @@ export function SubmissionsTable({
         </table>
       </div>
       {query.hasNextPage ? (
-        <Button
+        <PendingButton
           variant="outline"
-          onClick={() => query.fetchNextPage()}
-          disabled={query.isFetchingNextPage}
+          pending={query.isFetchingNextPage}
+          pendingLabel="Loading…"
+          onClick={() => {
+            loadedFrom.current = rows.length;
+            void query.fetchNextPage();
+          }}
         >
           Load more
-        </Button>
+        </PendingButton>
       ) : null}
     </div>
   );

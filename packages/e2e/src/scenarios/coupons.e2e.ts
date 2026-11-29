@@ -69,6 +69,19 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     await screenshot(instructor, 'coupons-list');
   });
 
+  await test.step('a bad percentage is refused on the Percent field', async () => {
+    await instructor.getByRole('button', { name: 'Create code' }).click();
+    const dialog = instructor.getByRole('dialog');
+    await dialog.getByLabel('Percent', { exact: true }).fill('0');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(dialog.getByLabel('Percent', { exact: true })).toBeFocused();
+    await expect(
+      dialog.getByText('Enter a whole percentage from 1 to 100'),
+    ).toBeVisible();
+    await screenshot(instructor, 'coupons-percent-refused');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+  });
+
   await test.step('the same code is refused on the Code field', async () => {
     await instructor.getByRole('button', { name: 'Create code' }).click();
     const dialog = instructor.getByRole('dialog');

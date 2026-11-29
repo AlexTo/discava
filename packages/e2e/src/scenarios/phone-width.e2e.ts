@@ -20,7 +20,11 @@ import {
   openSubmissions,
   uploadSubmissionFile,
 } from '../helpers/assignment.js';
-import { chooseCaptionLanguages, webVttOf } from '../helpers/captions.js';
+import {
+  chooseCaptionLanguages,
+  openCaptionsDialog,
+  webVttOf,
+} from '../helpers/captions.js';
 import { createCategory, setCourseCatalogue } from '../helpers/catalogue.js';
 import { createRevokableCertificateViaApi } from '../helpers/certificate.js';
 import { newPostId } from '../helpers/discussion.js';
@@ -1146,5 +1150,162 @@ test('the instructor pages fit a phone with long content', async ({
     ).toBeVisible({ timeout: 30_000 });
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'earnings at phone width', { fullPage: true });
+  });
+});
+
+// The Coupons page: its list rows, and the Create code and Edit limits dialogs.
+test('the Coupons page and its dialogs fit a phone', async ({ page }) => {
+  const title = uniqueName('E2E phone coupons');
+  const code = `P${Date.now().toString(36).toUpperCase()}`.slice(0, 12);
+  await connectLocalPayments();
+
+  await page.goto(`${PORTALS.instructor}/my-courses`);
+  await signIn(page, newUser('Cora', ['instructor']));
+  await createCourse(page, { title, summary: 'A course for a phone.' });
+  await page.getByLabel('Price', { exact: true }).fill('20');
+  await page.getByRole('button', { name: 'Save price' }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Coupons', exact: true }).click();
+  await expect(page.getByText('No codes yet')).toBeVisible();
+
+  await test.step('the empty page fits', async () => {
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(page.getByRole('button', { name: 'Create code' }));
+  });
+
+  await test.step('the Create code dialog fits, with its actions on screen', async () => {
+    await page.getByRole('button', { name: 'Create code' }).click();
+    const dialog = page.getByRole('dialog');
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Create' }));
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'coupons create dialog at phone width');
+    await dialog.getByLabel('Code (optional)').fill(code);
+    await dialog.getByLabel('Percent', { exact: true }).fill('10');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByText(code, { exact: true })).toBeVisible();
+  });
+
+  await test.step('a code row keeps its actions on screen', async () => {
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(page.getByRole('button', { name: `Delete ${code}` }));
+    await expectOnScreen(
+      page.getByRole('button', { name: `Edit limits for ${code}` }),
+    );
+    await screenshot(page, 'coupons list at phone width');
+  });
+
+  await test.step('the Edit limits dialog fits', async () => {
+    await page.getByRole('button', { name: `Edit limits for ${code}` }).click();
+    const dialog = page.getByRole('dialog');
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Save' }));
+    await screenshot(page, 'coupons edit limits at phone width');
+  });
+});
+
+// The issued certificates list stacks on a phone, with Revoke on screen.
+test('the issued certificates list and the Revoke dialog fit a phone', async ({
+  page,
+}) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const { courseTitle, learnerName } = await createRevokableCertificateViaApi(
+    'E2E phone issued certificates',
+    await apiUserFor(ivy),
+  );
+
+  await page.goto(`${PORTALS.instructor}/my-courses`);
+  await signIn(page, ivy);
+  await page.getByRole('link', { name: courseTitle }).first().click();
+  const row = page.getByRole('row', { name: new RegExp(learnerName) });
+  await expect(row).toBeVisible();
+
+  await test.step('the list stacks and Revoke is on screen', async () => {
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(row.getByRole('button', { name: /Revoke/ }));
+    await screenshot(page, 'issued certificates at phone width');
+  });
+
+  await test.step('the Revoke dialog fits', async () => {
+    await row.getByRole('button', { name: /Revoke/ }).click();
+    const dialog = page.getByRole('dialog');
+    await expectDialogFits(dialog);
+    await expectOnScreen(
+      dialog.getByRole('button', { name: 'Revoke certificate' }),
+    );
+    await screenshot(page, 'revoke dialog at phone width');
+  });
+});
+
+// The captions dialog on a phone: its track rows wrap and its form is on screen.
+test('the captions dialog fits a phone', async ({ page }) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const video = await createCaptionedVideoViaApi(
+    await apiUserFor(ivy),
+    uniqueName('E2E phone captions'),
+  );
+
+  await page.goto(`${PORTALS.instructor}/my-courses/${video.courseId}`);
+  await signIn(page, ivy);
+  const dialog = await openCaptionsDialog(page, 'Video');
+
+  await expectDialogFits(dialog);
+  await expectNoSidewaysScroll(page);
+  await expectOnScreen(dialog.getByRole('button', { name: 'Close' }));
+  await screenshot(page, 'captions dialog at phone width');
+});
+
+// The dashboard's video questions panel on a phone: rows wrap and the results
+// table scrolls inside a focusable region.
+test('the video questions panel on the dashboard fits a phone', async ({
+  page,
+}) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const instructor = await apiUserFor(ivy);
+  const video = await createCaptionedVideoViaApi(
+    instructor,
+    uniqueName('E2E phone video questions'),
+  );
+  await setVideoQuestionsViaApi(instructor, video, [
+    {
+      questionId: 'q1',
+      prompt: `What is on screen? ${'w'.repeat(70)}`,
+      options: ['Colour bars', 'A cat'],
+      correct: 0,
+      atSeconds: 1,
+    },
+  ]);
+  await instructor.instructor.course.publish.mutate({
+    courseId: video.courseId,
+  });
+  // The panel shows once someone is enrolled.
+  const student = await apiUser('Sam', ['student']);
+  await student.core.course.enrol.mutate({ courseId: video.courseId });
+  expect(await waitForAnalytics()).toEqual([]);
+
+  await page.goto(`${PORTALS.instructor}/dashboard/${video.courseId}`);
+  await signIn(page, ivy);
+  const card = page.getByRole('article', { name: 'Video questions' });
+  await expectAfterReloads(page, async () => {
+    await expect(card).toContainText('1 question', { timeout: 2_000 });
+  });
+
+  await test.step('the video row fits', async () => {
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(
+      card.getByRole('button', { name: /^Show results for / }),
+    );
+  });
+
+  await test.step('the results table scrolls inside its own region', async () => {
+    await card.getByRole('button', { name: /^Show results for / }).click();
+    const region = card.getByRole('region', {
+      name: /^Question results for /,
+    });
+    await expect(region).toBeVisible();
+    await region.focus();
+    await expect(region).toBeFocused();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'dashboard video questions at phone width');
   });
 });

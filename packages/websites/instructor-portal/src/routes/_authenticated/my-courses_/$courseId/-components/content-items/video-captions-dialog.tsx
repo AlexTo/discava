@@ -173,8 +173,10 @@ export function VideoCaptionsDialog({
 
   const handleRetry = async () => {
     setError(undefined);
+    setAdded(null);
     try {
       await retryTranslation(keys);
+      setAdded('Asked for the missing translations again');
       await refresh();
     } catch (failure) {
       setError(apiErrorMessage(failure, "Couldn't ask for the translations"));
@@ -240,9 +242,9 @@ export function VideoCaptionsDialog({
               <li
                 key={track.trackId}
                 aria-label={track.label}
-                className="flex items-center gap-2 px-3 py-2"
+                className="flex flex-wrap items-center gap-2 px-3 py-2"
               >
-                <span className="flex-1 truncate text-sm font-medium">
+                <span className="min-w-0 basis-full break-words text-sm font-medium sm:flex-1 sm:basis-0 sm:truncate">
                   {track.label}
                 </span>
                 <span className="text-xs text-muted-foreground">
@@ -294,18 +296,40 @@ export function VideoCaptionsDialog({
                       )}
                       <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <Button
+                        <PendingButton
                           type="button"
                           variant="destructive"
-                          disabled={isRemoving}
+                          pending={isRemoving}
+                          pendingLabel="Removing…"
                           onClick={async () => {
                             setRemoveError(undefined);
+                            // The row goes with its track: focus moves to
+                            // another track's Remove, or the Language field.
+                            const others = tracks.filter(
+                              (other) =>
+                                other.trackId !== track.trackId &&
+                                other.source !== 'translated',
+                            );
+                            const index = tracks.indexOf(track);
+                            const neighbour =
+                              others.find(
+                                (other) => tracks.indexOf(other) > index,
+                              ) ?? others[others.length - 1];
                             try {
                               await removeCaption({
                                 ...keys,
                                 trackId: track.trackId,
                               });
                               await refresh();
+                              setTimeout(() =>
+                                document
+                                  .getElementById(
+                                    neighbour
+                                      ? `caption-remove-${neighbour.language}`
+                                      : 'caption-language',
+                                  )
+                                  ?.focus(),
+                              );
                             } catch (failure) {
                               setRemoveError(
                                 apiErrorMessage(
@@ -316,8 +340,8 @@ export function VideoCaptionsDialog({
                             }
                           }}
                         >
-                          {isRemoving ? 'Removing…' : 'Remove caption'}
-                        </Button>
+                          Remove caption
+                        </PendingButton>
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
@@ -330,15 +354,16 @@ export function VideoCaptionsDialog({
         <CaptionTranslationsList translations={translations} />
         {needsRetry(translations) && (
           <div>
-            <Button
+            <PendingButton
               type="button"
               variant="outline"
               size="sm"
-              disabled={isRetrying}
+              pending={isRetrying}
+              pendingLabel="Asking…"
               onClick={() => void handleRetry()}
             >
-              {isRetrying ? 'Asking…' : 'Translate again'}
-            </Button>
+              Translate again
+            </PendingButton>
           </div>
         )}
 

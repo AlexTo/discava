@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { StatusMessage } from '@discava/common-shadcn/components/status-message';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -43,6 +44,8 @@ export function CourseCertificateCriteria({
   const uploadChecked = uploadPending ?? minUploadScorePercent !== undefined;
   const [percentText, setPercentText] = useState<string>();
   const [percentError, setPercentError] = useState<string>();
+  const [saved, setSaved] = useState<string | null>(null);
+  const percentErrorId = `certificate-upload-score-error-${courseId}`;
   const percentValue = percentText ?? String(minUploadScorePercent ?? 60);
 
   const parsePercent = (text: string) => {
@@ -54,6 +57,7 @@ export function CourseCertificateCriteria({
   const saveUpload = async (value: number | null) => {
     if (busy) return;
     reset();
+    setSaved(null);
     setPercentError(undefined);
     setUploadPending(value !== null);
     try {
@@ -66,11 +70,14 @@ export function CourseCertificateCriteria({
         queryKey: course.view.queryKey({ courseId }),
       });
     } catch {
-      // Surfaced via the error below; the control goes back to what's saved.
-    } finally {
+      // Surfaced via the error below; the control goes back to what's saved,
+      // and what was typed in the score field stays.
       setUploadPending(undefined);
-      setPercentText(undefined);
+      return;
     }
+    setUploadPending(undefined);
+    setPercentText(undefined);
+    setSaved('Saved the certificate criteria');
   };
   const toggleUpload = async () => {
     if (busy) return;
@@ -100,12 +107,14 @@ export function CourseCertificateCriteria({
   const change = async () => {
     if (busy) return;
     reset();
+    setSaved(null);
     setPending(!checked);
     try {
       await mutateAsync({ courseId, requireQuizPass: !checked });
       await queryClient.invalidateQueries({
         queryKey: course.view.queryKey({ courseId }),
       });
+      setSaved('Saved the certificate criteria');
     } catch {
       // Surfaced via the error below; the checkbox goes back to what's saved.
     } finally {
@@ -115,6 +124,7 @@ export function CourseCertificateCriteria({
 
   return (
     <div className="space-y-2">
+      <StatusMessage message={saved} />
       <div className="text-sm" aria-busy={busy}>
         <label className="flex items-start gap-3 font-medium leading-5">
           <input
@@ -154,6 +164,7 @@ export function CourseCertificateCriteria({
             max={100}
             aria-label="Minimum assignment score, percent"
             aria-invalid={percentError !== undefined}
+            aria-describedby={percentError ? percentErrorId : undefined}
             className="h-8 w-20"
             value={percentValue}
             disabled={!certificatesEnabled}
@@ -172,7 +183,7 @@ export function CourseCertificateCriteria({
           <span className="font-medium">% of its points</span>
         </div>
         {percentError && (
-          <p role="alert" className="ml-7 text-destructive">
+          <p id={percentErrorId} role="alert" className="ml-7 text-destructive">
             {percentError}
           </p>
         )}
