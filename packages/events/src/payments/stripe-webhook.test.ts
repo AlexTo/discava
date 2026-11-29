@@ -322,6 +322,32 @@ describe('checkout.session.completed', () => {
     });
   });
 
+  it('does not refund a mismatch twice when another delivery recorded it first', async () => {
+    const { refundUndeliverable } = await import('@discava/core-table');
+    vi.mocked(refundUndeliverable).mockImplementationOnce(
+      async (_: unknown, order: any) => {
+        Object.assign(state.orders.get(order.orderId), {
+          status: 'refunded',
+          refundReason: 'mismatch',
+        });
+        return false;
+      },
+    );
+    expect(await send(sessionEvent({ amount_total: 100 }))).toEqual({
+      status: 200,
+    });
+    expect(refunds.create).not.toHaveBeenCalled();
+  });
+
+  it('refunds nothing for a mismatch on an order that is already paid', async () => {
+    Object.assign(state.orders.get('o1'), { status: 'paid' });
+    expect(await send(sessionEvent({ amount_total: 100 }))).toEqual({
+      status: 200,
+    });
+    expect(refunds.create).not.toHaveBeenCalled();
+    expect(state.orders.get('o1').status).toBe('paid');
+  });
+
   it('answers 500 on a table error and succeeds on the retry', async () => {
     const body = sessionEvent();
     state.tableError = true;
