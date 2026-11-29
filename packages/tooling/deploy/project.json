@@ -36,6 +36,13 @@
         "cwd": "{projectRoot}"
       }
     },
+    "seed-my-learning-load": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsx src/learning/seed-my-learning-load.ts",
+        "cwd": "{projectRoot}"
+      }
+    },
     "seed-categories": {
       "executor": "nx:run-commands",
       "options": {
