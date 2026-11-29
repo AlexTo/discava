@@ -152,7 +152,7 @@ export const refundFailures = adminProcedure
           .join(' ');
         return {
           orderId: order.orderId,
-          studentName: name || order.userId,
+          studentName: name || 'Name not set',
           courseTitle: order.courseTitle,
           amount: order.amount,
           currency: order.currency,
