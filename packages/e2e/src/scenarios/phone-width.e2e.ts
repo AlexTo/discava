@@ -537,8 +537,9 @@ test('an instructor profile fits a phone with a 60-character name', async ({
     instructor,
     uniqueName('E2E phone profile'),
   );
+  const { version } = await instructor.instructor.profile.get.query();
   await instructor.instructor.profile.update.mutate({
-    version: 0,
+    version,
     displayName,
     handle,
     headline: `Teaches ${'h'.repeat(90)}`,
