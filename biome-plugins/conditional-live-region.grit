@@ -1,0 +1,7 @@
+language js(typescript, jsx)
+
+// Tracked in #1313.
+`$cond && $el` where {
+  $el <: contains `role="status"`,
+  register_diagnostic(span=$el, message="`StatusMessage` is mounted before it has anything to say. Render `StatusMessage` unconditionally and change its text, instead of mounting a `role=\"status\"` element behind a condition.", severity="error")
+}

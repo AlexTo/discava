@@ -1,0 +1,11 @@
+language js(typescript, jsx)
+
+// A warning rather than an error: some resets are legitimate. Tracked in #1313.
+`$setter($args)` as $call where {
+  $setter <: r"set[A-Z]\w*",
+  $call <: within or {
+    JsCatchClause(),
+    JsFinallyClause()
+  },
+  register_diagnostic(span=$call, message="A failed save keeps everything that was typed. Do not call a state setter in `catch` or `finally` of a submit handler; reset state only after the save succeeds.", severity="warn")
+}

@@ -1,0 +1,11 @@
+language js(typescript, jsx)
+
+// A button whose action is running is a PendingButton. Tracked in #1313.
+or {
+  `<Button $props>`,
+  `<Button $props />`
+} as $btn where {
+  $props <: contains `disabled={$expr}`,
+  $expr <: r".*\b(?:isPending|isFetching|isFetchingNextPage|pending|busy|uploading|isRetrying|applying)\b.*",
+  register_diagnostic(span=$btn, message="A button whose action is running is a `PendingButton`, never `disabled={isPending}`. Replace the `Button` with `PendingButton` and pass the pending flag as `pending`.", severity="error")
+}
