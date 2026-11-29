@@ -31,10 +31,7 @@ import { newUser, signIn, uniqueName } from '../helpers/users.js';
 // first, previews it, asks for a resubmission, returns it with points and
 // feedback and amends the grade, and the student is told each time.
 test('an instructor reviews, returns and amends submitted work', {
-  annotation: [
-    { type: 'known-focus-loss', description: '#1310 Submit' },
-    { type: 'known-focus-loss', description: '#1311 Request resubmission' },
-  ],
+  annotation: [{ type: 'known-focus-loss', description: '#1310 Submit' }],
 }, async ({ browser, page }) => {
   const ASSIGNMENT = 'Essay';
   const ivy = newUser('Ivy', ['instructor']);
