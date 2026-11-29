@@ -36,7 +36,7 @@ What the code does today, from a read of `main` at `225ae64d`. Paths are relativ
 
 ## R-2: Rebuild after the change, not in the same write
 
-**Decision**: A new stream feature, `course-outline`, rebuilds a course's outline from the table after any change to its modules, lessons or content items. It is registered in `STREAM_FEATURES` with its own queue, failure queue and alarm, as every other feature is.
+**Decision** (confirmed by the maintainer on 2026-11-29): A new stream feature, `course-outline`, rebuilds a course's outline from the table after any change to its modules, lessons or content items. It is registered in `STREAM_FEATURES` with its own queue, failure queue and alarm, as every other feature is.
 
 **Rationale**:
 - One writer, one code path, one place to test. Updating the outline in each curriculum transaction would mean editing about 40 call sites, including the single (non-transactional) writes listed above. Every future curriculum write would also have to remember to do it, and a missed one would leave an outline silently wrong until the invariant caught it in e2e.

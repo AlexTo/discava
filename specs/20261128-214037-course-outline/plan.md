@@ -77,7 +77,7 @@ The product code writes no counter, enrolment, completion, progress or curriculu
 ## Design Decisions (detail in [research.md](./research.md))
 
 1. **A `courseOutline` entity in the course's partition, outside the `curriculum` collection** (R-1).
-2. **Rebuilt from the stream by one writer, not updated in each curriculum write** (R-2). This decision is for the maintainer to confirm.
+2. **Rebuilt from the stream by one writer, not updated in each curriculum write** (R-2). Confirmed by the maintainer on 2026-11-29: outlines are updated asynchronously.
 3. **Rounds with a re-read after writing**, as `syncItemTranscripts` does, so concurrent rebuilds converge (R-3).
 4. **Only what learners see, in order, with item IDs per lesson**, under a 380 KB guard (R-4).
 5. **The handler skips non-structural changes** by comparing old and new images (R-5).

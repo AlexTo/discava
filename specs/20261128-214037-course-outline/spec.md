@@ -16,7 +16,7 @@
 
 ### Session 2026-11-28
 
-Resolved without asking, using the recommended defaults (non-interactive run). Each is listed again under "Decisions to confirm" in the pull request.
+Resolved without asking, using the recommended defaults (non-interactive run). The maintainer confirmed all of them in review of this pull request on 2026-11-29, together with the decision to keep outlines current asynchronously from the table's stream (research R-2).
 
 - Q: How soon after an instructor changes a course must a learner's cards show it? → A: Within one minute. Cards may lag a change by seconds, as course progress already does after a completion. A change is never lost.
 - Q: How many cards does a page show, and where does paging appear? → A: My Learning shows the 12 most recently active courses per tab, with a "Show more" button that adds the next 12. The signed-in home looks the same as today: the course last active in, plus up to 3 other courses in progress.
