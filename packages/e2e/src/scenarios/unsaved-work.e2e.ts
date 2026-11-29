@@ -7,7 +7,7 @@ import type { Route } from '@playwright/test';
 import { addModule, createCourse } from '../helpers/instructor-portal.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // Typed work isn't lost by accident: dismissing a dialog, leaving the course

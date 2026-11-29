@@ -63,6 +63,7 @@ function BrandingSettings() {
           onReload={onReload}
           onSaved={onSaved}
           onEdited={onEdited}
+          focusSave={justSaved}
         />
       )}
       <StatusMessage

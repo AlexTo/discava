@@ -42,7 +42,7 @@ import {
   startFirstLesson,
   takeQuiz,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // The pass-every-quiz criterion (#594): an instructor ticks it, certificates

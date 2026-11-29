@@ -13,7 +13,7 @@ import {
   publishToCourseStudents,
 } from '../helpers/notification.js';
 import { waitForQueuesToDrain } from '../helpers/router.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // A notification is created once however many identical publishes arrive at

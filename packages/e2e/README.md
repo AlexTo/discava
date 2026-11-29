@@ -36,7 +36,7 @@ A scenario for a user-visible change calls `screenshot(page, 'controls paused')`
 
 One file per user-facing flow, in `src/scenarios/`, named `*.e2e.ts`. Build it from the helpers in `src/helpers/`:
 
-- `table-invariants.ts`: `test` and `expect`. Import them from here, not from `@playwright/test` (see "Table invariants" below).
+- `test.ts`: `test` and `expect`. Import them from here, not from `@playwright/test` (see "Table invariants" and "Focus guard" below). It merges the fixtures in `table-invariants.ts` and `focus-guard.ts`.
 - `users.ts`: `signIn`; `newUser` for a fresh user through the local OIDC page's "Someone else" form; `testUser` for Alice, Bob, Dan or Carol; `uniqueName` for course titles and the like.
 - `instructor-portal.ts`:
   - building: `createCourse`, `addModule`, `addLesson`, `addTextItem`, `addVideoItem`, `addFileItem`, `addQuiz`, or all at once with `createPublishedCourse`;
@@ -81,7 +81,15 @@ Locally, each run leaves its users and courses behind. `pnpm nx run @discava/too
 
 ## Table invariants
 
-After every scenario, the core table must still keep the rules in `@discava/core-table`'s `helpers/invariants/` (#57): every course has an instructor, quiz summaries agree with their attempts, progress matches completions, and so on. `test` from `table-invariants.ts` checks them automatically. A scenario fails if it leaves a violation that wasn't there when it started, so older local data can't fail a run. The check waits up to 30 seconds for the progress recalculation to catch up.
+After every scenario, the core table must still keep the rules in `@discava/core-table`'s `helpers/invariants/` (#57): every course has an instructor, quiz summaries agree with their attempts, progress matches completions, and so on. `test` from `test.ts` checks them automatically. A scenario fails if it leaves a violation that wasn't there when it started, so older local data can't fail a run. The check waits up to 30 seconds for the progress recalculation to catch up.
+
+## Focus guard
+
+`test` also merges in `focus-guard.ts`: after each scenario, no key press (Enter, Space, Escape, Delete, Backspace) or click on a focusable element may have left focus on `<body>` once the page settled (the DOM quiet for 400 ms and nothing animating, at most 5 seconds). Navigations (where `RouteAnnouncer` moves focus), clicks on the page background and keys pressed while focus was already on `<body>` don't count. A failure lists each action, the element and the URL. While a known case is tracked by an open issue, opt out of that case with an annotation naming the issue and the buttons (or other controls) whose loss it excuses. Any other loss in the scenario still fails it, and the annotation goes when the issue is fixed:
+
+```ts
+test('removes a row', { annotation: { type: 'known-focus-loss', description: '#1310 Delete row' } }, async ({ page }) => {
+```
 
 When one fails, the message names the rule and the record. To check the whole local table yourself, with `pnpm dev` running:
 

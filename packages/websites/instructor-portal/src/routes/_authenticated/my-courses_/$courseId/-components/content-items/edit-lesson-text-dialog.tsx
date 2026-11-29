@@ -274,6 +274,10 @@ export function RemoveLessonTextButton({
   noun?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Where focus goes once the item is gone: the next row's controls, else the
+  // previous row's, else the lesson's own.
+  const afterRemoval = useRef<HTMLElement | null>(null);
   const { course, contentItem } = useInstructorApi();
   const queryClient = useQueryClient();
   const {
@@ -296,6 +300,7 @@ export function RemoveLessonTextButton({
     >
       <AlertDialogTrigger asChild>
         <Button
+          ref={triggerRef}
           variant="ghost"
           size="icon-sm"
           type="button"
@@ -305,7 +310,17 @@ export function RemoveLessonTextButton({
           <Trash2 />
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="sm:max-w-md">
+      <AlertDialogContent
+        className="sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          const target = afterRemoval.current;
+          afterRemoval.current = null;
+          if (target?.isConnected) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {archive ? `Archive ${noun}` : `Remove ${noun}`}
@@ -338,10 +353,11 @@ export function RemoveLessonTextButton({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
             variant={archive ? 'default' : 'destructive'}
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel={archive ? 'Archiving…' : 'Removing…'}
             onClick={async () => {
               try {
                 await removeContentItem({
@@ -354,20 +370,23 @@ export function RemoveLessonTextButton({
                 // Surfaced via the error above; keep the dialog open.
                 return;
               }
+              const row = triggerRef.current?.closest('[data-content-row]');
+              const neighbour =
+                row?.nextElementSibling ?? row?.previousElementSibling;
+              afterRemoval.current =
+                neighbour?.querySelector<HTMLElement>('button, a[href]') ??
+                row
+                  ?.closest('article')
+                  ?.querySelector<HTMLElement>('button, a[href]') ??
+                null;
               setOpen(false);
               void queryClient.invalidateQueries({
                 queryKey: course.view.queryKey({ courseId }),
               });
             }}
           >
-            {archive
-              ? isPending
-                ? 'Archiving…'
-                : `Archive ${noun}`
-              : isPending
-                ? 'Removing…'
-                : `Remove ${noun}`}
-          </Button>
+            {archive ? `Archive ${noun}` : `Remove ${noun}`}
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

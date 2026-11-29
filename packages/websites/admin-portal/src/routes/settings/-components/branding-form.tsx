@@ -90,6 +90,7 @@ export function BrandingForm({
   onReload,
   onSaved,
   onEdited,
+  focusSave = false,
 }: {
   saved: SavedBrand;
   onReload: () => void | Promise<unknown>;
@@ -97,6 +98,9 @@ export function BrandingForm({
   onSaved: () => void;
   /** Called when the form has unsaved changes. */
   onEdited: () => void;
+  /** Focus Save on mount: the form restarts after a save, replacing the
+   * button that was pressed. */
+  focusSave?: boolean;
 }) {
   const trpc = useAdminApi();
   const queryClient = useQueryClient();
@@ -104,6 +108,12 @@ export function BrandingForm({
   const mediaBase: string | undefined =
     useRuntimeConfig().media?.PublicMediaBucket;
   const save = useMutation(trpc.branding.save.mutationOptions());
+  const saveRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusSave) {
+      saveRef.current?.focus();
+    }
+  }, [focusSave]);
 
   const [form, setForm] = useState(saved.brand);
   // Where an image uploaded in this session can be seen before it is saved.
@@ -488,6 +498,7 @@ export function BrandingForm({
             Reset all to default
           </Button>
           <PendingButton
+            ref={saveRef}
             type="submit"
             pending={save.isPending || uploadRunning}
             pendingLabel={

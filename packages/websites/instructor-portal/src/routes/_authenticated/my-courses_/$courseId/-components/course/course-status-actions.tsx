@@ -20,7 +20,7 @@ import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Send } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 
 // Draft: Publish, or Submit for review when the stage requires it. Waiting
@@ -144,6 +144,7 @@ function PublishCourseDialog({
   title: string;
 }) {
   const [open, setOpen] = useState(false);
+  const published = useRef(false);
   const { course } = useInstructorApi();
   const queryClient = useQueryClient();
   const {
@@ -169,7 +170,17 @@ function PublishCourseDialog({
           <Send /> Publish
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="sm:max-w-md">
+      <AlertDialogContent
+        className="sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          // Publishing removes this dialog's trigger, so the course's heading
+          // takes focus instead of <body>.
+          if (published.current) {
+            event.preventDefault();
+            document.querySelector<HTMLElement>('h1')?.focus();
+          }
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>Publish course</AlertDialogTitle>
           <AlertDialogDescription>
@@ -198,6 +209,7 @@ function PublishCourseDialog({
                 // Surfaced via the error above; keep the dialog open.
                 return;
               }
+              published.current = true;
               setOpen(false);
               void queryClient.invalidateQueries({
                 queryKey: course.view.queryKey({ courseId }),

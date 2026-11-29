@@ -7,7 +7,7 @@ import { createPublishedCourse } from '../helpers/instructor-portal.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { enrolAndLand, openCourse } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // A student enrolled in a free course leaves it from the course page. The
@@ -23,6 +23,7 @@ test('a student leaves a free course and enrols again', async ({ browser }) => {
       title,
       readings: ['Reading one'],
     });
+    await screenshot(instructor, 'published course with focus on its heading');
   });
 
   const student = await browser.newPage();

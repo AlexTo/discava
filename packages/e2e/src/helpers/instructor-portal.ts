@@ -114,6 +114,8 @@ export const publishCourse = async (page: Page) => {
   await admin.admin.course.approve.mutate({ courseId });
   await page.reload();
   await expect(page.getByText('Published', { exact: true })).toBeVisible();
+  // The Publish button is gone, so the course's heading takes focus.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 };
 
 // Submits the open course for review from its editor, and waits for it to

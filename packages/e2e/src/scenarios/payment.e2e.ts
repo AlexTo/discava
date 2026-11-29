@@ -19,7 +19,7 @@ import {
   sessionIdOf,
 } from '../helpers/stripe-stand-in.js';
 import { openCourse } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // Buying a priced course on the stand-in's hosted page, and what must not
