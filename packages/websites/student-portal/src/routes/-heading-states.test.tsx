@@ -1,0 +1,260 @@
+/**
+ * Copyright Discava Contributors. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { routeTree } from '../routeTree.gen';
+import {
+  ApiError,
+  type Handler,
+  renderWithCoreApi,
+} from '../test/render-with-core-api';
+
+// The rule (packages/websites/CLAUDE.md): every page has exactly one h1, in
+// every state, with the page's own name in the tab title. RouteAnnouncer
+// focuses the h1 after navigation, so a loading or error branch without one
+// is silent to a screen reader. Each route below is opened with the query that
+// fills it loading, failed and loaded.
+
+const AT = '2026-10-01T00:00:00.000Z';
+const course = {
+  courseId: 'course-1',
+  title: 'Linear Algebra',
+  description: 'Vectors and matrices.',
+  status: 'published',
+  createdAt: AT,
+  updatedAt: AT,
+  modules: [],
+};
+const facets = {
+  categories: [],
+  tags: [],
+  levels: [],
+  languages: [],
+  durationBands: [],
+};
+
+const loaded: Record<string, Handler> = {
+  'course.publicList': () => ({ items: [course] }),
+  'course.publicSearch': () => ({ items: [], cursor: null, facets }),
+  'course.publicView': () => course,
+  'course.myEnrolment': () => null,
+  'course.myEnrolments': () => ({
+    items: [],
+    nextCursor: null,
+    counts: { active: 0, completed: 0 },
+    enrolledCourseIds: [],
+  }),
+  'certificate.myCertificates': () => [],
+  'category.list': () => [],
+  'category.bySlug': () => ({
+    id: 'cat-1',
+    name: 'Science',
+    slug: 'science',
+    status: 'active',
+  }),
+  'instructorProfile.publicView': () => ({
+    handle: 'gil',
+    displayName: 'Gil Strang',
+    courses: [],
+  }),
+  'review.summary': () => ({
+    count: 0,
+    average: 0,
+    stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  }),
+  'review.list': () => ({ items: [], cursor: null }),
+  'notification.preferences': () => [],
+  'notification.list': () => ({ items: [], cursor: null }),
+  'notification.unreadCount': () => ({ count: 0 }),
+  'certificate.verify': () => ({
+    status: 'valid',
+    statement: ['Completed all 3 items of the course.'],
+    certificateId: 'ABCD',
+    learnerName: 'Ada',
+    courseTitle: 'Linear Algebra',
+    completedAt: AT,
+    completedOn: '1 October 2026',
+  }),
+};
+
+const never = () => new Promise(() => {});
+const fails = () => {
+  throw new ApiError('INTERNAL_SERVER_ERROR', 'Boom');
+};
+
+type State = 'loading' | 'error' | 'loaded';
+const STATES: State[] = ['loading', 'error', 'loaded'];
+
+interface Case {
+  path: string;
+  // The page's own name, which its tab title starts with in every state: a
+  // string, or one per state when the name comes from the data.
+  title: string | Record<State, string>;
+  // The procedures the page waits on; each goes loading or failed.
+  queries: string[];
+  signedIn?: boolean;
+  // States that don't follow the rule yet, each with the issue that fixes it.
+  // The test then expects the failure, so fixing the page makes it ask for
+  // the entry's removal.
+  known?: Partial<Record<State, string>>;
+}
+
+const CASES: Case[] = [
+  {
+    path: '/',
+    title: 'Home',
+    queries: ['course.publicList'],
+  },
+  {
+    path: '/',
+    title: 'Home',
+    queries: ['course.myEnrolments'],
+    signedIn: true,
+    known: { loading: '#1310' },
+  },
+  {
+    path: '/courses',
+    title: 'Browse courses',
+    queries: ['course.publicList'],
+  },
+  {
+    path: '/search?query=algebra',
+    title: 'Search',
+    queries: ['course.publicSearch'],
+  },
+  {
+    path: '/category/science',
+    title: { loading: 'Category', error: 'Category', loaded: 'Science' },
+    queries: ['category.bySlug'],
+    known: { loading: '#1310', error: '#1310' },
+  },
+  {
+    path: '/instructors/gil',
+    title: { loading: 'Instructor', error: 'Instructor', loaded: 'Gil Strang' },
+    queries: ['instructorProfile.publicView'],
+    known: { loading: '#1310', error: '#1310' },
+  },
+  {
+    path: '/learn/course-1',
+    title: { loading: 'Course', error: 'Course', loaded: 'Linear Algebra' },
+    queries: ['course.publicView'],
+    known: { loading: '#1310', error: '#1310' },
+  },
+  {
+    path: '/certificates/ABCD',
+    title: 'Certificate',
+    queries: ['certificate.verify'],
+    known: { loading: '#1310', error: '#1310' },
+  },
+  {
+    path: '/my-learning',
+    title: 'My Learning',
+    queries: ['course.myEnrolments'],
+    signedIn: true,
+  },
+  {
+    path: '/settings/notifications',
+    title: 'Notification settings',
+    queries: ['notification.preferences'],
+    signedIn: true,
+  },
+];
+
+const open = (testCase: Case, state: State) =>
+  renderWithCoreApi(null, {
+    routeTree,
+    path: testCase.path,
+    signedIn: testCase.signedIn ?? false,
+    handlers: {
+      ...loaded,
+      ...Object.fromEntries(
+        testCase.queries.map((query) => [
+          query,
+          state === 'loading'
+            ? never
+            : state === 'error'
+              ? fails
+              : loaded[query],
+        ]),
+      ),
+    } as Record<string, Handler>,
+    runtimeConfig: { apis: { CoreApi: 'http://core-api.test' } },
+  });
+
+describe.each(CASES)('$path (signed in: $signedIn)', (testCase) => {
+  it.each(STATES)('has one h1 and its own title while %s', async (state) => {
+    const run = async () => {
+      document.title = '';
+      open(testCase, state);
+      const name =
+        typeof testCase.title === 'string'
+          ? testCase.title
+          : testCase.title[state];
+      await waitFor(() => expect(document.title.startsWith(name)).toBe(true));
+      await waitFor(() =>
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1),
+      );
+      // Not just present for a moment: still the only one once things settle.
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    };
+    if (testCase.known?.[state]) {
+      await expect(
+        run(),
+        `${testCase.path} while ${state} now has its h1: remove it from \`known\``,
+      ).rejects.toThrow();
+    } else {
+      await run();
+    }
+  });
+});
+
+describe('/unsubscribe', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const replies: Record<State, () => Promise<Response>> = {
+    loading: never as () => Promise<Response>,
+    error: async () => new Response('{}', { status: 500 }),
+    loaded: async () =>
+      new Response(
+        JSON.stringify({ type: 'assignment.graded', name: 'Graded work' }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+  };
+  // #1310: the loading and error branches render no h1.
+  const known: Partial<Record<State, string>> = {
+    loading: '#1310',
+    error: '#1310',
+  };
+
+  it.each(STATES)('has one h1 and its own title while %s', async (state) => {
+    const run = async () => {
+      vi.stubGlobal('fetch', vi.fn(replies[state]));
+      document.title = '';
+      renderWithCoreApi(null, {
+        routeTree,
+        path: '/unsubscribe?token=abc.def',
+        signedIn: false,
+        runtimeConfig: { apis: { CoreApi: 'http://core-api.test/' } },
+        handlers: { 'course.publicList': () => ({ items: [] }) },
+      });
+      await waitFor(() =>
+        expect(document.title.startsWith('Unsubscribe')).toBe(true),
+      );
+      await waitFor(() =>
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1),
+      );
+    };
+    if (known[state]) {
+      await expect(
+        run(),
+        `/unsubscribe while ${state} now has its h1: remove it from \`known\``,
+      ).rejects.toThrow();
+    } else {
+      await run();
+    }
+  });
+});
