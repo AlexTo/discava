@@ -317,6 +317,36 @@ describe('CoreApi per-IP rate limit', () => {
     expect(found).toHaveLength(expected.length + 1);
   });
 
+  it('matches a public route without a parameter exactly, and skips a signed-in one', () => {
+    const stack = new Stack(new App(), 'Stack', {
+      env: { account: '111122223333', region: 'ap-southeast-2' },
+    });
+    new CoreApi(stack, 'CoreApi', {
+      integrations: { $router: mock() } as never,
+      identity: { userPool: new UserPool(stack, 'Pool') },
+      publicPerIpRateLimit: {
+        publicLimit: 10,
+        suggestLimit: 10,
+        mode: 'block',
+      },
+      extraRoutes: [
+        { method: 'GET', path: 'hello', integration: mock(), public: true },
+        {
+          method: 'GET',
+          path: 'private/{id}',
+          integration: mock(),
+          public: false,
+        },
+      ],
+    });
+    const rule = rules(Template.fromStack(stack)).find(
+      (r) => r.Name === 'PublicPerIpRateLimit',
+    )!;
+    const found = matches(rule.Statement.RateBasedStatement.ScopeDownStatement);
+    expect(found).toContainEqual(['/hello', 'EXACTLY']);
+    expect(found.some(([path]) => path.startsWith('/private'))).toBe(false);
+  });
+
   it('gives course.publicSuggest its own, higher limit', () => {
     const rule = rules(synthWaf('block')).find(
       (r) => r.Name === 'PublicSuggestPerIpRateLimit',

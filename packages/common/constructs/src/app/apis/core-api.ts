@@ -277,8 +277,6 @@ const perIpRateLimitRules = (
     const [path, constraint] = key.split('|');
     return pathMatch(path, constraint as 'EXACTLY' | 'STARTS_WITH');
   });
-  const any = (statements: CfnWebACL.StatementProperty[]) =>
-    statements.length === 1 ? statements[0] : { orStatement: { statements } };
   const rule = (
     name: string,
     priority: number,
@@ -320,7 +318,9 @@ const perIpRateLimitRules = (
   });
   return [
     // Priorities 0 and 1 are the managed rule groups.
-    rule('PublicPerIpRateLimit', 2, publicLimit, any([...exact, ...routes])),
+    rule('PublicPerIpRateLimit', 2, publicLimit, {
+      orStatement: { statements: [...exact, ...routes] },
+    }),
     rule(
       'PublicSuggestPerIpRateLimit',
       3,
