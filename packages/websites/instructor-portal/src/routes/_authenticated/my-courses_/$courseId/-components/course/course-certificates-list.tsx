@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { StatusMessage } from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Dialog,
@@ -16,6 +17,7 @@ import {
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
+import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import {
   useInfiniteQuery,
@@ -23,7 +25,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 
 export const NOTE_MAX = 500;
@@ -59,11 +61,17 @@ function RevokeDialog({
   courseId,
   row,
   onClose,
+  onDone,
+  focusAfterClose,
 }: {
   courseId: string;
   row: Row | undefined;
   onClose: () => void;
+  onDone: () => void;
+  /** Places focus after a success; returns true when it did. */
+  focusAfterClose: (event: Event) => boolean;
 }) {
+  const returnFocus = useReturnFocus(row !== undefined);
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
   const revoke = useMutation(trpc.certificate.revoke.mutationOptions());
@@ -91,13 +99,21 @@ function RevokeDialog({
       // Shown in the dialog.
       return;
     }
+    onDone();
     close();
     void queryClient.invalidateQueries(trpc.certificate.pathFilter());
   };
 
   return (
     <Dialog open={row !== undefined} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className="sm:max-w-lg"
+        onCloseAutoFocus={(event) => {
+          if (!focusAfterClose(event)) {
+            returnFocus.onCloseAutoFocus(event);
+          }
+        }}
+      >
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -175,11 +191,17 @@ function RestoreDialog({
   courseId,
   row,
   onClose,
+  onDone,
+  focusAfterClose,
 }: {
   courseId: string;
   row: Row | undefined;
   onClose: () => void;
+  onDone: () => void;
+  /** Places focus after a success; returns true when it did. */
+  focusAfterClose: (event: Event) => boolean;
 }) {
+  const returnFocus = useReturnFocus(row !== undefined);
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
   const restore = useMutation(trpc.certificate.restore.mutationOptions());
@@ -200,13 +222,21 @@ function RestoreDialog({
     } catch {
       return;
     }
+    onDone();
     close();
     void queryClient.invalidateQueries(trpc.certificate.pathFilter());
   };
 
   return (
     <Dialog open={row !== undefined} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className="sm:max-w-lg"
+        onCloseAutoFocus={(event) => {
+          if (!focusAfterClose(event)) {
+            returnFocus.onCloseAutoFocus(event);
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Restore certificate</DialogTitle>
           <DialogDescription>
@@ -287,6 +317,12 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
   const [revoking, setRevoking] = useState<Row>();
   const [restoring, setRestoring] = useState<Row>();
   const [open, setOpen] = useState<string>();
+  const [announcement, setAnnouncement] = useState('');
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // The button that replaces the one used, once the list has refetched.
+  const focusNext = useRef<{ id: string; kind: 'revoke' | 'restore' }>(
+    undefined,
+  );
   const query = useInfiniteQuery(
     trpc.certificate.list.infiniteQueryOptions(
       { courseId },
@@ -294,6 +330,31 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
     ),
   );
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const placeFocus = () => {
+    const next = focusNext.current;
+    const button = next && buttons.current.get(`${next.kind}-${next.id}`);
+    if (button) {
+      focusNext.current = undefined;
+      button.focus();
+    }
+  };
+  useEffect(placeFocus);
+  const focusAfterClose = (event: Event) => {
+    if (!focusNext.current) {
+      return false;
+    }
+    event.preventDefault();
+    placeFocus();
+    return true;
+  };
+  const track = (key: string) => (element: HTMLButtonElement | null) => {
+    if (element) {
+      buttons.current.set(key, element);
+    } else {
+      buttons.current.delete(key);
+    }
+  };
 
   return (
     <section className="space-y-3">
@@ -372,6 +433,7 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                     </Button>
                     {item.status === 'valid' && (
                       <Button
+                        ref={track(`revoke-${item.certificateId}`)}
                         type="button"
                         variant="outline"
                         size="sm"
@@ -383,6 +445,7 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                     )}
                     {item.status === 'revoked' && item.canRestore && (
                       <Button
+                        ref={track(`restore-${item.certificateId}`)}
                         type="button"
                         variant="outline"
                         size="sm"
@@ -412,12 +475,28 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
         courseId={courseId}
         row={revoking}
         onClose={() => setRevoking(undefined)}
+        onDone={() => {
+          if (revoking) {
+            focusNext.current = { id: revoking.certificateId, kind: 'restore' };
+            // Names the learner so a second revoke is announced again.
+            setAnnouncement(`${revoking.learnerName}'s certificate revoked.`);
+          }
+        }}
+        focusAfterClose={focusAfterClose}
       />
       <RestoreDialog
         courseId={courseId}
         row={restoring}
         onClose={() => setRestoring(undefined)}
+        onDone={() => {
+          if (restoring) {
+            focusNext.current = { id: restoring.certificateId, kind: 'revoke' };
+            setAnnouncement(`${restoring.learnerName}'s certificate restored.`);
+          }
+        }}
+        focusAfterClose={focusAfterClose}
       />
+      <StatusMessage message={announcement} visuallyHidden />
     </section>
   );
 }

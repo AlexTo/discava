@@ -208,6 +208,106 @@ describe('CourseCertificatesList', () => {
     );
   });
 
+  it('moves focus to Restore and announces after revoking', async () => {
+    let done = false;
+    const { user } = render({
+      'certificate.list': () => ({
+        items: [
+          done ? { ...valid, status: 'revoked', canRestore: true } : valid,
+        ],
+      }),
+      'certificate.revoke': () => {
+        done = true;
+        return revoked;
+      },
+    });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: "Revoke Sam Learner's certificate",
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Revoke certificate' }),
+    );
+
+    expect(
+      await screen.findByRole('button', {
+        name: "Restore Sam Learner's certificate",
+      }),
+    ).toHaveFocus();
+    expect(
+      await screen.findByText("Sam Learner's certificate revoked."),
+    ).toBeInTheDocument();
+  });
+
+  it('announces each of two revokes in a row', async () => {
+    const second = {
+      ...valid,
+      certificateId: 'JJJJ-KKKK-LLLL',
+      learnerName: 'Di Learner',
+    };
+    const done = new Set<string>();
+    const { user } = render({
+      'certificate.list': () => ({
+        items: [valid, second].map((item) =>
+          done.has(item.certificateId)
+            ? { ...item, status: 'revoked', canRestore: true }
+            : item,
+        ),
+      }),
+      'certificate.revoke': (input: { certificateId: string }) => {
+        done.add(input.certificateId);
+        return revoked;
+      },
+    });
+
+    for (const name of ['Sam Learner', 'Di Learner']) {
+      await user.click(
+        await screen.findByRole('button', {
+          name: `Revoke ${name}'s certificate`,
+        }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Revoke certificate' }),
+      );
+      expect(
+        await screen.findByText(`${name}'s certificate revoked.`),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it('moves focus to Revoke and announces after restoring', async () => {
+    let done = false;
+    const { user } = render({
+      'certificate.list': () => ({
+        items: [done ? { ...revoked, status: 'valid' } : revoked],
+      }),
+      'certificate.restore': () => {
+        done = true;
+        return valid;
+      },
+    });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: "Restore Bo Learner's certificate",
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Restore certificate' }),
+    );
+
+    expect(
+      await screen.findByRole('button', {
+        name: "Revoke Bo Learner's certificate",
+      }),
+    ).toHaveFocus();
+    expect(
+      await screen.findByText("Bo Learner's certificate restored."),
+    ).toBeInTheDocument();
+  });
+
   it('offers no Restore when an administrator revoked it', async () => {
     render();
 
