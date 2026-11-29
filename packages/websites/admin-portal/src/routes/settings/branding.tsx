@@ -25,6 +25,12 @@ function BrandingSettings() {
   const query = useQuery(trpc.branding.get.queryOptions());
   // Outside the form, which starts again from the saved brand after a save.
   const [justSaved, setJustSaved] = useState(false);
+  // Counts reloads, so Reload starts the form again even at the same revision.
+  const [reloads, setReloads] = useState(0);
+  const onReload = useCallback(async () => {
+    await query.refetch();
+    setReloads((count) => count + 1);
+  }, [query.refetch]);
   const onSaved = useCallback(() => setJustSaved(true), []);
   const onEdited = useCallback(() => setJustSaved(false), []);
 
@@ -52,9 +58,9 @@ function BrandingSettings() {
           // A new revision (a save, or a reload after a conflict) starts the
           // form again from what is saved. A background refetch with the same
           // revision keeps what was typed.
-          key={query.data.revision}
+          key={`${query.data.revision}-${reloads}`}
           saved={query.data}
-          onReload={() => query.refetch()}
+          onReload={onReload}
           onSaved={onSaved}
           onEdited={onEdited}
         />

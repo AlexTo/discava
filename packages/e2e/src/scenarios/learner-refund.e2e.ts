@@ -27,6 +27,7 @@ import {
 } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/table-invariants.js';
 import { newUser, signIn, testUser, uniqueName } from '../helpers/users.js';
+import { expectNoSidewaysScroll, PHONE } from '../helpers/viewport.js';
 
 const TERMS =
   "14-day refund while you've completed less than half of the course. One refund per course.";
@@ -378,6 +379,9 @@ test('a failed refund for a course bought again is shown to the student and to a
     ).toBeVisible();
     await expect(admin.getByText(title)).toBeVisible();
     await screenshot(admin, 'payments-failed-refunds-listed');
+    await admin.setViewportSize(PHONE);
+    await expectNoSidewaysScroll(admin);
+    await screenshot(admin, 'payments-failed-refunds-at-phone-width');
   });
 });
 

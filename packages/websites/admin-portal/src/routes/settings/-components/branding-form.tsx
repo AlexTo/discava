@@ -92,7 +92,7 @@ export function BrandingForm({
   onEdited,
 }: {
   saved: SavedBrand;
-  onReload: () => void;
+  onReload: () => void | Promise<unknown>;
   /** Called after a save, which also restarts the form from the result. */
   onSaved: () => void;
   /** Called when the form has unsaved changes. */
