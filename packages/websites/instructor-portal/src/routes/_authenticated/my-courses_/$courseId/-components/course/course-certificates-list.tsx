@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
-import { Button } from '@discava/common-shadcn/components/ui/button';
+import { ErrorAlert } from "@discava/common-shadcn/components/error-alert";
+import { StatusMessage } from "@discava/common-shadcn/components/status-message";
+import { Button } from "@discava/common-shadcn/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -12,44 +13,45 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@discava/common-shadcn/components/ui/dialog';
-import { Label } from '@discava/common-shadcn/components/ui/label';
-import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
-import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
-import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
+} from "@discava/common-shadcn/components/ui/dialog";
+import { Label } from "@discava/common-shadcn/components/ui/label";
+import { Spinner } from "@discava/common-shadcn/components/ui/spinner";
+import { Textarea } from "@discava/common-shadcn/components/ui/textarea";
+import { useReturnFocus } from "@discava/common-shadcn/hooks/use-return-focus";
+import { apiErrorMessage } from "@discava/common-web-utils/api-errors";
 import {
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
-} from '@tanstack/react-query';
-import { useState } from 'react';
-import { useInstructorApi } from '../../../../../../api';
+} from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useInstructorApi } from "../../../../../../api";
 
 export const NOTE_MAX = 500;
 
-type Reason = 'academic-integrity' | 'issued-in-error' | 'other';
+type Reason = "academic-integrity" | "issued-in-error" | "other";
 
 const REASONS: { value: Reason; label: string }[] = [
-  { value: 'academic-integrity', label: 'Academic integrity' },
-  { value: 'issued-in-error', label: 'Issued in error' },
-  { value: 'other', label: 'Other' },
+  { value: "academic-integrity", label: "Academic integrity" },
+  { value: "issued-in-error", label: "Issued in error" },
+  { value: "other", label: "Other" },
 ];
 
 const reasonLabel = (reason: string | undefined) =>
-  reason === 'refunded'
-    ? 'Order refunded'
-    : (REASONS.find((r) => r.value === reason)?.label ?? 'Other');
+  reason === "refunded"
+    ? "Order refunded"
+    : (REASONS.find((r) => r.value === reason)?.label ?? "Other");
 
 const date = (iso: string) => new Date(iso).toLocaleDateString();
 
 interface Row {
   certificateId: string;
   learnerName: string;
-  status: 'valid' | 'revoked';
+  status: "valid" | "revoked";
   revokedAt?: string;
   revocationReason?: string;
-  revokedByRole?: 'instructor' | 'admin';
+  revokedByRole?: "instructor" | "admin";
   canRestore: boolean;
 }
 
@@ -59,20 +61,26 @@ function RevokeDialog({
   courseId,
   row,
   onClose,
+  onDone,
+  focusAfterClose,
 }: {
   courseId: string;
   row: Row | undefined;
   onClose: () => void;
+  onDone: () => void;
+  /** Places focus after a success; returns true when it did. */
+  focusAfterClose: (event: Event) => boolean;
 }) {
+  const returnFocus = useReturnFocus(row !== undefined);
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
   const revoke = useMutation(trpc.certificate.revoke.mutationOptions());
-  const [reason, setReason] = useState<Reason>('academic-integrity');
-  const [note, setNote] = useState('');
+  const [reason, setReason] = useState<Reason>("academic-integrity");
+  const [note, setNote] = useState("");
 
   const close = () => {
-    setReason('academic-integrity');
-    setNote('');
+    setReason("academic-integrity");
+    setNote("");
     revoke.reset();
     onClose();
   };
@@ -85,19 +93,27 @@ function RevokeDialog({
         courseId,
         certificateId: row.certificateId,
         reason,
-        ...(note.trim() !== '' && { note: note.trim() }),
+        ...(note.trim() !== "" && { note: note.trim() }),
       });
     } catch {
       // Shown in the dialog.
       return;
     }
+    onDone();
     close();
     void queryClient.invalidateQueries(trpc.certificate.pathFilter());
   };
 
   return (
     <Dialog open={row !== undefined} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className="sm:max-w-lg"
+        onCloseAutoFocus={(event) => {
+          if (!focusAfterClose(event)) {
+            returnFocus.onCloseAutoFocus(event);
+          }
+        }}
+      >
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -159,10 +175,10 @@ function RevokeDialog({
               type="submit"
               variant="destructive"
               disabled={
-                revoke.isPending || (reason === 'other' && note.trim() === '')
+                revoke.isPending || (reason === "other" && note.trim() === "")
               }
             >
-              {revoke.isPending ? 'Revoking…' : 'Revoke certificate'}
+              {revoke.isPending ? "Revoking…" : "Revoke certificate"}
             </Button>
           </DialogFooter>
         </form>
@@ -175,11 +191,17 @@ function RestoreDialog({
   courseId,
   row,
   onClose,
+  onDone,
+  focusAfterClose,
 }: {
   courseId: string;
   row: Row | undefined;
   onClose: () => void;
+  onDone: () => void;
+  /** Places focus after a success; returns true when it did. */
+  focusAfterClose: (event: Event) => boolean;
 }) {
+  const returnFocus = useReturnFocus(row !== undefined);
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
   const restore = useMutation(trpc.certificate.restore.mutationOptions());
@@ -200,17 +222,25 @@ function RestoreDialog({
     } catch {
       return;
     }
+    onDone();
     close();
     void queryClient.invalidateQueries(trpc.certificate.pathFilter());
   };
 
   return (
     <Dialog open={row !== undefined} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className="sm:max-w-lg"
+        onCloseAutoFocus={(event) => {
+          if (!focusAfterClose(event)) {
+            returnFocus.onCloseAutoFocus(event);
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Restore certificate</DialogTitle>
           <DialogDescription>
-            {`${row?.learnerName ?? 'The student'}'s certificate will be valid again, with the same ID, and the student will be told.`}
+            {`${row?.learnerName ?? "The student"}'s certificate will be valid again, with the same ID, and the student will be told.`}
           </DialogDescription>
         </DialogHeader>
         {restore.isError && (
@@ -227,7 +257,7 @@ function RestoreDialog({
             disabled={restore.isPending}
             onClick={() => void submit()}
           >
-            {restore.isPending ? 'Restoring…' : 'Restore certificate'}
+            {restore.isPending ? "Restoring…" : "Restore certificate"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -264,9 +294,9 @@ function History({
     <ul className="space-y-1 text-sm">
       {query.data.map((event) => (
         <li key={`${event.type}-${event.occurredAt}`}>
-          {`${event.type === 'revoked' ? 'Revoked' : 'Restored'} on ${date(event.occurredAt)} by ${event.actorName}`}
-          {event.reason ? `. Reason: ${reasonLabel(event.reason)}` : ''}
-          {event.note ? `. Note: ${event.note}` : ''}
+          {`${event.type === "revoked" ? "Revoked" : "Restored"} on ${date(event.occurredAt)} by ${event.actorName}`}
+          {event.reason ? `. Reason: ${reasonLabel(event.reason)}` : ""}
+          {event.note ? `. Note: ${event.note}` : ""}
         </li>
       ))}
     </ul>
@@ -274,9 +304,9 @@ function History({
 }
 
 const statusText = (row: Row) =>
-  row.status === 'revoked'
-    ? `Revoked on ${row.revokedAt ? date(row.revokedAt) : ''}: ${reasonLabel(row.revocationReason)}`
-    : 'Valid';
+  row.status === "revoked"
+    ? `Revoked on ${row.revokedAt ? date(row.revokedAt) : ""}: ${reasonLabel(row.revocationReason)}`
+    : "Valid";
 
 /**
  * The course's certificates, newest first: revoke one, restore one the
@@ -287,6 +317,12 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
   const [revoking, setRevoking] = useState<Row>();
   const [restoring, setRestoring] = useState<Row>();
   const [open, setOpen] = useState<string>();
+  const [announcement, setAnnouncement] = useState("");
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // The button that replaces the one used, once the list has refetched.
+  const focusNext = useRef<{ id: string; kind: "revoke" | "restore" }>(
+    undefined,
+  );
   const query = useInfiniteQuery(
     trpc.certificate.list.infiniteQueryOptions(
       { courseId },
@@ -294,6 +330,31 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
     ),
   );
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const placeFocus = () => {
+    const next = focusNext.current;
+    const button = next && buttons.current.get(`${next.kind}-${next.id}`);
+    if (button) {
+      focusNext.current = undefined;
+      button.focus();
+    }
+  };
+  useEffect(placeFocus);
+  const focusAfterClose = (event: Event) => {
+    if (!focusNext.current) {
+      return false;
+    }
+    event.preventDefault();
+    placeFocus();
+    return true;
+  };
+  const track = (key: string) => (element: HTMLButtonElement | null) => {
+    if (element) {
+      buttons.current.set(key, element);
+    } else {
+      buttons.current.delete(key);
+    }
+  };
 
   return (
     <section className="space-y-3">
@@ -339,8 +400,8 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                   <td className="p-3">{date(item.completedAt)}</td>
                   <td className="p-3">
                     <p>{statusText(item)}</p>
-                    {item.status === 'revoked' &&
-                      item.revokedByRole === 'admin' && (
+                    {item.status === "revoked" &&
+                      item.revokedByRole === "admin" && (
                         <p className="text-muted-foreground">
                           Revoked by an administrator
                         </p>
@@ -359,7 +420,7 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      aria-label={`${open === item.certificateId ? 'Hide' : 'Show'} history for ${item.learnerName}`}
+                      aria-label={`${open === item.certificateId ? "Hide" : "Show"} history for ${item.learnerName}`}
                       onClick={() =>
                         setOpen(
                           open === item.certificateId
@@ -368,10 +429,11 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                         )
                       }
                     >
-                      {open === item.certificateId ? 'Hide history' : 'History'}
+                      {open === item.certificateId ? "Hide history" : "History"}
                     </Button>
-                    {item.status === 'valid' && (
+                    {item.status === "valid" && (
                       <Button
+                        ref={track(`revoke-${item.certificateId}`)}
                         type="button"
                         variant="outline"
                         size="sm"
@@ -381,8 +443,9 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                         Revoke
                       </Button>
                     )}
-                    {item.status === 'revoked' && item.canRestore && (
+                    {item.status === "revoked" && item.canRestore && (
                       <Button
+                        ref={track(`restore-${item.certificateId}`)}
                         type="button"
                         variant="outline"
                         size="sm"
@@ -412,12 +475,27 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
         courseId={courseId}
         row={revoking}
         onClose={() => setRevoking(undefined)}
+        onDone={() => {
+          if (revoking) {
+            focusNext.current = { id: revoking.certificateId, kind: "restore" };
+          }
+          setAnnouncement("Certificate revoked.");
+        }}
+        focusAfterClose={focusAfterClose}
       />
       <RestoreDialog
         courseId={courseId}
         row={restoring}
         onClose={() => setRestoring(undefined)}
+        onDone={() => {
+          if (restoring) {
+            focusNext.current = { id: restoring.certificateId, kind: "revoke" };
+          }
+          setAnnouncement("Certificate restored.");
+        }}
+        focusAfterClose={focusAfterClose}
       />
+      <StatusMessage message={announcement} visuallyHidden />
     </section>
   );
 }
