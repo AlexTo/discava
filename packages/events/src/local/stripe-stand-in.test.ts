@@ -789,6 +789,18 @@ describe('fail-next-refund control', () => {
     expect(charge.amount_refunded).toBe(0);
   });
 
+  it('answers 404 for a charge of another account or an unknown one', async () => {
+    const hook = await receiver();
+    const { stripe, session } = await paid(hook.url);
+    const chargeId = `ch_${(session.payment_intent as string).slice(3)}`;
+    await expect(
+      stripeFor('sk_test_local_2').charges.retrieve(chargeId),
+    ).rejects.toMatchObject({ code: 'resource_missing' });
+    await expect(stripe.charges.retrieve('ch_nope')).rejects.toMatchObject({
+      code: 'resource_missing',
+    });
+  });
+
   it('holds the next refund: accepted and announced, pending, never settled', async () => {
     const hook = await receiver();
     const { secret, stripe, session } = await paid(hook.url);
