@@ -1,0 +1,10 @@
+language js(typescript, jsx)
+
+// Tracked in #1313.
+or {
+  `<a $props>`,
+  `<a $props />`
+} as $anchor where {
+  $props <: r"(?s).*\bhref=['\"]#.*",
+  register_diagnostic(span=$anchor, message="Do not use an `<a>` with an `href` that starts with `#`. Use a router `Link` with `hash`.", severity="error")
+}

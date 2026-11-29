@@ -151,9 +151,11 @@ export function ImageField({
             accept={rules.contentTypes.join(',')}
             aria-describedby={message ? messageId : undefined}
             aria-invalid={message ? true : undefined}
-            disabled={uploading}
+            // Not `disabled`: that would send focus to <body> when the picker closes.
             onChange={(event) => {
-              void choose(event.target.files?.[0]);
+              if (!uploading) {
+                void choose(event.target.files?.[0]);
+              }
               // So choosing the same file again after a refusal still runs.
               event.target.value = '';
             }}
@@ -174,11 +176,13 @@ export function ImageField({
               {resetLabel}
             </PendingButton>
           )}
-          {uploading && (
-            <p role="status" className="flex items-center gap-2 text-sm">
-              <Spinner /> Uploading…
-            </p>
-          )}
+          <p role="status" className="flex items-center gap-2 text-sm">
+            {uploading && (
+              <>
+                <Spinner /> Uploading…
+              </>
+            )}
+          </p>
           {message && (
             <p
               id={messageId}

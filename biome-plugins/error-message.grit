@@ -1,0 +1,11 @@
+language js(typescript, jsx)
+
+// Tracked in #1313.
+`$obj.message` as $msg where {
+  $obj <: or {
+    `error`,
+    `$owner.error`
+  },
+  $msg <: within JsxExpressionChild(),
+  register_diagnostic(span=$msg, message="Do not render `error.message` in JSX. Use `apiErrorMessage(error)` so the user sees a message written for them.", severity="error")
+}

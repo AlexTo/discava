@@ -7,21 +7,21 @@ name: Agent CI Status
 # `software-factory/review` in state `failure` or `error` (worker.py in the
 # automation's package; it polls every 15 minutes). Nothing here set that
 # status, so a failing CI run went unanswered. This posts it when PR Checks
-# fails on an agent's branch (`openhands/*`), at most five times per
+# fails on an agent's branch (`openhands/*`), or when Codecov's own check
+# fails there (Codecov reports coverage as a check run after PR Checks has
+# passed, so it never fails the workflow run), at most five times per
 # pull request (labels `ci-fix-1` to `ci-fix-5`), then comments and stops
-# (`ci-fix-exhausted`). A passing run posts nothing.
+# (`ci-fix-exhausted`). A passing run posts nothing, and a commit already sent
+# back is not sent back again, so a PR Checks and a Codecov failure on the
+# same commit use one attempt.
 # The rules are in packages/tooling/agent/src/agent-ci/.
 
 on:
   workflow_run:
     workflows: ["PR Checks"]
     types: [completed]
-
-concurrency:
-  # One run at a time per branch, so two finished runs can't each count an
-  # attempt for the same pull request at once.
-  group: agent-ci-${{ github.event.workflow_run.head_branch }}
-  cancel-in-progress: false
+  check_run:
+    types: [completed]
 
 permissions:
   contents: read
@@ -37,10 +37,23 @@ jobs:
   ci-status:
     name: Send the agent back after a failed run
     if: >-
+      (github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
       startsWith(github.event.workflow_run.head_branch, 'openhands/') &&
       (github.event.workflow_run.conclusion == 'failure' ||
-      github.event.workflow_run.conclusion == 'timed_out')
+      github.event.workflow_run.conclusion == 'timed_out')) ||
+      (github.event_name == 'check_run' &&
+      github.event.check_run.app.slug == 'codecov' &&
+      startsWith(github.event.check_run.check_suite.head_branch, 'openhands/') &&
+      github.event.check_run.conclusion == 'failure')
+    # On the job, not the workflow: every check that finishes on any branch
+    # starts this workflow and is skipped by the `if` above, and a skipped run
+    # holding a workflow-level group would replace a pending one that counts.
+    # One run at a time per branch, so two finished runs can't each count an
+    # attempt for the same pull request at once.
+    concurrency:
+      group: agent-ci-${{ github.event.workflow_run.head_branch || github.event.check_run.check_suite.head_branch }}
+      cancel-in-progress: false
     uses: ./.github/workflows/agent-status.yml
     with:
       target: agent-ci-status

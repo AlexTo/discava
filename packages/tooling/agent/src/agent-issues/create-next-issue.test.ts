@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { run } from './create-next-issue.js';
 import { issueMarker } from './issue.js';
+import { doneMarker } from './parent.js';
 
 const FOLDER = '20261114-120542-assignment-submissions';
 const REPOSITORY = 'AlexTo/discava';
@@ -81,6 +82,14 @@ interface Scenario {
   dryRun?: boolean;
   /** GitHub refuses to lock the new issue. */
   lockFails?: boolean;
+  /** GitHub refuses to link the new issue to its parent. */
+  linkFails?: boolean;
+  /** GitHub refuses to close or comment on the parent. */
+  parentWriteFails?: boolean;
+  /** The parent issue (#102), as the issues API returns it. */
+  parent?: { state: string; isPullRequest?: boolean };
+  /** Comments on the parent: author login and body. */
+  parentComments?: { author: string; body: string }[];
 }
 
 // Runs the script against a stub `gh` that answers from the scenario and
@@ -108,6 +117,9 @@ const runScenario = (scenario: Scenario) => {
   const comments: { pr: string; body: string }[] = [];
   const logs: string[] = [];
   const locked: string[] = [];
+  const linked: string[] = [];
+  const closed: { issue: string; reason: string; comment: string }[] = [];
+  const issueComments: { issue: string; body: string }[] = [];
   const arg = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
   run({
     env: {
@@ -144,7 +156,31 @@ const runScenario = (scenario: Scenario) => {
           .join('\n');
       }
       if (command === 'api' && args[1] === `repos/${REPOSITORY}/issues/400`) {
-        return 'false\n';
+        return arg(args, '--jq') === '.id' ? '4000\n' : 'false\n';
+      }
+      if (command === 'api' && args[1] === `repos/${REPOSITORY}/issues/102`) {
+        const parent = scenario.parent ?? { state: 'open' };
+        return JSON.stringify({
+          state: parent.state,
+          isPullRequest: parent.isPullRequest ?? false,
+        });
+      }
+      if (
+        command === 'api' &&
+        args[1] === `repos/${REPOSITORY}/issues/102/comments`
+      ) {
+        // What the --jq filter keeps: the workflow's own comments.
+        return (scenario.parentComments ?? [])
+          .filter((comment) => comment.author === 'github-actions[bot]')
+          .map((comment) => comment.body)
+          .join('\n');
+      }
+      if (command === 'api' && args[3]?.endsWith('/sub_issues')) {
+        if (scenario.linkFails) {
+          throw new Error('HTTP 422');
+        }
+        linked.push(`${args[3]} ${arg(args, '-F')}`);
+        return '';
       }
       if (command === 'api' && args[1] === '-X') {
         if (scenario.lockFails) {
@@ -178,6 +214,29 @@ const runScenario = (scenario: Scenario) => {
         }
         return '';
       }
+      if (
+        (command === 'issue' && subcommand === 'close') ||
+        (command === 'issue' && subcommand === 'comment')
+      ) {
+        if (scenario.parentWriteFails) {
+          throw new Error('HTTP 403');
+        }
+      }
+      if (command === 'issue' && subcommand === 'close') {
+        closed.push({
+          issue: args[2],
+          reason: arg(args, '--reason'),
+          comment: arg(args, '--comment'),
+        });
+        return '';
+      }
+      if (command === 'issue' && subcommand === 'comment') {
+        issueComments.push({
+          issue: args[2],
+          body: readFileSync(arg(args, '--body-file'), 'utf8'),
+        });
+        return '';
+      }
       if (command === 'pr' && subcommand === 'comment') {
         comments.push({
           pr: args[2],
@@ -188,7 +247,16 @@ const runScenario = (scenario: Scenario) => {
       throw new Error(`Unexpected gh call: ${args.join(' ')}`);
     },
   });
-  return { calls, created, comments, logs, locked };
+  return {
+    calls,
+    created,
+    comments,
+    logs,
+    locked,
+    linked,
+    closed,
+    issueComments,
+  };
 };
 
 const specFiles = [`specs/${FOLDER}/tasks.md`, `specs/${FOLDER}/spec.md`];
@@ -210,6 +278,41 @@ describe('a merged pull request', () => {
     expect(created[0].body).toContain('`T001` to `T002`');
     expect(created[0].body).toContain('`Refs #102`');
     expect(logs.join('\n')).toContain('Created https://github.com/');
+  });
+
+  it('links the new issue to the parent as a sub-issue', () => {
+    const { linked } = runScenario({
+      pr: { labels: ['spec-ready'] },
+      files: specFiles,
+    });
+    expect(linked).toEqual([
+      `repos/${REPOSITORY}/issues/102/sub_issues sub_issue_id=4000`,
+    ]);
+  });
+
+  it('still hands the issue over when it cannot be linked to the parent', () => {
+    const { created, logs } = runScenario({
+      pr: { labels: ['spec-ready'] },
+      files: specFiles,
+      linkFails: true,
+    });
+    expect(created[0].label).toBe('openhands');
+    expect(logs.join('\n')).toContain(
+      '::warning::Could not link #400 to parent #102',
+    );
+  });
+
+  it('links nothing when the spec names no parent', () => {
+    writeFileSync(
+      join(root, 'specs', FOLDER, 'spec.md'),
+      '**Parent issue**: none\n',
+    );
+    const { created, linked } = runScenario({
+      pr: { labels: ['spec-ready'] },
+      files: specFiles,
+    });
+    expect(created).toHaveLength(1);
+    expect(linked).toEqual([]);
   });
 
   it('fails the run when the new issue could not be locked, and never labels it', () => {
@@ -325,6 +428,112 @@ describe("an agent's merged pull request", () => {
     });
     expect(created).toEqual([]);
     expect(comments).toEqual([]);
+  });
+});
+
+describe('once the agent has no tasks left', () => {
+  const agentPr = { headRef: 'openhands/issue-42', body: 'Closes #42' };
+  const allTicked = tasks(true).replace('- [ ] T003', '- [x] T003');
+  const humanLeft = `${allTicked}
+## Phase 4: Polish
+
+- [x] T004 Docs
+- [ ] T005 **(human)** Run the quickstart
+- [x] T006 (human) Check the PDF
+- [ ] T007 (human) Screen reader pass
+`;
+
+  it('closes the parent when no task is left at all', () => {
+    const { closed, issueComments } = runScenario({
+      tasksMd: allTicked,
+      pr: agentPr,
+      linkedIssueBody: issueMarker(FOLDER, 1),
+    });
+    expect(closed).toHaveLength(1);
+    expect(closed[0].issue).toBe('102');
+    expect(closed[0].reason).toBe('completed');
+    expect(closed[0].comment).toContain(`specs/${FOLDER}/tasks.md`);
+    expect(issueComments).toEqual([]);
+  });
+
+  it('lists the open (human) tasks on the parent and leaves it open', () => {
+    const { closed, issueComments } = runScenario({
+      tasksMd: humanLeft,
+      pr: agentPr,
+      linkedIssueBody: issueMarker(FOLDER, 2),
+    });
+    expect(closed).toEqual([]);
+    expect(issueComments).toHaveLength(1);
+    expect(issueComments[0].issue).toBe('102');
+    expect(issueComments[0].body).toContain(doneMarker(FOLDER));
+    expect(issueComments[0].body).toContain('not ticked yet: T005, T007.');
+  });
+
+  it('lists them once: not again after its own comment', () => {
+    const { issueComments, logs } = runScenario({
+      tasksMd: humanLeft,
+      dispatch: FOLDER,
+      parentComments: [
+        { author: 'github-actions[bot]', body: `${doneMarker(FOLDER)}\n…` },
+      ],
+    });
+    expect(issueComments).toEqual([]);
+    expect(logs.join('\n')).toContain('already lists the open (human) tasks');
+  });
+
+  it("is not silenced by someone else's comment carrying the marker", () => {
+    const { issueComments } = runScenario({
+      tasksMd: humanLeft,
+      dispatch: FOLDER,
+      parentComments: [{ author: 'mallory', body: doneMarker(FOLDER) }],
+    });
+    expect(issueComments).toHaveLength(1);
+  });
+
+  it('closes the parent when run by hand after the (human) tasks are ticked', () => {
+    const { closed } = runScenario({
+      tasksMd: humanLeft.replaceAll('- [ ]', '- [x]'),
+      dispatch: FOLDER,
+      parentComments: [
+        { author: 'github-actions[bot]', body: doneMarker(FOLDER) },
+      ],
+    });
+    expect(closed.map((c) => c.issue)).toEqual(['102']);
+  });
+
+  it('leaves a parent that is already closed, or is a pull request, alone', () => {
+    for (const parent of [
+      { state: 'closed' },
+      { state: 'open', isPullRequest: true },
+    ]) {
+      const { closed, issueComments } = runScenario({
+        tasksMd: allTicked,
+        dispatch: FOLDER,
+        parent,
+      });
+      expect(closed).toEqual([]);
+      expect(issueComments).toEqual([]);
+    }
+  });
+
+  it('fails the run when the parent cannot be closed', () => {
+    expect(() =>
+      runScenario({
+        tasksMd: allTicked,
+        dispatch: FOLDER,
+        parentWriteFails: true,
+      }),
+    ).toThrow('Could not close or comment on parent #102');
+  });
+
+  it('changes nothing in a dry run', () => {
+    const { closed, issueComments } = runScenario({
+      tasksMd: allTicked,
+      dispatch: FOLDER,
+      dryRun: true,
+    });
+    expect(closed).toEqual([]);
+    expect(issueComments).toEqual([]);
   });
 });
 

@@ -7,6 +7,14 @@
         "command": "if [ -n \"$CI\" ] || ! command -v graphify >/dev/null 2>&1; then echo 'graphify not installed (or CI): skipping knowledge graph update'; else graphify update .; fi"
       }
     },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "{workspaceRoot}/biome.json"],
+      "options": {
+        "command": "vitest run --config biome-plugins/vitest.config.mts"
+      }
+    },
     "license-check": {
       "executor": "@aws/nx-plugin:license-check",
       "cache": true,
