@@ -1,0 +1,60 @@
+{
+  "name": "@discava/common-shadcn",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@discava/common-tiptap": "workspace:*",
+    "@discava/common-web-utils": "workspace:*",
+    "@discava/core-api": "workspace:*",
+    "@tailwindcss/typography": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "@tiptap/core": "catalog:",
+    "@tiptap/pm": "catalog:",
+    "@tiptap/static-renderer": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/tanstack-react-query": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
+    "embla-carousel-react": "catalog:",
+    "hls.js": "catalog:",
+    "katex": "catalog:",
+    "lucide-react": "catalog:",
+    "oidc-client-ts": "catalog:",
+    "radix-ui": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-oidc-context": "catalog:",
+    "recharts": "catalog:",
+    "tslib": "^2.3.0",
+    "tw-animate-css": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "@discava/common-branding": "workspace:*"
+  },
+  "license": "Apache-2.0",
+  "imports": {
+    "#components/*": "./src/components/*.tsx",
+    "#lib/*": "./src/lib/*.ts",
+    "#hooks/*": "./src/hooks/*.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles/*": "./src/styles/*",
+    "./components/*": "./src/components/*.tsx",
+    "./lib/*": "./src/lib/*.ts",
+    "./hooks/use-video-questions": "./src/hooks/use-video-questions.tsx",
+    "./hooks/use-discard-guard": "./src/hooks/use-discard-guard.tsx",
+    "./hooks/use-unsaved-changes-guard": "./src/hooks/use-unsaved-changes-guard.tsx",
+    "./hooks/*": "./src/hooks/*.ts",
+    "./discussion/*": "./src/discussion/*.tsx"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:"
+  }
+}

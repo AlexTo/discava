@@ -1,0 +1,6 @@
+/*
+Copyright Discava Contributors. All Rights Reserved.
+SPDX-License-Identifier: Apache-2.0
+*/
+@import '../../../common/shadcn/src/styles/globals.css';
+@source './**/*.{ts,tsx}';

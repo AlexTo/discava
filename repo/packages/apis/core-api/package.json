@@ -1,0 +1,42 @@
+{
+  "name": "@discava/core-api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@discava/common-branding": "workspace:*",
+    "@aws-lambda-powertools/logger": "catalog:",
+    "@aws-lambda-powertools/metrics": "catalog:",
+    "@aws-lambda-powertools/parser": "catalog:",
+    "@aws-lambda-powertools/tracer": "catalog:",
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/client-scheduler": "catalog:",
+    "@aws-sdk/client-ssm": "catalog:",
+    "@aws-sdk/credential-providers": "catalog:",
+    "@aws-sdk/s3-request-presigner": "catalog:",
+    "@discava/common-server-utils": "workspace:*",
+    "@discava/common-web-utils": "workspace:*",
+    "@discava/core-table": "workspace:*",
+    "@discava/search": "workspace:*",
+    "@libpdf/core": "catalog:",
+    "@middy/core": "catalog:",
+    "@opensearch-project/opensearch": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "aws-xray-sdk-core": "catalog:",
+    "aws4fetch": "catalog:",
+    "electrodb": "catalog:",
+    "stripe": "catalog:",
+    "tslib": "^2.3.0",
+    "uuid": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "catalog:",
+    "@types/cors": "catalog:",
+    "cors": "catalog:",
+    "vitest": "catalog:"
+  },
+  "license": "Apache-2.0"
+}

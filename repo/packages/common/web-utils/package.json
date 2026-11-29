@@ -1,0 +1,30 @@
+{
+  "name": "@discava/common-web-utils",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@discava/common-branding": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-query-devtools": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "@trpc/tanstack-react-query": "catalog:",
+    "event-source-polyfill": "catalog:",
+    "oidc-client-ts": "catalog:",
+    "react": "catalog:",
+    "react-oidc-context": "catalog:",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/event-source-polyfill": "catalog:",
+    "@types/node": "catalog:"
+  },
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "license": "Apache-2.0"
+}

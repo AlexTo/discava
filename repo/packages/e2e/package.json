@@ -1,0 +1,23 @@
+{
+  "name": "@discava/e2e",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@discava/core-api": "workspace:*",
+    "@discava/core-table": "workspace:*",
+    "@discava/admin-api": "workspace:*",
+    "@discava/instructor-api": "workspace:*",
+    "@libpdf/core": "catalog:",
+    "@trpc/client": "catalog:",
+    "electrodb": "catalog:",
+    "tslib": "^2.3.0",
+    "@discava/common-infra-config": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:"
+  },
+  "license": "Apache-2.0"
+}

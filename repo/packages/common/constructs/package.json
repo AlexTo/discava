@@ -1,0 +1,25 @@
+{
+  "name": "@discava/common-constructs",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-api-gateway": "catalog:",
+    "@aws-sdk/client-iam": "catalog:",
+    "@aws-sdk/client-secrets-manager": "catalog:",
+    "@discava/admin-api": "workspace:*",
+    "@discava/common-infra-config": "workspace:*",
+    "@discava/common-server-utils": "workspace:*",
+    "@discava/core-api": "workspace:*",
+    "@discava/instructor-api": "workspace:*",
+    "@trpc/server": "catalog:",
+    "aws-cdk-lib": "catalog:",
+    "constructs": "catalog:",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@discava/events": "workspace:*",
+    "@types/node": "catalog:"
+  },
+  "license": "Apache-2.0"
+}

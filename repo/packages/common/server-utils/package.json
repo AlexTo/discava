@@ -1,0 +1,35 @@
+{
+  "name": "@discava/common-server-utils",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-lambda-powertools/logger": "catalog:",
+    "@aws-lambda-powertools/metrics": "catalog:",
+    "@aws-lambda-powertools/parameters": "catalog:",
+    "@aws-lambda-powertools/tracer": "catalog:",
+    "@aws-sdk/client-dynamodb": "catalog:",
+    "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/client-scheduler": "catalog:",
+    "@aws-sdk/client-sqs": "catalog:",
+    "@aws-sdk/client-secrets-manager": "catalog:",
+    "@aws-sdk/cloudfront-signer": "catalog:",
+    "@aws-sdk/s3-request-presigner": "catalog:",
+    "@discava/common-infra-config": "workspace:*",
+    "@discava/core-table": "workspace:*",
+    "@trpc/server": "catalog:",
+    "aws-xray-sdk-core": "catalog:",
+    "cors": "catalog:",
+    "electrodb": "catalog:",
+    "stripe": "catalog:",
+    "tslib": "^2.3.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "catalog:",
+    "@types/cors": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "license": "Apache-2.0"
+}

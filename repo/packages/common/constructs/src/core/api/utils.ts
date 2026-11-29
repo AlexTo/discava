@@ -1,0 +1,464 @@
+/**
+ * Copyright Discava Contributors. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { Integration, MethodOptions } from 'aws-cdk-lib/aws-apigateway';
+import {
+  AddRoutesOptions,
+  HttpRouteIntegration,
+} from 'aws-cdk-lib/aws-apigatewayv2';
+
+/**
+ * Type representing applicable HTTP Methods in API Gateway
+ */
+export type HttpMethod =
+  | 'ANY'
+  | 'DELETE'
+  | 'GET'
+  | 'HEAD'
+  | 'OPTIONS'
+  | 'PATCH'
+  | 'POST'
+  | 'PUT';
+
+/**
+ * Defines the details of an API operation.
+ */
+export interface OperationDetails {
+  /**
+   * The URL path for the operation
+   */
+  path: string;
+
+  /**
+   * The HTTP method for the operation
+   */
+  method: HttpMethod;
+}
+
+/**
+ * Represents an API Gateway REST API integration that can be attached to API methods.
+ */
+export interface RestApiIntegration {
+  integration: Integration;
+  options?: MethodOptions;
+}
+
+/**
+ * Represents an API Gateway HTTP API that can be attached to API methods.
+ */
+export interface HttpApiIntegration {
+  integration: HttpRouteIntegration;
+  options?: Omit<AddRoutesOptions, 'path' | 'methods' | 'integration'>;
+}
+
+/**
+ * Options for constructing an IntegrationBuilder with a shared integration pattern.
+ * A single default integration is built once (for '$router') and reused for all operations.
+ */
+interface SharedIntegrationBuilderProps<
+  TOperation extends string,
+  TDefaultIntegrationProps extends object,
+  TDefaultIntegration,
+> {
+  pattern: 'shared';
+  /** Map of operation names to their API path and HTTP method details */
+  operations: Record<TOperation, OperationDetails>;
+  /** Default configuration options for integrations */
+  defaultIntegrationOptions: TDefaultIntegrationProps;
+  /** Function to create a default integration for the shared router */
+  buildDefaultIntegration: (
+    op: '$router',
+    props: TDefaultIntegrationProps,
+  ) => TDefaultIntegration;
+}
+
+/**
+ * Options for constructing an IntegrationBuilder with an isolated integration pattern.
+ * A separate default integration is built per operation.
+ */
+interface IsolatedIntegrationBuilderProps<
+  TOperation extends string,
+  TDefaultIntegrationProps extends object,
+  TDefaultIntegration,
+> {
+  pattern: 'isolated';
+  /** Map of operation names to their API path and HTTP method details */
+  operations: Record<TOperation, OperationDetails>;
+  /** Default configuration options for integrations */
+  defaultIntegrationOptions: TDefaultIntegrationProps;
+  /** Function to create a default integration for an operation */
+  buildDefaultIntegration: (
+    op: TOperation,
+    props: TDefaultIntegrationProps,
+  ) => TDefaultIntegration;
+}
+
+/**
+ * Options for constructing an IntegrationBuilder
+ */
+export type IntegrationBuilderProps<
+  TOperation extends string,
+  TBaseIntegration,
+  TDefaultIntegrationProps extends object,
+  TDefaultIntegration extends TBaseIntegration,
+> =
+  | SharedIntegrationBuilderProps<
+      TOperation,
+      TDefaultIntegrationProps,
+      TDefaultIntegration
+    >
+  | IsolatedIntegrationBuilderProps<
+      TOperation,
+      TDefaultIntegrationProps,
+      TDefaultIntegration
+    >;
+
+/**
+ * Resolves the default integration keys based on the pattern.
+ * - 'shared': only '$router' is a default key
+ * - 'isolated': all TOperation keys are default keys
+ */
+type DefaultIntegrationKeys<
+  TPattern extends 'shared' | 'isolated',
+  TOperation extends string,
+> = TPattern extends 'shared' ? '$router' : TOperation;
+
+/**
+ * Shared integration record: $router is required, individual operations are optional.
+ */
+type SharedIntegrations<TOperation extends string, TBaseIntegration> = {
+  $router: TBaseIntegration;
+} & Partial<Record<TOperation, TBaseIntegration>>;
+
+/**
+ * Valid integration record types for an API.
+ * Either all operations are provided (isolated), or $router is provided
+ * with optional per-operation overrides (shared).
+ */
+export type ApiIntegrations<TOperation extends string, TBaseIntegration> =
+  | SharedIntegrations<TOperation, TBaseIntegration>
+  | (Record<TOperation, TBaseIntegration> & { $router?: never });
+
+/**
+ * A builder class for creating API integrations with flexible configuration options.
+ *
+ * This class implements the builder pattern to create a set of API integrations
+ * with support for default configurations and selective overrides.
+ *
+ * @template TOperation - String literal type representing operation names
+ * @template TBaseIntegration - Base type for all integrations
+ * @template TIntegrations - Record mapping integration keys to their integrations
+ * @template TDefaultIntegrationProps - Type for default integration properties
+ * @template TDefaultIntegration - Type for default integration implementation
+ * @template TPattern - The integration pattern ('shared' or 'isolated')
+ * @template TOverridden - Union of operation names that have been overridden
+ * @template TOperationOptioned - Union of operation names with per-operation options
+ */
+export class IntegrationBuilder<
+  TOperation extends string,
+  TBaseIntegration,
+  TIntegrations extends Record<string, TBaseIntegration>,
+  TDefaultIntegrationProps extends object,
+  TDefaultIntegration extends TBaseIntegration,
+  TPattern extends 'shared' | 'isolated',
+  TOverridden extends string = never,
+  TOperationOptioned extends string = never,
+> {
+  /** Options for the integration builder */
+  private options: IntegrationBuilderProps<
+    TOperation,
+    TBaseIntegration,
+    TDefaultIntegrationProps,
+    TDefaultIntegration
+  >;
+
+  /** Map of operation names to their custom integrations */
+  private integrations: Partial<TIntegrations> = {};
+
+  /** Map of default integration keys to per-operation default option overrides */
+  private perOperationOptions: Partial<
+    Record<string, Partial<TDefaultIntegrationProps>>
+  > = {};
+
+  /**
+   * Create an Integration Builder for an HTTP API with a shared pattern
+   */
+  public static http<
+    TOperation extends string,
+    TDefaultIntegrationProps extends object,
+    TDefaultIntegration extends HttpApiIntegration,
+  >(
+    options: SharedIntegrationBuilderProps<
+      TOperation,
+      TDefaultIntegrationProps,
+      TDefaultIntegration
+    >,
+  ): IntegrationBuilder<
+    TOperation,
+    HttpApiIntegration,
+    Record<'$router', TDefaultIntegration>,
+    TDefaultIntegrationProps,
+    TDefaultIntegration,
+    'shared'
+  >;
+  /**
+   * Create an Integration Builder for an HTTP API with an isolated pattern
+   */
+  public static http<
+    TOperation extends string,
+    TDefaultIntegrationProps extends object,
+    TDefaultIntegration extends HttpApiIntegration,
+  >(
+    options: IsolatedIntegrationBuilderProps<
+      TOperation,
+      TDefaultIntegrationProps,
+      TDefaultIntegration
+    >,
+  ): IntegrationBuilder<
+    TOperation,
+    HttpApiIntegration,
+    Record<TOperation, TDefaultIntegration>,
+    TDefaultIntegrationProps,
+    TDefaultIntegration,
+    'isolated'
+  >;
+  public static http<
+    TOperation extends string,
+    TDefaultIntegrationProps extends object,
+    TDefaultIntegration extends HttpApiIntegration,
+    TPattern extends 'shared' | 'isolated',
+  >(
+    options:
+      | SharedIntegrationBuilderProps<
+          TOperation,
+          TDefaultIntegrationProps,
+          TDefaultIntegration
+        >
+      | IsolatedIntegrationBuilderProps<
+          TOperation,
+          TDefaultIntegrationProps,
+          TDefaultIntegration
+        >,
+  ) {
+    return new IntegrationBuilder<
+      TOperation,
+      HttpApiIntegration,
+      Record<DefaultIntegrationKeys<TPattern, TOperation>, TDefaultIntegration>,
+      TDefaultIntegrationProps,
+      TDefaultIntegration,
+      TPattern
+    >(options);
+  }
+
+  /**
+   * Create an Integration Builder for a REST API with a shared pattern
+   */
+  public static rest<
+    TOperation extends string,
+    TDefaultIntegrationProps extends object,
+    TDefaultIntegration extends RestApiIntegration,
+  >(
+    options: SharedIntegrationBuilderProps<
+      TOperation,
+      TDefaultIntegrationProps,
+      TDefaultIntegration
+    >,
+  ): IntegrationBuilder<
+    TOperation,
+    RestApiIntegration,
+    Record<'$router', TDefaultIntegration>,
+    TDefaultIntegrationProps,
+    TDefaultIntegration,
+    'shared'
+  >;
+  /**
+   * Create an Integration Builder for a REST API with an isolated pattern
+   */
+  public static rest<
+    TOperation extends string,
+    TDefaultIntegrationProps extends object,
+    TDefaultIntegration extends RestApiIntegration,
+  >(
+    options: IsolatedIntegrationBuilderProps<
+      TOperation,
+      TDefaultIntegrationProps,
+      TDefaultIntegration
+    >,
+  ): IntegrationBuilder<
+    TOperation,
+    RestApiIntegration,
+    Record<TOperation, TDefaultIntegration>,
+    TDefaultIntegrationProps,
+    TDefaultIntegration,
+    'isolated'
+  >;
+  public static rest<
+    TOperation extends string,
+    TDefaultIntegrationProps extends object,
+    TDefaultIntegration extends RestApiIntegration,
+    TPattern extends 'shared' | 'isolated',
+  >(
+    options:
+      | SharedIntegrationBuilderProps<
+          TOperation,
+          TDefaultIntegrationProps,
+          TDefaultIntegration
+        >
+      | IsolatedIntegrationBuilderProps<
+          TOperation,
+          TDefaultIntegrationProps,
+          TDefaultIntegration
+        >,
+  ) {
+    return new IntegrationBuilder<
+      TOperation,
+      RestApiIntegration,
+      Record<DefaultIntegrationKeys<TPattern, TOperation>, TDefaultIntegration>,
+      TDefaultIntegrationProps,
+      TDefaultIntegration,
+      TPattern
+    >(options);
+  }
+
+  private constructor(
+    options: IntegrationBuilderProps<
+      TOperation,
+      TBaseIntegration,
+      TDefaultIntegrationProps,
+      TDefaultIntegration
+    >,
+  ) {
+    this.options = options;
+  }
+
+  /**
+   * Overrides default integrations with custom implementations for specific operations.
+   *
+   * Operations which have per-operation options set via withOperationOptions cannot be
+   * overridden, since these still use the default integration.
+   *
+   * @param overrides - Map of operation names to their custom integration implementations
+   * @returns The builder instance with updated type information reflecting the overrides
+   */
+  public withOverrides<
+    TOverrideIntegrations extends Partial<
+      Record<Exclude<TOperation, TOperationOptioned>, TBaseIntegration>
+    >,
+  >(overrides: TOverrideIntegrations) {
+    this.integrations = { ...this.integrations, ...overrides };
+    // Re-type to include the overridden integration types.
+    // If all operations are overridden in a 'shared' pattern, drop '$router' from the type.
+    type MergedIntegrations = [TOperation] extends [keyof TOverrideIntegrations]
+      ? Omit<TIntegrations, keyof TOverrideIntegrations | '$router'> &
+          TOverrideIntegrations
+      : Omit<TIntegrations, keyof TOverrideIntegrations> &
+          TOverrideIntegrations;
+    return this as unknown as IntegrationBuilder<
+      TOperation,
+      TBaseIntegration,
+      MergedIntegrations,
+      TDefaultIntegrationProps,
+      TDefaultIntegration,
+      TPattern,
+      TOverridden | Extract<keyof TOverrideIntegrations, string>,
+      TOperationOptioned
+    >;
+  }
+
+  /**
+   * Updates the default integration options that will be used for operations
+   * without custom overrides.
+   *
+   * @param options - Partial default integration options to merge with existing defaults
+   * @returns The builder instance
+   */
+  public withDefaultOptions(options: Partial<TDefaultIntegrationProps>) {
+    this.options.defaultIntegrationOptions = {
+      ...this.options.defaultIntegrationOptions,
+      ...options,
+    };
+    return this;
+  }
+
+  /**
+   * Updates the default integration options for specific operations, without
+   * affecting the others. The given options are merged with the defaults (and
+   * any options set via withDefaultOptions) when building each default integration.
+   *
+   * Operations which have been replaced via withOverrides cannot be targeted, since
+   * they no longer use the default integration.
+   *
+   * @param options - Map of operation names to partial default integration options
+   * @returns The builder instance
+   */
+  public withOperationOptions<
+    TOptions extends Partial<
+      Record<
+        Exclude<DefaultIntegrationKeys<TPattern, TOperation>, TOverridden>,
+        Partial<TDefaultIntegrationProps>
+      >
+    >,
+  >(options: TOptions) {
+    Object.entries(options).forEach(([op, opOptions]) => {
+      this.perOperationOptions[op] = {
+        ...this.perOperationOptions[op],
+        ...(opOptions as Partial<TDefaultIntegrationProps>),
+      };
+    });
+    return this as unknown as IntegrationBuilder<
+      TOperation,
+      TBaseIntegration,
+      TIntegrations,
+      TDefaultIntegrationProps,
+      TDefaultIntegration,
+      TPattern,
+      TOverridden,
+      TOperationOptioned | Extract<keyof TOptions, string>
+    >;
+  }
+
+  /**
+   * Builds and returns the complete set of integrations.
+   *
+   * This method creates the final integration map by:
+   * 1. Including all custom overrides provided via withOverrides()
+   * 2. Creating default integrations for any operations without custom overrides
+   *
+   * For the 'shared' pattern, a single router integration is built and assigned to '$router'.
+   * For the 'isolated' pattern, each operation without an override gets its own integration.
+   *
+   * @returns A complete map of integration keys to their integrations
+   */
+  public build(): TIntegrations {
+    const options = this.options;
+    const buildOptionsFor = (op: string): TDefaultIntegrationProps => ({
+      ...options.defaultIntegrationOptions,
+      ...this.perOperationOptions[op],
+    });
+    return {
+      ...Object.fromEntries(
+        options.pattern === 'shared'
+          ? [
+              [
+                '$router',
+                options.buildDefaultIntegration(
+                  '$router',
+                  buildOptionsFor('$router'),
+                ),
+              ],
+            ]
+          : (Object.keys(options.operations) as TOperation[])
+              .filter(
+                (op) =>
+                  !this.integrations[op as keyof typeof this.integrations],
+              )
+              .map((op) => [
+                op,
+                options.buildDefaultIntegration(op, buildOptionsFor(op)),
+              ]),
+      ),
+      ...this.integrations,
+    } as unknown as TIntegrations;
+  }
+}
