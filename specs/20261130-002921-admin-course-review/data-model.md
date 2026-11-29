@@ -8,7 +8,7 @@ All records are in the core table, through `@discava/core-table` (constitution V
 |---|---|---|
 | `status` | `'draft' \| 'published' \| 'archived'` | Unchanged. No new value (R-1) |
 | `submittedForReviewAt` | ISO string, optional | **New.** Set by `submitCourseForReview`, removed by every transition out of the waiting state |
-| `takedown` | map, optional | **New.** `{ at: string, byUserId: string, byName: string, reason: string }`. Set by `takeDownCourse`, removed by `approveCourse` and `restoreTakenDownCourse` |
+| `takedown` | map, optional | **New.** `{ at: string, byUserId: string, byName: string, reason: string, priorStatus: 'published' | 'archived' }`. `priorStatus` is the status the course had when taken down. Set by `takeDownCourse`, removed by `approveCourse` and `restoreTakenDownCourse` |
 | `publishedAt` | ISO string, optional | Unchanged meaning: when the course was first open to learners. Set by `publishCourse` when absent, so a first approval sets it to the moment of approval. Kept when already set, so a taken-down course's approval or restore doesn't move it |
 
 Neither new attribute is part of any key or index. Both are written only by `helpers/course-review.ts`.
@@ -44,9 +44,11 @@ Labels: `draft` is "Draft", `in_review` "Waiting for review", `published` "Publi
                                           submit  ▼    │
                                          in_review (taken down)
                                                   │
-                                  approve/restore ▼
+                                          approve ▼
                                               published
 ```
+
+Restore returns a taken-down course, resubmitted or not, to `takedown.priorStatus`: `published`, or `archived` when its instructor archived it before the takedown. From `archived`, the instructor's restore works as today.
 
 A direct publish (`draft` to `published`) exists only with review not required. Full conditions are in research R-4.
 
@@ -107,7 +109,7 @@ Each runs as one transaction from `helpers/course-review.ts`:
 | Approve | publish (as `publishCourse`), remove `submittedForReviewAt` and `takedown`, status `published` | `approved` | delete | `course_review.approved` × instructors | refresh |
 | Request changes | remove `submittedForReviewAt` | `changes_requested` | delete | `course_review.changes_requested` × instructors | refresh |
 | Take down | status `archived`, set `takedown` | `taken_down` | none | `course_review.taken_down` × instructors | refresh |
-| Restore | status `published`, remove `takedown` (and `submittedForReviewAt`) | `restored` | delete if present | `course_review.restored` × instructors | refresh |
+| Restore | status `takedown.priorStatus` (to `published` through publish's checks, as `publishCourse`), remove `takedown` (and `submittedForReviewAt`) | `restored` | delete if present | `course_review.restored` × instructors | refresh |
 | Publish (review off) | as today | `published` | none | none | refresh |
 
 At most about 6 + 3 × N items for N instructors: the course, the event, the queue entry and publish's 3 checks, plus one notification, its state and one `courseInstructor` refresh per instructor. That is well within DynamoDB's 100-item transaction limit, as a course has a handful of instructors.

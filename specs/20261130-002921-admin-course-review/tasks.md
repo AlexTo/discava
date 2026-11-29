@@ -79,7 +79,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - two decisions on one submission (FR-012): the second gets `already_decided`, and only one event and one set of notifications exist;
   - approve after the last visible item was hidden gives `no_visible_content`;
   - approving a resubmitted taken-down course (`archived`) publishes it and keeps its `publishedAt`;
-  - restore runs publish's content check and keeps `publishedAt`, and deletes a resubmitted course's queue entry;
+  - takedown records the status it read as `takedown.priorStatus`;
+  - restore returns the course to `takedown.priorStatus`: to `published` it runs publish's content check and keeps `publishedAt`; to `archived` it runs no content check and the course stays archived; either way it deletes a resubmitted course's queue entry;
   - takedown of an archived course with no `publishedAt` is refused (`wrong_state`);
   - a concurrent notification to an instructor (a changed `notificationState` version) makes the transition retry and succeed, not report `already_decided` (research R-4);
   - for every transition, `published-at-set`, `draft-course-nothing-archived` and `instructor-course-updated-at` still hold afterwards.
@@ -177,7 +178,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 - [ ] T029 [US3] Test first, then add `course.takeDown` and `course.restore` to the admin-api `course` router per [contracts/admin-api-course.md](./contracts/admin-api-course.md). Tests:
   - take down from published and from an archived course with `publishedAt`, with a reason required; an archived course never published is refused;
   - the course becomes archived with `takedown`, and instructors are notified with the reason;
-  - restore from taken down and from taken down and resubmitted, keeping `publishedAt`; restore of a course with no visible content left is refused with publish's message;
+  - restore from taken down and from taken down and resubmitted, keeping `publishedAt`; restore to published of a course with no visible content left is refused with publish's message;
+  - a course archived by its instructor, then taken down, restores to `archived`, not `published`; the instructor's `course.restore` then brings it back to `published` as for any archived course, and the invariants hold;
   - `FORBIDDEN` and `CONFLICT` as for approve.
 - [ ] T030 [US3] Test first, then in instructor-api per [contracts/instructor-api-course-review.md](./contracts/instructor-api-course-review.md):
   - `course.restore` refuses a taken-down course;
@@ -202,7 +204,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the enrolled learner reads it read-only;
   - the instructor sees the reason, edits a lesson and resubmits;
   - the administrator approves, and it is back in search.
-  Then take it down again and restore it directly.
+  Then take it down again and restore it directly: it is back in search. Then the instructor archives it, the administrator takes it down and restores it: it stays archived and out of search.
 - [ ] T035 [US3] Add to `packages/e2e/src/concurrency/course-review.e2e.ts`:
   - an administrator's takedown and the instructor's archive of a published course at the same moment: the course ends taken down, never restorable by the instructor;
   - an administrator's takedown and the instructor's restore of an archived course at the same moment: the course never ends `published` with `takedown` set.

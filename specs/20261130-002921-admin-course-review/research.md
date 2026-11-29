@@ -7,7 +7,7 @@ Each decision below resolves an unknown from [plan.md](./plan.md)'s Technical Co
 **Decision**: `course.status` keeps its three values (`draft`, `published`, `archived`). Two optional attributes carry the review state:
 
 - `submittedForReviewAt` (ISO string): set while the course waits for review, absent otherwise.
-- `takedown` (map `{ at, byUserId, byName, reason }`): set while the course is taken down, absent otherwise.
+- `takedown` (map `{ at, byUserId, byName, reason, priorStatus }`): set while the course is taken down, absent otherwise. `priorStatus` (`'published'` or `'archived'`) is the status the course had when it was taken down, which an administrator's restore returns it to.
 
 From them, one pure function `courseReviewState(course)` in core-table gives the five states the spec names:
 
@@ -38,7 +38,7 @@ From them, one pure function `courseReviewState(course)` in core-table gives the
 
 ## R-2: Who writes the review state, and where the publish rule lives
 
-**Decision**: one core-table helper, `helpers/course-review.ts`, owns every review transition: `submitCourseForReview`, `withdrawCourseFromReview`, `approveCourse`, `requestCourseChanges`, `takeDownCourse` and `restoreTakenDownCourse`. instructor-api and admin-api call it and never write these attributes themselves. The checks and transaction that `publishCourse` runs today (`instructor-api/src/procedures/course.ts:158-271`) move into core-table as `publishCourseWrites` and `publishCourse`, which the instructor's direct publish (review off), `approveCourse` and `restoreTakenDownCourse` all use. Two parameters generalise it:
+**Decision**: one core-table helper, `helpers/course-review.ts`, owns every review transition: `submitCourseForReview`, `withdrawCourseFromReview`, `approveCourse`, `requestCourseChanges`, `takeDownCourse` and `restoreTakenDownCourse`. instructor-api and admin-api call it and never write these attributes themselves. The checks and transaction that `publishCourse` runs today (`instructor-api/src/procedures/course.ts:158-271`) move into core-table as `publishCourseWrites` and `publishCourse`, which the instructor's direct publish (review off), `approveCourse` and `restoreTakenDownCourse` (when it restores to `published`) all use. Two parameters generalise it:
 
 - `expectedStatus` (`'draft'` or `'archived'`): today's patch is conditioned on `status = 'draft'` (`course.ts:200-204`), but a resubmitted or restored taken-down course is `archived`.
 - `publishedAt` is kept when it is already set. It records when the course was first open to learners (`invariants/curriculum.ts:46-50`, `student-activity.ts:311-330`), and a takedown must not move it. Today's draft-only publish never has one, so its behaviour is unchanged.
@@ -83,9 +83,11 @@ core-table already has a private `refreshInstructorCourseUpdatedAt` that reads t
 | Withdraw | instructor of the course | Waiting; Taken down, resubmitted | Draft; Taken down | `submittedForReviewAt` equals the value read |
 | Approve | admin, not an instructor of the course | Waiting; Taken down, resubmitted | Published | as Withdraw, plus publish's visible-item checks (`expectedStatus` `draft` or `archived`); keeps an existing `publishedAt`; clears `takedown` |
 | Request changes | admin, not an instructor | Waiting; Taken down, resubmitted | Draft; Taken down | as Withdraw |
-| Take down | admin, not an instructor | Published; Archived with `publishedAt` (not taken down) | Taken down | `takedown` absent, `publishedAt` exists, status as read |
-| Restore | admin, not an instructor | Taken down (either) | Published | `takedown.at` equals the value read, plus publish's visible-item checks (`expectedStatus` `archived`); keeps `publishedAt`; clears `submittedForReviewAt` and the queue entry if set |
+| Take down | admin, not an instructor | Published; Archived with `publishedAt` (not taken down) | Taken down | `takedown` absent, `publishedAt` exists, status as read; records the status read as `takedown.priorStatus` |
+| Restore | admin, not an instructor | Taken down (either) | `takedown.priorStatus`: Published or Archived | `takedown.at` equals the value read; to Published, plus publish's visible-item checks (`expectedStatus` `archived`) and keeps `publishedAt`; to Archived, no content check; clears `submittedForReviewAt` and the queue entry if set |
 | Publish (direct) | instructor of the course | Draft | Published | review **not** required, plus today's checks |
+
+Restore lifts the takedown and nothing more. A course its instructor archived before the takedown goes back to archived, so an administrator never republishes a course its instructor retired. The instructor can then restore it from archive as today, because it has `publishedAt` and no `takedown`.
 
 Every transition writes one `courseReviewEvent`. Submit writes a queue entry, and anything leaving the waiting state deletes it. Decisions, takedowns and restores also write one notification per instructor (R-7). All of it happens in one transaction, with `refreshInstructorCourseUpdatedAt`'s writes.
 
@@ -199,9 +201,9 @@ New, in `core-table/src/helpers/invariants/course-review.ts`:
 1. **`course-review-queue-matches-course`**: a queue entry exists exactly for each course with `submittedForReviewAt`, with the same timestamp.
 2. **`course-review-state-valid`**:
    - `submittedForReviewAt` only on a `draft`, or on an `archived` course with `takedown`;
-   - `takedown` only on an `archived` course;
+   - `takedown` only on an `archived` course, with `priorStatus` `published` or `archived`;
    - a waiting course has no `publishedAt` unless it was taken down.
-3. **`course-published-has-approval`**: every `published` course's latest publishing event (`approved`, `restored` or `published`) is later than its latest `taken_down`. This is SC-001.
+3. **`course-published-has-approval`**: every `published` course has a publishing event (`approved`, `restored` or `published`), and its latest `taken_down`, if any, is followed by a later `approved` or `restored`. This is SC-001. A restore to archived counts as lifting the takedown, so the instructor's later restore from archive, which writes no event, keeps the invariant.
 4. **`course-review-event-actor`**: `approved`, `changes_requested`, `taken_down` and `restored` events have `actorRole: 'admin'`. `submitted` and `withdrawn` have `instructor`. `published` has `instructor` or `system` (a backfill or a seeded load course).
 
 Each has a breaking test. The table snapshot gains `courseReviewEvents` and `courseReviewQueueEntries` (`invariants/snapshot.ts:62, 601`).

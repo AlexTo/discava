@@ -23,6 +23,7 @@ Resolved without asking, using the recommended defaults (non-interactive run). E
 - Q: How does an administrator look through a course they are reviewing? → A: As a learner would, in the student portal's course player, opened from the review queue, without enrolling. Everything is read-only for them: nothing they do records progress, completions, quiz attempts, discussion posts or analytics.
 - Q: Are administrators told when a course is submitted? → A: Not by notification or email in this feature. The admin home shows how many courses wait and for how long. Administrators are only known to the sign-in service, so sending to all of them needs its own design; it is a follow-up.
 - Q: Is review required on every stage, including local development? → A: Yes, by default, so local development and the end-to-end tests run the same flow as production. A deployment can switch it off with a per-stage setting.
+- Q: What does an administrator's restore bring a taken-down course back to? → A: The status it had before the takedown. A course that was published is published again. A course its instructor had archived goes back to archived, and the instructor decides whether to restore it, as for any archived course. Decided by the maintainer in review of the spec.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -71,7 +72,7 @@ The administrator finds problems: a lesson with no content, a misleading title, 
 
 ### User Story 3 - An administrator takes down a published course, and can restore it (Priority: P2)
 
-A published course turns out to break the platform's rules: it copies someone else's work, or its content was replaced with something else after approval. An administrator finds it in the admin portal's course list (or opens it from its link), chooses "Take down" and gives a reason. The course disappears from the catalogue, search, the public course pages and the instructor's public profile, and can no longer be bought or enrolled in. Its instructors are told why. They can't republish it themselves: they fix it and submit it for review again. An administrator can also restore it directly.
+A published course turns out to break the platform's rules: it copies someone else's work, or its content was replaced with something else after approval. An administrator finds it in the admin portal's course list (or opens it from its link), chooses "Take down" and gives a reason. The course disappears from the catalogue, search, the public course pages and the instructor's public profile, and can no longer be bought or enrolled in. Its instructors are told why. They can't republish it themselves: they fix it and submit it for review again. An administrator can also restore it directly, which returns it to the status it had before the takedown.
 
 **Why this priority**: Review at first publication doesn't stop a course from being changed afterwards, and edits to a published course go live without review. Takedown is the backstop. It is P2 because it is needed less often than review, and because the catalogue is small before launch.
 
@@ -84,8 +85,9 @@ A published course turns out to break the platform's rules: it copies someone el
 3. **Given** a published or archived course, **When** an administrator takes it down with a reason, **Then** it stops appearing in the catalogue, search, suggestions, public course page, instructor profile and sitemap, can't be bought or enrolled in, and its instructors get an in-app notification and an email with the reason.
 4. **Given** a taken-down course, **When** a learner enrolled before the takedown opens it, **Then** they can open and read it read-only, with their progress and certificates, exactly as in an archived course today.
 5. **Given** a taken-down course, **When** an instructor opens its editor, **Then** they see the reason, can edit it and submit it for review, and can't publish, archive or restore it themselves.
-6. **Given** a taken-down course, **When** an administrator restores it, or approves its resubmission, **Then** it is published again everywhere, and the instructors are told.
-7. **Given** a taken-down course, **When** a checkout for it was started before the takedown and completes afterwards, **Then** the learner is enrolled or refunded exactly as for a course archived in the same moment today.
+6. **Given** a taken-down course, **When** an administrator approves its resubmission, **Then** it is published again everywhere, and the instructors are told.
+7. **Given** a taken-down course, **When** an administrator restores it, **Then** it returns to the status it had before the takedown: published again everywhere if it was published, or archived if its instructor had archived it. The instructors are told.
+8. **Given** a taken-down course, **When** a checkout for it was started before the takedown and completes afterwards, **Then** the learner is enrolled or refunded exactly as for a course archived in the same moment today.
 
 ---
 
@@ -129,11 +131,12 @@ Discava is deployed by other people. A school running it for its own teachers ma
 - **An administrator who teaches the course**: they can't approve, request changes on, take down or restore their own course. A deployment with one administrator who is also its only instructor turns review off (User Story 5).
 - **A course archived by its instructor while waiting**: not allowed; the instructor withdraws it first.
 - **An archived course that was published before**: restoring it from archive brings it back as published without review, as today. A course that was never published restores to draft.
-- **A taken-down course with a learner mid-checkout**: handled as a course archived at that moment (User Story 3, scenario 7).
+- **A taken-down course with a learner mid-checkout**: handled as a course archived at that moment (User Story 3, scenario 8).
 - **A taken-down course in learners' My Learning, certificates and reviews**: it shows in My Learning as an archived course does today; enrolled learners keep their progress and certificates; existing reviews stay but can't be added to, and the course is not shown on the instructor's public profile.
 - **An instructor tries to get round a takedown** by archiving and restoring the course: restoring a taken-down course is refused; only an administrator's restore or approval brings it back.
 - **An archived course that was never published**: it can't be taken down; no learner can see it, and taking it down would let a restore publish it without review.
-- **A taken-down course with no visible content left**: restoring it is refused with the same message as publishing an empty course.
+- **A course archived by its instructor, then taken down**: an administrator's restore returns it to archived, not published. The instructor can then restore it from archive, as for any archived course.
+- **A taken-down course with no visible content left**: restoring it to published is refused with the same message as publishing an empty course. Restoring it to archived isn't.
 - **An administrator opens a course's learner view without the review link** (for example a draft that isn't submitted): it is refused; only courses waiting for review, published, taken down or archived open for administrators.
 - **Feedback with formatting or links**: shown as plain text, never as markup; a link is shown but not made clickable in email.
 - **Very long feedback**: limited to 5,000 characters, with a counter.
@@ -165,11 +168,11 @@ Discava is deployed by other people. A school running it for its own teachers ma
 **Taking down**
 
 - **FR-013**: Administrators MUST be able to list courses by state, page by page, and open any course from its link or ID.
-- **FR-014**: Administrators MUST be able to take down a published course, or an archived one that was published before, with a reason of 1 to 5,000 characters. Restoring it MUST apply the same content check as publishing.
+- **FR-014**: Administrators MUST be able to take down a published course, or an archived one that was published before, with a reason of 1 to 5,000 characters. Restoring it to published MUST apply the same content check as publishing.
 - **FR-015**: A taken-down course MUST NOT appear in the catalogue, search, search suggestions, category pages, public course pages, instructor profiles or the sitemap, and MUST NOT be bought, enrolled in or previewed by anyone not already enrolled.
 - **FR-016**: Learners enrolled before a takedown MUST keep the read-only access they have to an archived course, with their progress and certificates.
 - **FR-017**: Instructors MUST NOT be able to publish, restore or unarchive a taken-down course themselves. They MUST be able to edit it and submit it for review.
-- **FR-018**: Administrators MUST be able to restore a taken-down course; it MUST be published again.
+- **FR-018**: Administrators MUST be able to restore a taken-down course; it MUST return to the status it had before the takedown (published or archived).
 
 **Telling people**
 
