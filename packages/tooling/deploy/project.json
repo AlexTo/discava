@@ -29,6 +29,20 @@
         "cwd": "{projectRoot}"
       }
     },
+    "rebuild-course-outlines": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsx src/learning/rebuild-course-outlines.ts",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "seed-my-learning-load": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsx src/learning/seed-my-learning-load.ts",
+        "cwd": "{projectRoot}"
+      }
+    },
     "seed-categories": {
       "executor": "nx:run-commands",
       "options": {

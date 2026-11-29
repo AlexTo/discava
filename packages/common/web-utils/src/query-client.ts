@@ -15,7 +15,7 @@ import {
   type PropsWithChildren,
   useState,
 } from 'react';
-import { retryQuery } from './query-retry';
+import { retryDelayQuery, retryQuery } from './query-retry';
 
 type QueryClientProviderProps = PropsWithChildren & {
   client?: QueryClient;
@@ -28,7 +28,9 @@ export const QueryClientProvider: FC<QueryClientProviderProps> = ({
   // Answers that won't change, like not found or forbidden, show at once
   // rather than after three retries (#236).
   client = new QueryClient({
-    defaultOptions: { queries: { retry: retryQuery } },
+    defaultOptions: {
+      queries: { retry: retryQuery, retryDelay: retryDelayQuery },
+    },
   }),
   disableDevtools = false,
   devtoolsOptions,

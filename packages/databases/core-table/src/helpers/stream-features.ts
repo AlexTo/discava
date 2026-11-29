@@ -15,6 +15,10 @@ import {
   matchesCaptionTranslationStreamFilters,
 } from './caption-translation-stream.js';
 import {
+  COURSE_OUTLINE_STREAM_FILTERS,
+  matchesCourseOutlineStreamFilters,
+} from './course-outline-stream.js';
+import {
   EARNINGS_STREAM_FILTERS,
   matchesEarningsStreamFilters,
 } from './earnings-stream.js';
@@ -151,6 +155,17 @@ export const STREAM_FEATURES: readonly StreamFeature[] = [
     // one that reads last writes last.
     maxConcurrency: 2,
   },
+  {
+    name: 'course-outline',
+    filters: COURSE_OUTLINE_STREAM_FILTERS,
+    handler: 'course-outline',
+    batch: { maxRecords: 100, windowSeconds: 5 },
+    maxReceiveCount: 5,
+    // The event source mapping's minimum. Two batches can still rebuild the
+    // same course at once; rebuildCourseOutline's re-read makes the one that
+    // finishes last write the newest state.
+    maxConcurrency: 2,
+  },
 ];
 
 // The features with their own filter module keep their own matchers, so they stay the one
@@ -165,6 +180,7 @@ const MATCHERS: Readonly<Record<string, Matcher>> = {
   'transcript-indexing': matchesTranscriptStreamFilters,
   'caption-translation': matchesCaptionTranslationStreamFilters,
   'brand-publishing': matchesBrandStreamFilters,
+  'course-outline': matchesCourseOutlineStreamFilters,
 };
 
 const matchesFilters = (

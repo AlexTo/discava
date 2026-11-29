@@ -67,7 +67,11 @@ describe('routeRecords', () => {
       { ...(STREAM_FEATURES[1] as StreamFeature), name: 'copy' },
     ];
     const { messages } = routeRecords([record('1', 'INSERT', 'course')], both);
-    expect([...messages.keys()]).toEqual(['search-indexing', 'copy']);
+    expect([...messages.keys()]).toEqual([
+      'search-indexing',
+      'course-outline',
+      'copy',
+    ]);
   });
 
   it('produces nothing for a record no feature wants', () => {
@@ -91,7 +95,7 @@ describe('routeRecords', () => {
     expect(refused).toHaveLength(1);
     expect(refused[0]).toMatchObject({
       record: big,
-      features: ['search-indexing'],
+      features: ['search-indexing', 'course-outline'],
     });
     expect(refused[0]?.bytes).toBeGreaterThan(400);
     expect(

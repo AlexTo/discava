@@ -62,7 +62,7 @@ Un deploy dalla tua macchina usa i ruoli predefiniti di CDK, che possono fare qu
 
 **Le chiamate API falliscono con errori CORS dopo aver aggiunto il dominio di un portale.** Distribuisci di nuovo. Le origini consentite delle API sono prese dai domini dei portali al momento del deploy.
 
-**La prima ricerca è lenta.** Su `discava-development`, la ricerca scala a zero. La prima query dopo un periodo di quiete attende 10-30 secondi per la capacità.
+**La prima ricerca è lenta.** Su `discava-development` e `discava-production`, la ricerca scala a zero. La prima query dopo un periodo di quiete attende 2-5 minuti per la capacità; il portale mostra "Search is starting up" e riprova.
 
 **Non arriva nessuna email.** Controlla che le due variabili `NOTIFICATIONS` siano impostate, che l'identità SES sia verificata nella regione dello stage e se il tuo account SES è ancora in sandbox.
 

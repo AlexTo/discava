@@ -152,6 +152,7 @@ describe('featuresFor', () => {
   it('routes a record to exactly the matching feature', () => {
     expect(featuresFor(record('INSERT', 'NewImage', 'course'))).toEqual([
       'search-indexing',
+      'course-outline',
     ]);
     expect(featuresFor(record('MODIFY', 'NewImage', 'quizSummary'))).toEqual([
       'progress-recalculation',
@@ -173,13 +174,16 @@ describe('featuresFor', () => {
     expect(featuresFor(record('MODIFY', 'NewImage', 'contentItem'))).toEqual([
       'progress-recalculation',
       'transcript-indexing',
+      'course-outline',
     ]);
     expect(featuresFor(record('INSERT', 'NewImage', 'contentItem'))).toEqual([
       'transcript-indexing',
+      'course-outline',
     ]);
     expect(featuresFor(record('REMOVE', 'OldImage', 'contentItem'))).toEqual([
       'progress-recalculation',
       'transcript-indexing',
+      'course-outline',
     ]);
   });
 
@@ -188,13 +192,17 @@ describe('featuresFor', () => {
       expect(featuresFor(record('MODIFY', 'NewImage', entity))).toEqual([
         'progress-recalculation',
         'transcript-indexing',
+        'course-outline',
       ]);
       expect(featuresFor(record('REMOVE', 'OldImage', entity))).toEqual([
         'progress-recalculation',
         'transcript-indexing',
+        'course-outline',
       ]);
       // A new lesson or module has no videos yet.
-      expect(featuresFor(record('INSERT', 'NewImage', entity))).toEqual([]);
+      expect(featuresFor(record('INSERT', 'NewImage', entity))).toEqual([
+        'course-outline',
+      ]);
     }
   });
 
@@ -286,7 +294,37 @@ describe('featuresFor', () => {
     expect(featuresFor(record('MODIFY', 'NewImage', 'lesson'))).toEqual([
       'progress-recalculation',
       'transcript-indexing',
+      'course-outline',
     ]);
+  });
+
+  it('routes each outline-changing record to course-outline, and no outline write to any feature', () => {
+    for (const entity of ['module', 'lesson', 'contentItem']) {
+      for (const [eventName, image] of [
+        ['INSERT', 'NewImage'],
+        ['MODIFY', 'NewImage'],
+        ['REMOVE', 'OldImage'],
+      ] as const) {
+        expect(featuresFor(record(eventName, image, entity))).toContain(
+          'course-outline',
+        );
+      }
+    }
+    expect(featuresFor(record('INSERT', 'NewImage', 'course'))).toContain(
+      'course-outline',
+    );
+    expect(featuresFor(record('MODIFY', 'NewImage', 'course'))).not.toContain(
+      'course-outline',
+    );
+    for (const [eventName, image] of [
+      ['INSERT', 'NewImage'],
+      ['MODIFY', 'NewImage'],
+      ['REMOVE', 'OldImage'],
+    ] as const) {
+      expect(featuresFor(record(eventName, image, 'courseOutline'))).toEqual(
+        [],
+      );
+    }
   });
 
   it('routes a record matching two features to both', () => {

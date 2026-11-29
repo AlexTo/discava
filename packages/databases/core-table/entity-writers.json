@@ -84,6 +84,11 @@
       "packages/apis/instructor-api/src/procedures/course.ts"
     ]
   },
+  "courseOutline": {
+    "core-table": [
+      "packages/databases/core-table/src/helpers/course-outline.ts"
+    ]
+  },
   "coursePreview": {
     "core-table": [
       "packages/databases/core-table/src/helpers/caption-tracks.ts"
