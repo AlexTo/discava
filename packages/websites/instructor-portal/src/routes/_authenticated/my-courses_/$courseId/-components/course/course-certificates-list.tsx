@@ -438,42 +438,63 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
       )}
       {items.length > 0 && (
         <div className="rounded-xl border">
-          <table className="block w-full text-sm sm:table">
-            <thead className="hidden text-left text-xs text-muted-foreground sm:table-header-group">
-              <tr>
-                <th className="p-3 font-medium">Learner</th>
-                <th className="p-3 font-medium">Certificate ID</th>
-                <th className="p-3 font-medium">Completed</th>
-                <th className="p-3 font-medium">Status</th>
-                <th className="p-3 font-medium">
+          <table role="table" className="block w-full text-sm sm:table">
+            <thead
+              role="rowgroup"
+              className="hidden text-left text-xs text-muted-foreground sm:table-header-group"
+            >
+              <tr role="row">
+                <th role="columnheader" className="p-3 font-medium">
+                  Learner
+                </th>
+                <th role="columnheader" className="p-3 font-medium">
+                  Certificate ID
+                </th>
+                <th role="columnheader" className="p-3 font-medium">
+                  Completed
+                </th>
+                <th role="columnheader" className="p-3 font-medium">
+                  Status
+                </th>
+                <th role="columnheader" className="p-3 font-medium">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="block divide-y sm:table-row-group">
+            <tbody
+              role="rowgroup"
+              className="block divide-y sm:table-row-group"
+            >
               {items.map((item) => (
                 <tr
+                  role="row"
                   key={item.certificateId}
                   className="block space-y-1 p-3 align-top sm:table-row sm:space-y-0 sm:p-0"
                 >
-                  <td className="block break-words p-0 font-medium sm:table-cell sm:p-3 sm:font-normal">
+                  <td
+                    role="cell"
+                    className="block break-words p-0 font-medium sm:table-cell sm:p-3 sm:font-normal"
+                  >
                     {item.learnerName}
                   </td>
-                  <td className="block break-all p-0 font-mono sm:table-cell sm:p-3">
-                    <span className="font-sans font-medium sm:hidden">
-                      Certificate ID:{' '}
+                  <td
+                    role="cell"
+                    className="block break-all p-0 font-mono sm:table-cell sm:p-3"
+                  >
+                    <span className="block font-sans font-medium sm:hidden">
+                      Certificate ID
                     </span>
                     {item.certificateId}
                   </td>
-                  <td className="block p-0 sm:table-cell sm:p-3">
-                    <span className="font-medium sm:hidden">Completed: </span>
+                  <td role="cell" className="block p-0 sm:table-cell sm:p-3">
+                    <span className="block font-medium sm:hidden">
+                      Completed
+                    </span>
                     {date(item.completedAt)}
                   </td>
-                  <td className="block p-0 sm:table-cell sm:p-3">
-                    <p>
-                      <span className="font-medium sm:hidden">Status: </span>
-                      {statusText(item)}
-                    </p>
+                  <td role="cell" className="block p-0 sm:table-cell sm:p-3">
+                    <span className="block font-medium sm:hidden">Status</span>
+                    <p>{statusText(item)}</p>
                     {item.status === 'revoked' &&
                       item.revokedByRole === 'admin' && (
                         <p className="text-muted-foreground">
@@ -489,7 +510,10 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                       </div>
                     )}
                   </td>
-                  <td className="block p-0 pt-2 sm:table-cell sm:p-3">
+                  <td
+                    role="cell"
+                    className="block p-0 pt-2 sm:table-cell sm:p-3"
+                  >
                     <div className="flex flex-wrap gap-2 sm:justify-end">
                       <Button
                         ref={track(`history-${item.certificateId}`)}
