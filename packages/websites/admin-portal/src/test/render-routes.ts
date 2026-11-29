@@ -19,6 +19,7 @@ import {
 import { render } from '@testing-library/react';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
+import { createElement } from 'react';
 import { AuthContext, type AuthContextProps } from 'react-oidc-context';
 import { AdminApiTRPCContext, CoreApiTRPCContext } from '../api';
 import { routeTree } from '../routeTree.gen';
@@ -66,23 +67,33 @@ export const renderRoute = (
   });
   const value = { client, optionsProxy } as never;
   render(
-    <RuntimeConfigContext.Provider
-      value={{ media: { PublicMediaBucket: PUBLIC_MEDIA_URL }, portals: {} }}
-    >
-      <AuthContext.Provider value={auth}>
-        <QueryClientProvider client={queryClient}>
-          <CoreApiTRPCContext.Provider value={value}>
-            <AdminApiTRPCContext.Provider value={value}>
-              <BrandContextProvider
-                value={resolveBrand(undefined, PUBLIC_MEDIA_URL)}
-              >
-                <RouterProvider router={router} />
-              </BrandContextProvider>
-            </AdminApiTRPCContext.Provider>
-          </CoreApiTRPCContext.Provider>
-        </QueryClientProvider>
-      </AuthContext.Provider>
-    </RuntimeConfigContext.Provider>,
+    createElement(
+      RuntimeConfigContext.Provider,
+      {
+        value: { media: { PublicMediaBucket: PUBLIC_MEDIA_URL }, portals: {} },
+      },
+      createElement(
+        AuthContext.Provider,
+        { value: auth },
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(
+            CoreApiTRPCContext.Provider,
+            { value },
+            createElement(
+              AdminApiTRPCContext.Provider,
+              { value },
+              createElement(
+                BrandContextProvider,
+                { value: resolveBrand(undefined, PUBLIC_MEDIA_URL) },
+                createElement(RouterProvider, { router }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
   return { calls, router, queryClient };
 };

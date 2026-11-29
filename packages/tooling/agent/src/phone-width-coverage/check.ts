@@ -143,13 +143,16 @@ export const ALLOW_LIST: AllowedRoute[] = [
 // A route's full paths from `fullPaths:` in routeTree.gen.ts. TanStack
 // Router writes an index route with a trailing slash; the page is the same.
 export const routesOf = (routeTree: string): string[] => {
-  const block = /fullPaths:((?:\s*\|\s*'[^']*')+)/.exec(routeTree)?.[1] ?? '';
-  const paths = [...block.matchAll(/'([^']*)'/g)].map(([, path]) => path ?? '');
+  const block = /fullPaths:((?:\s*\|\s*'[^']*')+)/.exec(routeTree)?.[1];
+  if (block === undefined) {
+    throw new Error('routeTree.gen.ts has no `fullPaths` list to read');
+  }
+  const paths = [...block.matchAll(/'([^']*)'/g)].map((found) => `${found[1]}`);
   return [...new Set(paths.map(normalise))].sort();
 };
 
 const normalise = (path: string) => {
-  const trimmed = path.split(/[?#]/)[0]?.replace(/\/+$/, '') ?? '';
+  const trimmed = path.replace(/[?#].*$/, '').replace(/\/+$/, '');
   return trimmed === '' ? '/' : trimmed;
 };
 

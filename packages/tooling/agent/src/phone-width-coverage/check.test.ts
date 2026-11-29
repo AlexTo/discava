@@ -52,6 +52,12 @@ describe('routesOf', () => {
   });
 });
 
+describe('routesOf without a list', () => {
+  it('refuses a file it cannot read, rather than finding no routes', () => {
+    expect(() => routesOf('export {}')).toThrow('fullPaths');
+  });
+});
+
 describe('visitedPaths', () => {
   it('reads the portal and path of each goto it can name', () => {
     expect(visitedPaths(scenario)).toEqual([
@@ -59,6 +65,14 @@ describe('visitedPaths', () => {
       { portal: 'student', path: '/courses' },
       { portal: 'student', path: '/learn/*/lesson/*' },
     ]);
+  });
+
+  it('reads a goto whose call is never closed, and skips unknown portals and paths that are not paths', () => {
+    expect(
+      visitedPaths(
+        'page.goto(`${PORTALS.admin}/payments`, { x: 1 \n page.goto(`${PORTALS.nope}/x`);\n page.goto(`${PORTALS.admin}payments`);',
+      ),
+    ).toEqual([{ portal: 'admin', path: '/payments' }]);
   });
 });
 
@@ -93,6 +107,12 @@ describe('findMissing', () => {
     expect(message).toContain("admin portal's /payments");
     expect(message).toContain('page.goto');
     expect(message).toContain('ALLOW_LIST');
+  });
+
+  it('says which allow-list entry to remove', () => {
+    expect(failureMessage([], ['student /gone is not a route any more'])).toBe(
+      'ALLOW_LIST in packages/tooling/agent/src/phone-width-coverage/check.ts: student /gone is not a route any more. Remove its entry.',
+    );
   });
 });
 
