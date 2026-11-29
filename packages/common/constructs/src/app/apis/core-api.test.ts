@@ -4,6 +4,8 @@
  */
 // @vitest-environment node
 // (CDK resolves asset paths from import.meta.url, which jsdom doesn't provide.)
+
+import { PUBLIC_OPERATIONS } from '@discava/core-api';
 import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { AuthorizationType, MockIntegration } from 'aws-cdk-lib/aws-apigateway';
@@ -262,5 +264,94 @@ describe('CoreApi free preview operations', () => {
         }),
       ]),
     });
+  });
+});
+
+describe('CoreApi per-IP rate limit', () => {
+  const synthWaf = (mode: 'count' | 'block', waf = true) => {
+    const stack = new Stack(new App(), 'Stack', {
+      env: { account: '111122223333', region: 'ap-southeast-2' },
+    });
+    new CoreApi(stack, 'CoreApi', {
+      integrations: { $router: mock() } as never,
+      identity: { userPool: new UserPool(stack, 'Pool') },
+      enableWaf: waf,
+      publicPerIpRateLimit: { publicLimit: 300, suggestLimit: 600, mode },
+      extraRoutes: unsubscribe(),
+    });
+    return Template.fromStack(stack);
+  };
+  const rules = (template: Template) => {
+    const [acl] = Object.values(template.findResources('AWS::WAFv2::WebACL'));
+    return acl.Properties.Rules as {
+      Name: string;
+      Priority: number;
+      Action: Record<string, unknown>;
+      Statement: { RateBasedStatement: any };
+    }[];
+  };
+  const matches = (statement: any): [string, string][] =>
+    (statement.OrStatement?.Statements ?? [statement]).map((s: any) => [
+      s.ByteMatchStatement.SearchString,
+      s.ByteMatchStatement.PositionalConstraint,
+    ]);
+
+  it('adds nothing when WAF is off', () => {
+    synthWaf('block', false).resourceCountIs('AWS::WAFv2::WebACL', 0);
+  });
+
+  it('limits every public operation and route per IP, apart from suggest', () => {
+    const rule = rules(synthWaf('block')).find(
+      (r) => r.Name === 'PublicPerIpRateLimit',
+    )!;
+    const { RateBasedStatement: rate } = rule.Statement;
+    expect(rate.Limit).toBe(300);
+    expect(rate.AggregateKeyType).toBe('IP');
+    expect(rate.EvaluationWindowSec).toBe(300);
+    const found = matches(rate.ScopeDownStatement);
+    const expected = PUBLIC_OPERATIONS.filter(
+      (op) => op !== 'course.publicSuggest',
+    ).map((op) => [`/${op}`, 'EXACTLY']);
+    expect(found).toEqual(expect.arrayContaining(expected));
+    expect(found).toContainEqual(['/unsubscribe/', 'STARTS_WITH']);
+    expect(found).toHaveLength(expected.length + 1);
+  });
+
+  it('gives course.publicSuggest its own, higher limit', () => {
+    const rule = rules(synthWaf('block')).find(
+      (r) => r.Name === 'PublicSuggestPerIpRateLimit',
+    )!;
+    expect(rule.Statement.RateBasedStatement.Limit).toBe(600);
+    expect(
+      matches(rule.Statement.RateBasedStatement.ScopeDownStatement),
+    ).toEqual([['/course.publicSuggest', 'EXACTLY']]);
+  });
+
+  it('answers 429 with a JSON body in block mode', () => {
+    const template = synthWaf('block');
+    for (const rule of rules(template).filter((r) => r.Priority >= 2)) {
+      expect(rule.Action).toEqual({
+        Block: {
+          CustomResponse: {
+            ResponseCode: 429,
+            CustomResponseBodyKey: 'RateLimited',
+            ResponseHeaders: [{ Name: 'Retry-After', Value: '60' }],
+          },
+        },
+      });
+    }
+    template.hasResourceProperties('AWS::WAFv2::WebACL', {
+      CustomResponseBodies: {
+        RateLimited: Match.objectLike({ ContentType: 'APPLICATION_JSON' }),
+      },
+    });
+  });
+
+  it('only counts in count mode', () => {
+    for (const rule of rules(synthWaf('count')).filter(
+      (r) => r.Priority >= 2,
+    )) {
+      expect(rule.Action).toEqual({ Count: {} });
+    }
   });
 });

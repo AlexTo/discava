@@ -158,6 +158,27 @@ export type CoreApiComponentConfig = {
    * @default 200
    */
   publicSuggestThrottleBurstLimit?: number;
+  /**
+   * Requests one client IP may make in 5 minutes to the public operations
+   * and the unsubscribe route (not `course.publicSuggest`, see
+   * `publicSuggestRateLimitPerIp`), as a WAF rate-based rule. Over it, a
+   * visitor gets a 429 ("Too many requests"). Needs `enableWaf`; WAF's
+   * minimum is 10. Unset means no per-IP rule. Many learners behind one
+   * office or campus IP share this count.
+   */
+  publicRateLimitPerIp?: number;
+  /**
+   * The same as `publicRateLimitPerIp`, for `course.publicSuggest`, which
+   * fires on every typing pause.
+   */
+  publicSuggestRateLimitPerIp?: number;
+  /**
+   * `count` records the requests the per-IP rules would block (WAF metrics
+   * and logs) without blocking; `block` answers 429.
+   *
+   * @default 'block'
+   */
+  rateLimitMode?: 'count' | 'block';
 };
 
 /**
