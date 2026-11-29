@@ -171,9 +171,11 @@ test('the instructor and an administrator revoke and restore a certificate from 
     ).toBeVisible();
     await screenshot(instructorPage, 'certificates-list-revoked');
     await expect(row.getByRole('button', { name: 'Restore' })).toBeFocused();
-    await expect(instructorPage.getByRole('status')).toHaveText(
-      'Certificate revoked.',
-    );
+    await expect(
+      instructorPage
+        .getByRole('status')
+        .filter({ hasText: 'Certificate revoked.' }),
+    ).toBeVisible();
     await screenshot(instructorPage, 'certificates-list-restore-focused');
   });
 
