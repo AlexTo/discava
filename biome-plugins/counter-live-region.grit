@@ -1,0 +1,8 @@
+language js(typescript, jsx)
+
+// Tracked in #1313.
+`<$tag $props>$children</$tag>` where {
+  $props <: r"(?s).*\baria-live=.*",
+  $children <: r"(?s).*\.length.*",
+  register_diagnostic(span=$props, message="A character counter or a clock is not a live region. Remove `aria-live` from the element that shows the count.", severity="error")
+}
