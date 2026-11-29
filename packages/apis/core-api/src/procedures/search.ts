@@ -49,7 +49,7 @@ export const mapSearchError = (error: unknown): never => {
     isWakingResponse(error)
   ) {
     logger.warn('Search is starting up', {
-      reason: error instanceof Error ? error.name : 'unknown',
+      reason: (error as Error).name,
       statusCode: (error as { statusCode?: number }).statusCode,
     });
     throw new TRPCError({
