@@ -6,10 +6,10 @@
 import { createPublishedCourseViaApi } from '../helpers/api.js';
 import { apiUserFor } from '../helpers/assignment.js';
 import { PORTALS } from '../helpers/portals.js';
+import { PHONE } from '../helpers/viewport.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { expect, test } from '../helpers/table-invariants.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
-import { PHONE } from '../helpers/viewport.js';
 
 // Every instructor page says where you are: a title, one h1 and one main, in
 // the states a page passes through, and the h1 takes focus after navigation.
