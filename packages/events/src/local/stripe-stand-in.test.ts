@@ -739,7 +739,13 @@ describe('fail-next-refund control', () => {
     expect(events[1].data.object).toMatchObject({
       payment_intent: session.payment_intent,
       status: 'failed',
+      charge: (events[0].data.object as { id: string }).id,
     });
+    // The charge the failure names no longer counts the failed refund.
+    const charge = await stripe.charges.retrieve(
+      (events[1].data.object as { charge: string }).charge,
+    );
+    expect(charge.amount_refunded).toBe(0);
     const listed = await request('/stripe/test/refunds', {
       method: 'POST',
       body: JSON.stringify({ sessionId: session.id }),

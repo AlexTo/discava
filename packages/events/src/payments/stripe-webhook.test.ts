@@ -628,6 +628,24 @@ describe('a failed refund', () => {
     expect(state.orders.get('o1').refundedAmount).toBeUndefined();
   });
 
+  it('keeps refundedAmount and logs when the failed refund names no charge', async () => {
+    state.orders.set('o1', {
+      ...order(),
+      status: 'paid',
+      paymentIntentId: 'pi_1',
+      refundedAmount: 500,
+    });
+    const body = JSON.parse(failedEvent('refund.failed'));
+    body.data.object.charge = null;
+    await send(JSON.stringify(body));
+    expect(charges.retrieve).not.toHaveBeenCalled();
+    expect(state.orders.get('o1').refundedAmount).toBe(500);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Failed refund names no charge; refundedAmount kept',
+      expect.objectContaining({ orderId: 'o1' }),
+    );
+  });
+
   it('keeps what Stripe still reports as refunded', async () => {
     state.orders.set('o1', {
       ...order(),

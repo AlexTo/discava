@@ -76,6 +76,12 @@ export const handleRefundFailed = async (
         order,
         refundedTotal: charge.amount_refunded,
       });
+    } else {
+      deps.logger.warn('Failed refund names no charge; refundedAmount kept', {
+        eventId: event.id,
+        type: event.type,
+        orderId,
+      });
     }
     outcome = (await markRefundFailed({ coreTable, order, now })) && 'marked';
   }
