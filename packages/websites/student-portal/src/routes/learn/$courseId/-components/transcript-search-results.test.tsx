@@ -127,9 +127,9 @@ describe('TranscriptSearchResults', () => {
     expect(calls).toEqual([]);
   });
 
-  it('offers Try again after a timeout, which asks again', async () => {
+  it('keeps waiting through a cold start, then shows the results', async () => {
     let attempts = 0;
-    const { user, calls } = setup(() => {
+    const { calls } = setup(() => {
       attempts += 1;
       if (attempts === 1) {
         throw new ApiError(
@@ -142,14 +142,16 @@ describe('TranscriptSearchResults', () => {
 
     expect(
       await screen.findByText(
-        'Search is starting up. Try again in a few seconds.',
+        'Search is starting up. This can take a minute or two.',
       ),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 
-    expect(await screen.findAllByRole('link')).toHaveLength(1);
+    expect(
+      await screen.findAllByRole('link', {}, { timeout: 10_000 }),
+    ).toHaveLength(1);
     expect(calls).toHaveLength(2);
-  });
+  }, 15_000);
 
   it('shows any other error with Try again', async () => {
     setup(() => {

@@ -62,7 +62,7 @@ A deploy from your own machine uses CDK's default roles, which can do anything. 
 
 **API calls fail with CORS errors after adding a portal domain.** Deploy again. The APIs' allowed origins are taken from the portal domains at deploy time.
 
-**The first search is slow.** On `discava-development`, search scales to zero. The first query after a quiet spell waits 10 to 30 seconds for capacity.
+**The first search is slow.** On `discava-development` and `discava-production`, search scales to zero. The first query after a quiet spell waits 2 to 5 minutes for capacity; the portal shows "Search is starting up" and retries.
 
 **No emails arrive.** Check the two `NOTIFICATIONS` variables are set, the SES identity is verified in the stage's region, and whether your SES account is still in the sandbox.
 

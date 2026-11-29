@@ -29,8 +29,8 @@ Two AWS-native alternatives were rejected, both on cost:
 
 | Stage | Minimum OCUs (indexing / search) | Effect |
 |---|---|---|
-| `discava-development` | 0 / 0 | Scales to zero between testers. The first search after a quiet spell waits about 10 to 30 s for a cold start |
-| `discava-production` | 1 / 1 | Never served from cold, and still below classic's floor |
+| `discava-development` | 0 / 0 | Scales to zero between testers. The first search after a quiet spell waits 2 to 5 minutes for a cold start (#1280; earlier assumed 10 to 30 s). AOSS answers 503 meanwhile, which the API maps to a retriable `TIMEOUT` and the portal retries for about three minutes |
+| `discava-production` | 0 / 0 | Same as development: scales to zero, with the same 2 to 5 minute cold start |
 
 NextGen is only available in a subset of regions (as of writing: US East N. Virginia/Ohio, US West Oregon, Asia Pacific Mumbai/Singapore/Sydney/Tokyo, Europe Frankfurt/Ireland/Spain/Stockholm). Confirm the stage's deploy region is one of them.
 
