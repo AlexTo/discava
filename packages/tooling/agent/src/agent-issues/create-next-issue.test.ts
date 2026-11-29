@@ -84,6 +84,8 @@ interface Scenario {
   lockFails?: boolean;
   /** GitHub refuses to link the new issue to its parent. */
   linkFails?: boolean;
+  /** GitHub refuses to close or comment on the parent. */
+  parentWriteFails?: boolean;
   /** The parent issue (#102), as the issues API returns it. */
   parent?: { state: string; isPullRequest?: boolean };
   /** Comments on the parent: author login and body. */
@@ -211,6 +213,14 @@ const runScenario = (scenario: Scenario) => {
           issue.label = arg(args, '--add-label');
         }
         return '';
+      }
+      if (
+        (command === 'issue' && subcommand === 'close') ||
+        (command === 'issue' && subcommand === 'comment')
+      ) {
+        if (scenario.parentWriteFails) {
+          throw new Error('HTTP 403');
+        }
       }
       if (command === 'issue' && subcommand === 'close') {
         closed.push({
@@ -504,6 +514,16 @@ describe('once the agent has no tasks left', () => {
       expect(closed).toEqual([]);
       expect(issueComments).toEqual([]);
     }
+  });
+
+  it('fails the run when the parent cannot be closed', () => {
+    expect(() =>
+      runScenario({
+        tasksMd: allTicked,
+        dispatch: FOLDER,
+        parentWriteFails: true,
+      }),
+    ).toThrow('Could not close or comment on parent #102');
   });
 
   it('changes nothing in a dry run', () => {
