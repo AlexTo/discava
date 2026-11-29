@@ -78,4 +78,4 @@ Rationale: compatibility code written now is dead weight at launch. Revisit this
 
 This constitution supersedes other practices where they conflict. Amend it by pull request, with the rationale in the description. Versioning is semantic: MAJOR for removing or redefining a principle, MINOR for adding a principle or materially widening one, PATCH for clarifications. Reviewers MUST check that each PR complies.
 
-**Version**: 1.2.3 | **Ratified**: 2026-11-07 | **Last Amended**: 2026-11-29
+**Version**: 1.3.0 | **Ratified**: 2026-11-07 | **Last Amended**: 2026-11-29

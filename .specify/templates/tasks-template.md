@@ -108,7 +108,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T015 [US1] Implement [endpoint/feature] in src/[location]/[file].py
 - [ ] T016 [US1] Add validation and error handling
 - [ ] T017 [US1] Add logging for user story 1 operations
-- [ ] T01D [US1] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
+- [ ] T029 [US1] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -134,7 +134,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T021 [US2] Implement [Service] in src/services/[service].py
 - [ ] T022 [US2] Implement [endpoint/feature] in src/[location]/[file].py
 - [ ] T023 [US2] Integrate with User Story 1 components (if needed)
-- [ ] T02D [US2] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
+- [ ] T030 [US2] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -159,7 +159,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T026 [P] [US3] Create [Entity] model in src/models/[entity].py
 - [ ] T027 [US3] Implement [Service] in src/services/[service].py
 - [ ] T028 [US3] Implement [endpoint/feature] in src/[location]/[file].py
-- [ ] T03D [US3] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
+- [ ] T031 [US3] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
 
 **Checkpoint**: All user stories should now be independently functional
 
