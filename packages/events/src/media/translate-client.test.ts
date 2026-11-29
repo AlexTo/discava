@@ -11,14 +11,16 @@ import {
   UnsupportedLanguageError,
 } from './translate-client.js';
 
-const { send, isLocalDev, ctor } = vi.hoisted(() => ({
+const { send, isLocalDev, ctor, clientOptions } = vi.hoisted(() => ({
+  clientOptions: [] as unknown[],
   send: vi.fn(),
   isLocalDev: vi.fn(),
   ctor: vi.fn(),
 }));
 
 vi.mock('@aws-sdk/client-translate', () => ({
-  TranslateClient: vi.fn(function () {
+  TranslateClient: vi.fn(function (options: unknown) {
+    clientOptions.push(options);
     ctor();
     return { send };
   }),
@@ -161,6 +163,11 @@ describe('translateTexts', () => {
     );
   });
 
+  it('builds the client with adaptive retry and eight attempts', async () => {
+    // The client is built once per process, so the options are kept from then.
+    expect(clientOptions).toEqual([{ maxAttempts: 8, retryMode: 'adaptive' }]);
+  });
+
   it('rethrows a throttling error as it is', async () => {
     const error = Object.assign(new Error('slow down'), {
       name: 'TooManyRequestsException',
@@ -169,7 +176,7 @@ describe('translateTexts', () => {
     await expect(translateTexts(input(['x']))).rejects.toBe(error);
   });
 
-  it('runs at most four requests at once', async () => {
+  it('runs at most two requests at once', async () => {
     let inFlight = 0;
     let peak = 0;
     send.mockImplementation(async (command: { input: { Text: string } }) => {
@@ -185,7 +192,7 @@ describe('translateTexts', () => {
     );
     const result = await translateTexts(input(texts));
     expect(result.requests).toBe(12);
-    expect(peak).toBe(4);
+    expect(peak).toBe(2);
   });
 
   it('uses the local stand-in and never builds the SDK client in local dev', async () => {
