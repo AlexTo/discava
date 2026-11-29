@@ -626,7 +626,20 @@ export const createStripeStandIn = ({
         );
         return true;
       }
-      await refundIntent(intent, input.amount);
+      // An armed `fail-next-refund` or `hold-next-refund` applies to it too.
+      const outcome = intent.nextRefund;
+      intent.nextRefund = undefined;
+      const before = intent.refunded;
+      const refundId = id('re');
+      await refundIntent(intent, input.amount, refundId);
+      const refund = { id: refundId, amount: intent.refunded - before };
+      if (outcome === 'fail') {
+        setTimeout(
+          () => failRefund(intent, refund),
+          REFUND_FAILURE_DELAY_MS,
+        ).unref();
+      }
+      if (outcome === 'hold') intent.heldRefund = refund;
       send(response, 200, { amount_refunded: intent.refunded });
       return true;
     }
