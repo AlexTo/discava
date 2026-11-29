@@ -560,7 +560,7 @@ export const refundUndeliverable = async (
 /**
  * Applies a refund Stripe reports. At or above the order's amount, one
  * transaction moves the order `paid` to `refunded` (reason `requested`) and
- * ends the enrolment, only if it is still this order's. Below it, only
+ * ends the enrolment, only if it names this order. Below it, only
  * `refundedAmount` rises, never falls. Repeats and old notices are no-ops,
  * including a notice created before the order's `refundFailedAt`.
  */
@@ -593,6 +593,12 @@ export const refundOrder = async ({
     }
 
     if (refundedTotal >= order.amount) {
+      // An enrolment that does not name this order (a free one the student
+      // took up after an earlier refund, say) is not this order's to end.
+      const { data: enrolled } = await coreTable.entities.enrolment
+        .get({ courseId: order.courseId, userId: order.userId })
+        .go();
+      const names = enrolled?.orderId === order.orderId;
       const { canceled } = await coreTable.transaction
         .write(({ order: orders, enrolment }) => [
           orders
@@ -607,11 +613,15 @@ export const refundOrder = async ({
             .commit(),
           // A refund notice delayed past a re-purchase must not end the new
           // enrolment, so it only ends one that still names this order.
-          enrolment
-            .patch({ courseId: order.courseId, userId: order.userId })
-            .set({ status: 'dropped' })
-            .where((attr, op) => op.eq(attr.orderId, order.orderId))
-            .commit(),
+          ...(names
+            ? [
+                enrolment
+                  .patch({ courseId: order.courseId, userId: order.userId })
+                  .set({ status: 'dropped' })
+                  .where((attr, op) => op.eq(attr.orderId, order.orderId))
+                  .commit(),
+              ]
+            : []),
         ])
         .go();
       if (!canceled) return;
@@ -642,9 +652,10 @@ export const refundOrder = async ({
  * request back to `paid`, removing `refundedAt` and `refundedAmount` and
  * setting `refundFailedAt` (`refundRequestedAt` stays), and restores the
  * enrolment `dropped` to `completed` (if it has `completedAt`) or `active`.
- * An order the student bought again after the refund (the enrolment names
- * another order) is not moved back, so the student keeps one paid order for
- * the course and the enrolment is untouched; the order stays `refunded` and
+ * An order whose course the student holds through another enrolment after the
+ * refund (it names another order, or is a free one that is not `dropped`) is
+ * not moved back, so no paid order is left without an enrolment naming it and
+ * the enrolment is untouched; the order stays `refunded` and
  * only gets `refundFailedAt`, so support can find the student who paid twice
  * and was never refunded. Both writes are conditioned on the order being
  * `refunded` (the second also on `refundFailedAt` being absent), so a repeated
@@ -669,9 +680,14 @@ export const reverseRefund = async ({
     const { data: enrolment } = await coreTable.entities.enrolment
       .get({ courseId: order.courseId, userId: order.userId })
       .go();
-    // Bought again after the refund: the enrolment names the new order, and
-    // this one back at `paid` would be a second paid order for the course.
-    if (enrolment?.orderId && enrolment.orderId !== order.orderId) {
+    // Held through another enrolment after the refund (bought again, or taken
+    // up for free): it does not name this order, and this one back at `paid`
+    // would be a paid order no enrolment names.
+    if (
+      enrolment &&
+      enrolment.orderId !== order.orderId &&
+      (enrolment.orderId !== undefined || enrolment.status !== 'dropped')
+    ) {
       try {
         await coreTable.entities.order
           .patch({ orderId: order.orderId })
