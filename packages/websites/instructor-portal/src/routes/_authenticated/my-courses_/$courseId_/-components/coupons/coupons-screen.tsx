@@ -9,7 +9,7 @@ import { StatusMessage } from '@discava/common-shadcn/components/status-message'
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { CouponRow } from './coupon-row';
 import { CreateCouponDialog } from './create-coupon-dialog';
@@ -24,6 +24,17 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
   const couponsQuery = useQuery(trpc.coupon.list.queryOptions({ courseId }));
   const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  // The button that adds a code is replaced when the list gains its first
+  // code or loses its last, so focus is sent to whichever one is on screen.
+  const createRef = useRef<HTMLButtonElement>(null);
+  const [focusCreate, setFocusCreate] = useState(false);
+  const itemCount = couponsQuery.data?.items.length;
+  useEffect(() => {
+    if (focusCreate && itemCount !== undefined) {
+      createRef.current?.focus();
+      setFocusCreate(false);
+    }
+  }, [focusCreate, itemCount]);
 
   const failed = courseQuery.isError || couponsQuery.isError;
   if (failed) {
@@ -65,7 +76,11 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
         <>
           {!free && items.length > 0 && (
             <div>
-              <Button type="button" onClick={() => setCreating(true)}>
+              <Button
+                ref={createRef}
+                type="button"
+                onClick={() => setCreating(true)}
+              >
                 Create code
               </Button>
             </div>
@@ -73,7 +88,11 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
           {items.length === 0 ? (
             <div className="space-y-3 rounded-xl border p-6">
               <p className="text-sm text-muted-foreground">No codes yet</p>
-              <Button type="button" onClick={() => setCreating(true)}>
+              <Button
+                ref={createRef}
+                type="button"
+                onClick={() => setCreating(true)}
+              >
                 Create code
               </Button>
             </div>
@@ -85,6 +104,7 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
                   courseId={courseId}
                   coupon={coupon}
                   onChanged={setStatus}
+                  onListEmptied={() => setFocusCreate(true)}
                 />
               ))}
             </ul>
@@ -102,7 +122,12 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
           currency={priceCurrency}
           open={creating}
           onOpenChange={setCreating}
-          onCreated={(code) => setStatus(`Created ${code}`)}
+          onCreated={(code) => {
+            setStatus(`Created ${code}`);
+            if (items.length === 0) {
+              setFocusCreate(true);
+            }
+          }}
         />
       )}
     </div>

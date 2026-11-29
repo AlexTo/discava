@@ -4,6 +4,8 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { LoadingState } from '@discava/common-shadcn/components/loading-state';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { StatusMessage } from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
@@ -15,8 +17,8 @@ import {
   DialogTitle,
 } from '@discava/common-shadcn/components/ui/dialog';
 import { Label } from '@discava/common-shadcn/components/ui/label';
-import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
+import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
 import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import {
@@ -77,10 +79,13 @@ function RevokeDialog({
   const revoke = useMutation(trpc.certificate.revoke.mutationOptions());
   const [reason, setReason] = useState<Reason>('academic-integrity');
   const [note, setNote] = useState('');
+  const [noteProblem, setNoteProblem] = useState<string | null>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
 
   const close = () => {
     setReason('academic-integrity');
     setNote('');
+    setNoteProblem(null);
     revoke.reset();
     onClose();
   };
@@ -88,6 +93,12 @@ function RevokeDialog({
     if (!row || revoke.isPending) {
       return;
     }
+    if (reason === 'other' && note.trim() === '') {
+      setNoteProblem('Add a note explaining why, when the reason is Other.');
+      noteRef.current?.focus();
+      return;
+    }
+    setNoteProblem(null);
     try {
       await revoke.mutateAsync({
         courseId,
@@ -104,10 +115,19 @@ function RevokeDialog({
     void queryClient.invalidateQueries(trpc.certificate.pathFilter());
   };
 
+  const { contentProps, requestClose, confirmation } = useDiscardGuard({
+    dirty: reason !== 'academic-integrity' || note !== '',
+    discard: close,
+  });
+
   return (
-    <Dialog open={row !== undefined} onOpenChange={(open) => !open && close()}>
+    <Dialog
+      open={row !== undefined}
+      onOpenChange={(open) => !open && requestClose()}
+    >
       <DialogContent
         className="sm:max-w-lg"
+        {...contentProps}
         onCloseAutoFocus={(event) => {
           if (!focusAfterClose(event)) {
             returnFocus.onCloseAutoFocus(event);
@@ -154,34 +174,53 @@ function RevokeDialog({
             <div className="flex items-baseline justify-between">
               <Label htmlFor="revoke-note">Note</Label>
               <span
+                id="revoke-note-count"
                 className="text-xs text-muted-foreground"
-                aria-live="polite"
               >{`${note.length}/${NOTE_MAX}`}</span>
             </div>
             <Textarea
               id="revoke-note"
+              ref={noteRef}
               value={note}
               maxLength={NOTE_MAX}
               rows={3}
+              aria-invalid={noteProblem !== null || undefined}
+              aria-describedby={
+                noteProblem !== null
+                  ? 'revoke-note-error revoke-note-count'
+                  : 'revoke-note-help revoke-note-count'
+              }
               onChange={(event) => setNote(event.target.value)}
             />
+            {noteProblem !== null ? (
+              <p id="revoke-note-error" className="text-sm text-destructive">
+                {noteProblem}
+              </p>
+            ) : (
+              <p
+                id="revoke-note-help"
+                className="text-xs text-muted-foreground"
+              >
+                Required when the reason is Other.
+              </p>
+            )}
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>
               Cancel
             </Button>
-            <Button
+            <PendingButton
               type="submit"
               variant="destructive"
-              disabled={
-                revoke.isPending || (reason === 'other' && note.trim() === '')
-              }
+              pending={revoke.isPending}
+              pendingLabel="Revoking…"
             >
-              {revoke.isPending ? 'Revoking…' : 'Revoke certificate'}
-            </Button>
+              Revoke certificate
+            </PendingButton>
           </DialogFooter>
         </form>
+        {confirmation}
       </DialogContent>
     </Dialog>
   );
@@ -252,13 +291,14 @@ function RestoreDialog({
           <Button type="button" variant="outline" onClick={close}>
             Cancel
           </Button>
-          <Button
+          <PendingButton
             type="button"
-            disabled={restore.isPending}
+            pending={restore.isPending}
+            pendingLabel="Restoring…"
             onClick={() => void submit()}
           >
-            {restore.isPending ? 'Restoring…' : 'Restore certificate'}
-          </Button>
+            Restore certificate
+          </PendingButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -278,13 +318,17 @@ function History({
   );
 
   if (query.isPending) {
-    return <Spinner />;
+    return <LoadingState label="Loading the history…" />;
   }
   if (query.isError) {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {apiErrorMessage(query.error, "Couldn't load the history.")}
-      </p>
+      <ErrorAlert
+        type="error"
+        header="Couldn't load the history"
+        onRetry={() => void query.refetch()}
+      >
+        {apiErrorMessage(query.error)}
+      </ErrorAlert>
     );
   }
   if (query.data.length === 0) {
@@ -330,6 +374,24 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
     ),
   );
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  // Set when Load more is used: the first row it adds takes focus, since the
+  // button may be gone once the last page is in.
+  const loadMore = async () => {
+    const before = items.length;
+    const result = await query.fetchNextPage();
+    const added = result.data?.pages.flatMap((page) => page.items) ?? [];
+    const first = added[before];
+    if (first) {
+      setFocusRow(first.certificateId);
+    }
+  };
+  const [focusRow, setFocusRow] = useState<string>();
+  useEffect(() => {
+    if (focusRow) {
+      buttons.current.get(`history-${focusRow}`)?.focus();
+      setFocusRow(undefined);
+    }
+  }, [focusRow]);
 
   const placeFocus = () => {
     const next = focusNext.current;
@@ -358,30 +420,26 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
 
   return (
     <section className="space-y-3">
-      <h3 className="font-medium">Issued certificates</h3>
-      {query.isPending && <Spinner />}
+      <h3 id={`certificates-heading-${courseId}`} className="font-medium">
+        Issued certificates
+      </h3>
+      {query.isPending && <LoadingState label="Loading certificates…" />}
       {query.isError && (
-        <div role="alert" className="space-y-3 text-sm">
-          <p className="text-destructive">
-            {apiErrorMessage(query.error, "Couldn't load the certificates.")}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => query.refetch()}
-            disabled={query.isFetching}
-          >
-            Try again
-          </Button>
-        </div>
+        <ErrorAlert
+          type="error"
+          header="Couldn't load the certificates"
+          onRetry={() => void query.refetch()}
+        >
+          {apiErrorMessage(query.error)}
+        </ErrorAlert>
       )}
       {query.data && items.length === 0 && (
         <p className="text-sm text-muted-foreground">No certificates yet</p>
       )}
       {items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
+        <div className="rounded-xl border">
+          <table className="block w-full text-sm sm:table">
+            <thead className="hidden text-left text-xs text-muted-foreground sm:table-header-group">
               <tr>
                 <th className="p-3 font-medium">Learner</th>
                 <th className="p-3 font-medium">Certificate ID</th>
@@ -392,14 +450,30 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="block divide-y sm:table-row-group">
               {items.map((item) => (
-                <tr key={item.certificateId} className="align-top">
-                  <td className="p-3">{item.learnerName}</td>
-                  <td className="p-3 font-mono">{item.certificateId}</td>
-                  <td className="p-3">{date(item.completedAt)}</td>
-                  <td className="p-3">
-                    <p>{statusText(item)}</p>
+                <tr
+                  key={item.certificateId}
+                  className="block space-y-1 p-3 align-top sm:table-row sm:space-y-0 sm:p-0"
+                >
+                  <td className="block break-words p-0 font-medium sm:table-cell sm:p-3 sm:font-normal">
+                    {item.learnerName}
+                  </td>
+                  <td className="block break-all p-0 font-mono sm:table-cell sm:p-3">
+                    <span className="font-sans font-medium sm:hidden">
+                      Certificate ID:{' '}
+                    </span>
+                    {item.certificateId}
+                  </td>
+                  <td className="block p-0 sm:table-cell sm:p-3">
+                    <span className="font-medium sm:hidden">Completed: </span>
+                    {date(item.completedAt)}
+                  </td>
+                  <td className="block p-0 sm:table-cell sm:p-3">
+                    <p>
+                      <span className="font-medium sm:hidden">Status: </span>
+                      {statusText(item)}
+                    </p>
                     {item.status === 'revoked' &&
                       item.revokedByRole === 'admin' && (
                         <p className="text-muted-foreground">
@@ -415,46 +489,51 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                       </div>
                     )}
                   </td>
-                  <td className="space-x-2 p-3 text-right whitespace-nowrap">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`${open === item.certificateId ? 'Hide' : 'Show'} history for ${item.learnerName}`}
-                      onClick={() =>
-                        setOpen(
-                          open === item.certificateId
-                            ? undefined
-                            : item.certificateId,
-                        )
-                      }
-                    >
-                      {open === item.certificateId ? 'Hide history' : 'History'}
-                    </Button>
-                    {item.status === 'valid' && (
+                  <td className="block p-0 pt-2 sm:table-cell sm:p-3">
+                    <div className="flex flex-wrap gap-2 sm:justify-end">
                       <Button
-                        ref={track(`revoke-${item.certificateId}`)}
+                        ref={track(`history-${item.certificateId}`)}
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        aria-label={`Revoke ${item.learnerName}'s certificate`}
-                        onClick={() => setRevoking(item)}
+                        aria-label={`${open === item.certificateId ? 'Hide' : 'Show'} history for ${item.learnerName}`}
+                        onClick={() =>
+                          setOpen(
+                            open === item.certificateId
+                              ? undefined
+                              : item.certificateId,
+                          )
+                        }
                       >
-                        Revoke
+                        {open === item.certificateId
+                          ? 'Hide history'
+                          : 'History'}
                       </Button>
-                    )}
-                    {item.status === 'revoked' && item.canRestore && (
-                      <Button
-                        ref={track(`restore-${item.certificateId}`)}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Restore ${item.learnerName}'s certificate`}
-                        onClick={() => setRestoring(item)}
-                      >
-                        Restore
-                      </Button>
-                    )}
+                      {item.status === 'valid' && (
+                        <Button
+                          ref={track(`revoke-${item.certificateId}`)}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Revoke ${item.learnerName}'s certificate`}
+                          onClick={() => setRevoking(item)}
+                        >
+                          Revoke
+                        </Button>
+                      )}
+                      {item.status === 'revoked' && item.canRestore && (
+                        <Button
+                          ref={track(`restore-${item.certificateId}`)}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Restore ${item.learnerName}'s certificate`}
+                          onClick={() => setRestoring(item)}
+                        >
+                          Restore
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -463,13 +542,14 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
         </div>
       )}
       {query.hasNextPage && (
-        <Button
+        <PendingButton
           variant="outline"
-          onClick={() => query.fetchNextPage()}
-          disabled={query.isFetchingNextPage}
+          pending={query.isFetchingNextPage}
+          pendingLabel="Loading…"
+          onClick={() => void loadMore()}
         >
           Load more
-        </Button>
+        </PendingButton>
       )}
       <RevokeDialog
         courseId={courseId}

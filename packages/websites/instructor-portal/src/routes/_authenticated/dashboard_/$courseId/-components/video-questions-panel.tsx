@@ -78,9 +78,9 @@ export function VideoQuestionsPanel({
             {videos.map(({ contentItemId, title, questions }) => (
               <li
                 key={contentItemId}
-                className="flex items-center justify-between gap-4 py-2"
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
               >
-                <div>
+                <div className="min-w-0 basis-full break-words sm:basis-auto">
                   <p className="text-sm font-medium">{title}</p>
                   <p className="text-sm text-muted-foreground">
                     {questions === 1 ? '1 question' : `${questions} questions`}
@@ -119,7 +119,12 @@ export function VideoQuestionsPanel({
               aria-label="Loading the video's results"
             />
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={`Question results for ${video.title}`}
+              className="overflow-x-auto"
+            >
               <table className="w-full text-sm">
                 <caption className="sr-only">
                   Question results for {video.title}
@@ -156,7 +161,7 @@ export function VideoQuestionsPanel({
                         {moment(question.atSeconds)}
                       </td>
                       <td className="py-2 pr-2">
-                        {question.text || question.questionId}
+                        {question.text || 'Untitled question'}
                       </td>
                       <td className="py-2 pr-2 tabular-nums">
                         {question.attempts}

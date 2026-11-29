@@ -134,8 +134,15 @@ describe('CourseCertificatesList', () => {
     );
     await user.selectOptions(screen.getByLabelText('Reason'), 'other');
     const submit = screen.getByRole('button', { name: 'Revoke certificate' });
-    expect(submit).toBeDisabled();
+    expect(submit).toBeEnabled();
     expect(screen.getByLabelText('Note')).toHaveAttribute('maxlength', '500');
+    await user.click(submit);
+    expect(await screen.findByText(/Add a note explaining why/)).toBeVisible();
+    expect(screen.getByLabelText('Note')).toHaveFocus();
+    expect(screen.getByLabelText('Note')).toBeInvalid();
+    expect(calls.some((call) => call.path === 'certificate.revoke')).toBe(
+      false,
+    );
     await user.type(screen.getByLabelText('Note'), 'Shared answers');
     await user.click(submit);
 

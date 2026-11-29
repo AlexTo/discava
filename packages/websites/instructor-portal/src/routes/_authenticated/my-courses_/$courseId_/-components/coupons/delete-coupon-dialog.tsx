@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -13,7 +14,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@discava/common-shadcn/components/ui/alert-dialog';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useInstructorApi } from '../../../../../../api';
@@ -62,10 +62,11 @@ export function DeleteCouponDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
             variant="destructive"
-            disabled={remove.isPending}
+            pending={remove.isPending}
+            pendingLabel="Deleting…"
             onClick={async () => {
               try {
                 await remove.mutateAsync({ courseId, code });
@@ -78,8 +79,8 @@ export function DeleteCouponDialog({
               void queryClient.invalidateQueries(trpc.coupon.list.pathFilter());
             }}
           >
-            {remove.isPending ? 'Deleting…' : 'Delete code'}
-          </Button>
+            Delete code
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
