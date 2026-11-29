@@ -16,7 +16,7 @@ import {
 } from './instructor-portal.js';
 import { apiStudent, createPricedCourseViaApi } from './payment.js';
 import { PORTALS, SERVICES } from './portals.js';
-import { expect } from './table-invariants.js';
+import { expect } from './test.js';
 import { newUser, signIn, uniqueName } from './users.js';
 
 // Steps for the coupon scenarios (`scenarios/coupon.e2e.ts`) and the limit's

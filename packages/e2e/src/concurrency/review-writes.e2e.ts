@@ -4,7 +4,7 @@
  */
 import { apiUser } from '../helpers/api.js';
 import { createReviewedCourse, enrolledStudent } from '../helpers/review.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 
 // Review writes fired at the same moment, as two tabs or a double click would
 // (#279). Each test checks what the callers were told; the table-invariants

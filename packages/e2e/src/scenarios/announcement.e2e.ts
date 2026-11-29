@@ -19,7 +19,7 @@ import { PORTALS } from '../helpers/portals.js';
 import { waitForQueuesToDrain } from '../helpers/router.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { enrol, openCourse } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // An announcement from post to delete (#447): the instructor posts it in the

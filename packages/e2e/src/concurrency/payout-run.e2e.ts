@@ -15,7 +15,7 @@ import {
   createPublishedCourseViaApi,
 } from '../helpers/api.js';
 import { SERVICES } from '../helpers/portals.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Several payout runs at the same moment pay an instructor's released

@@ -17,7 +17,7 @@ import {
   replayEvent,
   sessionRefunds,
 } from '../helpers/stripe-stand-in.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Stripe delivers an event more than once, and two tabs can open two checkouts

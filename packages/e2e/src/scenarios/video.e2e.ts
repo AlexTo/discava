@@ -30,7 +30,7 @@ import {
   openCourse,
   startFirstLesson,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 import { expectToPlay, THREE_SECOND_VIDEO } from '../helpers/video.js';
 

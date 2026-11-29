@@ -12,7 +12,7 @@ import {
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { openCourse } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, testUser, uniqueName } from '../helpers/users.js';
 
 // Opens the course signed out, signs in as a new student and lands on the

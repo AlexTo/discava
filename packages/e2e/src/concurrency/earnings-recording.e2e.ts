@@ -14,7 +14,7 @@ import {
 } from '../helpers/earnings.js';
 import { routerQueues, waitForQueuesToDrain } from '../helpers/router.js';
 import { refundSession, replayEvent } from '../helpers/stripe-stand-in.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 
 // An order is recorded in the ledger once however often its paid and refund
 // events arrive, and at the same moment: one sale entry, refund entries that

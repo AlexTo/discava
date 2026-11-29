@@ -7,7 +7,7 @@ import {
   enrolledStudent,
   newPostId,
 } from '../helpers/discussion.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // One student answering the first-lesson prompt five times and dismissing it,

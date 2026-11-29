@@ -9,7 +9,7 @@ import {
   createPublishedCourseViaApi,
   textBody,
 } from '../helpers/api.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Two instructors of one course change its structure at the same moment. The

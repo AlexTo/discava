@@ -8,7 +8,7 @@ import {
   apiUser,
   createPublishedCourseViaApi,
 } from '../helpers/api.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Students enrolling and completing at the same moment (#278): the analytics

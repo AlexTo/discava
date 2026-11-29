@@ -4,7 +4,7 @@
  */
 
 import { PORTALS } from '../helpers/portals.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { signIn, testUser } from '../helpers/users.js';
 
 // An instructor moves between the student and instructor portals from their

@@ -21,7 +21,7 @@ import {
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { refundSession } from '../helpers/stripe-stand-in.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn } from '../helpers/users.js';
 
 // A new instructor has earned nothing: the Earnings page, reached from the
