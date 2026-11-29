@@ -17,6 +17,7 @@ import {
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
+import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -68,6 +69,8 @@ export function EditLimitsDialog({
     dirty: expiresOn !== initialExpiresOn || limit !== initialLimit,
     discard: close,
   });
+  // Opened from state, so Radix has no trigger to send focus back to.
+  const { onCloseAutoFocus } = useReturnFocus(open);
 
   const save = async () => {
     if (update.isPending) {
@@ -106,7 +109,11 @@ export function EditLimitsDialog({
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}
     >
-      <DialogContent className="sm:max-w-md" {...contentProps}>
+      <DialogContent
+        className="sm:max-w-md"
+        {...contentProps}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <form
           className="space-y-4"
           onSubmit={(event) => {

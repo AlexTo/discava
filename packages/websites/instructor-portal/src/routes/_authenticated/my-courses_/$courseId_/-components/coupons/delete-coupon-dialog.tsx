@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@discava/common-shadcn/components/ui/alert-dialog';
+import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useInstructorApi } from '../../../../../../api';
@@ -35,6 +36,8 @@ export function DeleteCouponDialog({
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
   const remove = useMutation(trpc.coupon.delete.mutationOptions());
+  // Opened from state, so Radix has no trigger to send focus back to.
+  const { onCloseAutoFocus } = useReturnFocus(open);
 
   return (
     <AlertDialog
@@ -46,7 +49,10 @@ export function DeleteCouponDialog({
         onOpenChange(next);
       }}
     >
-      <AlertDialogContent className="sm:max-w-md">
+      <AlertDialogContent
+        className="sm:max-w-md"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{`Delete ${code}`}</AlertDialogTitle>
           <AlertDialogDescription>

@@ -18,6 +18,7 @@ import {
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
+import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { parsePriceInput } from '@discava/common-web-utils/price';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -88,6 +89,8 @@ export function CreateCouponDialog({
     dirty,
     discard,
   });
+  // Opened from state, so Radix has no trigger to send focus back to.
+  const { onCloseAutoFocus } = useReturnFocus(open);
 
   const submit = async () => {
     if (create.isPending) {
@@ -165,7 +168,11 @@ export function CreateCouponDialog({
         }
       }}
     >
-      <DialogContent className="sm:max-w-lg" {...contentProps}>
+      <DialogContent
+        className="sm:max-w-lg"
+        {...contentProps}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <form
           className="space-y-4"
           onSubmit={(event) => {
