@@ -29,8 +29,8 @@ Due alternative native AWS sono state scartate, entrambe per il costo:
 
 | Stage | OCU minime (indicizzazione / ricerca) | Effetto |
 |---|---|---|
-| `discava-development` | 0 / 0 | Scala a zero tra un tester e l'altro. La prima ricerca dopo una pausa attende circa 10-30 s per un avvio a freddo |
-| `discava-production` | 1 / 1 | Mai servita a freddo, e comunque sotto la soglia della classica |
+| `discava-development` | 0 / 0 | Scala a zero tra un tester e l'altro. La prima ricerca dopo una pausa attende 2-5 minuti per un avvio a freddo |
+| `discava-production` | 0 / 0 | Come lo sviluppo: scala a zero, con lo stesso avvio a freddo di 2-5 minuti |
 
 NextGen è disponibile solo in un sottoinsieme di regioni (al momento della scrittura: US East N. Virginia/Ohio, US West Oregon, Asia Pacific Mumbai/Singapore/Sydney/Tokyo, Europe Frankfurt/Ireland/Spain/Stockholm). Verifica che la regione di deploy dello stage sia una di queste.
 

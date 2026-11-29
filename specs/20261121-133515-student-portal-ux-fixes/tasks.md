@@ -198,7 +198,7 @@ description: "Task list for the student portal UX fixes"
 - [x] T045 [US9] Create `packages/websites/CLAUDE.md` and `packages/common/shadcn/CLAUDE.md` with the two blocks in [contracts/ui-rules.md](./contracts/ui-rules.md), word for word unless a merged phase made a statement untrue (a component renamed, a helper moved): then state what is true and say so in the pull request. Leave out any rule whose supporting piece has not merged yet (for example `RouteAnnouncer` before Phase 8) and list what was left out in the pull request, so the phase that adds the piece adds the rule.
 - [x] T046 [P] [US9] In the root `CLAUDE.md`, add one Architecture bullet for `packages/websites` naming its `CLAUDE.md` ("UI rules for every portal screen and shared component: the two widths and states to check, layout, links, focus, errors"), and add "see `packages/websites/CLAUDE.md`" to the `packages/common/shadcn` bullet. In `CONTRIBUTING.md`, under "Code Style and License Headers" or a new short "UI changes" heading beside it, add one sentence pointing to the same file. Do not move or restate the existing conventions (text-only buttons, file layout, screenshots).
 - [x] T047 [US9] Read the two new files against the root `CLAUDE.md` and `.specify/memory/constitution.md` and remove anything said twice or contradicted (FR-033). Run `pnpm lint` so the license-header generator and Biome accept the new files, and `graphify update .`.
-- [ ] T048 [US9] (human) Start a fresh agent session in `packages/websites/student-portal`, ask it to add a small filterable list page, and review the result against the rules: note in the pull request any defect the rules should have prevented, and tighten the rule.
+- [x] T048 [US9] (human) Start a fresh agent session in `packages/websites/student-portal`, ask it to add a small filterable list page, and review the result against the rules: note in the pull request any defect the rules should have prevented, and tighten the rule.
 
 ---
 
@@ -207,7 +207,7 @@ description: "Task list for the student portal UX fixes"
 **Goal**: Confirm on a running stack what tests cannot.
 
 - [x] T049 (human) On the local stack with all phases merged, walk [quickstart.md](./quickstart.md) at 375px and 1440px, saving screenshots to `tmp/screenshots/pr-<number>/`. Compare the network panel with `main` for the course page, a lesson and a search: the same requests, in the same order.
-- [ ] T050 (human) On a real phone (or the browser's device mode with touch), enrol in a course, take a quiz and search with filters; confirm nothing needs a sideways scroll or a zoom to tap, and that no control you had to use is smaller than 24px. At 1440px with the browser's text zoom at 200%, confirm the lesson and search pages still do not scroll sideways.
+- [x] T050 (human) On a real phone (or the browser's device mode with touch), enrol in a course, take a quiz and search with filters; confirm nothing needs a sideways scroll or a zoom to tap, and that no control you had to use is smaller than 24px. At 1440px with the browser's text zoom at 200%, confirm the lesson and search pages still do not scroll sideways.
 - [x] T051 Record in `spec.md`'s Assumptions, as a note with the date, anything the walk found that this spec left out of scope, so the next audit starts from it. Do not widen this feature.
 
 ---

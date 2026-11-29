@@ -823,6 +823,88 @@ describe('fail-next-refund control', () => {
   });
 });
 
+describe('checkout sessions', () => {
+  it('retrieves a session and expires an open one, once', async () => {
+    const { stripe } = await connect('http://127.0.0.1:1/hook');
+    const session = await stripe.checkout.sessions.create(sessionParams());
+    const got = await stripe.checkout.sessions.retrieve(session.id);
+    expect(got.status).toBe('open');
+    const expired = await stripe.checkout.sessions.expire(session.id);
+    expect(expired.status).toBe('expired');
+    expect(expired.url).toBeNull();
+    expect((await stripe.checkout.sessions.retrieve(session.id)).status).toBe(
+      'expired',
+    );
+    await expect(
+      stripe.checkout.sessions.expire(session.id),
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('sends checkout.session.expired when a session is expired', async () => {
+    const received: string[] = [];
+    const hook = createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      received.push(JSON.parse(Buffer.concat(chunks).toString()).type);
+      res.writeHead(200).end();
+    });
+    await new Promise<void>((resolve) => hook.listen(0, '127.0.0.1', resolve));
+    const { stripe } = await connect(
+      `http://127.0.0.1:${(hook.address() as AddressInfo).port}/hook`,
+    );
+    const session = await stripe.checkout.sessions.create(sessionParams());
+    await stripe.checkout.sessions.expire(session.id);
+    hook.close();
+    expect(received).toEqual(['checkout.session.expired']);
+  });
+
+  it('answers 404 for a session of another account or an unknown one', async () => {
+    const { stripe } = await connect('http://127.0.0.1:1/hook');
+    const session = await stripe.checkout.sessions.create(sessionParams());
+    const other = stripeFor('sk_test_local_2');
+    await expect(
+      other.checkout.sessions.retrieve(session.id),
+    ).rejects.toMatchObject({ code: 'resource_missing' });
+    await expect(
+      stripe.checkout.sessions.expire('cs_nope'),
+    ).rejects.toMatchObject({ code: 'resource_missing' });
+  });
+
+  it('keeps endpoints and sessions across a restart', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'stand-in-')), 'state.json');
+    const make = () =>
+      createStripeStandIn({ retryDelayMs: 5, connectStateFile: file });
+    const first = make();
+    server.close();
+    const serve = async (standInToServe: StripeStandIn) => {
+      server = createServer(async (req, res) => {
+        const path = new globalThis.URL(req.url ?? '/', 'http://localhost')
+          .pathname;
+        if (!(await standInToServe.handle(req, res, path))) {
+          res.writeHead(404).end();
+        }
+      });
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      );
+      port = (server.address() as AddressInfo).port;
+    };
+    await serve(first);
+    const { stripe, secret } = await connect('http://127.0.0.1:1/hook');
+    const session = await stripe.checkout.sessions.create(sessionParams());
+    server.close();
+    const second = make();
+    await serve(second);
+    expect(second.endpointsOf('acct_local').map((e) => e.secret)).toEqual([
+      secret,
+    ]);
+    expect(
+      (await stripeFor('sk_test_local').checkout.sessions.expire(session.id))
+        .status,
+    ).toBe('expired');
+  });
+});
+
 describe('connect (instructor payout accounts)', () => {
   let stateFile: string;
   beforeEach(async () => {

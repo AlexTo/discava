@@ -9,6 +9,7 @@ import {
   EventsBrandPublishing,
   EventsCaptionTranslation,
   EventsCertificateReminder,
+  EventsCourseOutline,
   EventsEarningsRecording,
   EventsNotificationDelivery,
   EventsProgressRecalculation,
@@ -116,6 +117,7 @@ export class StreamRouterStack extends Stack {
         lessonMediaBucket,
       ),
       'analytics-update': this.createAnalyticsUpdateLambda(coreTable),
+      'course-outline': this.createCourseOutlineLambda(coreTable),
       'notification-delivery': this.createNotificationDeliveryLambda(
         coreTable,
         notifications,
@@ -292,6 +294,16 @@ export class StreamRouterStack extends Stack {
     coreTable.grantReadWriteData(analytics);
     coreTable.bindSettings(analytics);
     return analytics;
+  }
+
+  // The single runner of rebuildCourseOutline from the stream, run from its
+  // feature's queue. It reads the curriculum and writes the outline, so it
+  // only needs the table.
+  private createCourseOutlineLambda(coreTable: CoreTable) {
+    const outline = new EventsCourseOutline(this, 'CourseOutline');
+    coreTable.grantReadWriteData(outline);
+    coreTable.bindSettings(outline);
+    return outline;
   }
 
   // The single writer of the instructors' earnings ledger, run from its

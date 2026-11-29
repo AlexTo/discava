@@ -44,6 +44,56 @@ test('a published course is searchable, and gone once archived', async ({
   });
 });
 
+// While the search collection wakes from zero, the API answers TIMEOUT for
+// minutes (#1280). The page keeps its spinner with a "starting up" note and
+// asks again by itself, rather than showing an error.
+test('a search keeps waiting while the collection wakes up', async ({
+  page,
+}) => {
+  const title = uniqueName('Waking course');
+  const instructor = await apiUser('Wren', ['instructor']);
+  await createPublishedCourseViaApi(instructor, title);
+
+  let asked = 0;
+  await page.route('**/course.publicSearch*', async (route) => {
+    asked += 1;
+    if (asked > 1) {
+      return route.fallback();
+    }
+    return route.fulfill({
+      status: 408,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          message: 'Search is starting up. Try again in a few seconds.',
+          code: -32008,
+          data: {
+            code: 'TIMEOUT',
+            httpStatus: 408,
+            path: 'course.publicSearch',
+          },
+        },
+      }),
+    });
+  });
+
+  await page.goto(
+    `${PORTALS.student}/search?query=${encodeURIComponent(title)}`,
+  );
+  const note = page.getByText(
+    'Search is starting up. This can take a minute or two.',
+  );
+  await expect(note).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await screenshot(page, 'search starting up while the collection wakes');
+
+  await expectAfterReloads(page, async () => {
+    await expect(page.getByRole('link', { name: title })).toBeVisible({
+      timeout: 2_000,
+    });
+  });
+});
+
 // Suggestions under the search box (#587): the same index as course.publicSearch,
 // so a published course takes a few seconds to appear and to go, and the
 // check reloads until it does.

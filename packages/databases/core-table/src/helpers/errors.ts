@@ -101,3 +101,15 @@ export class SlugUnavailableError extends Error {
     this.name = 'SlugUnavailableError';
   }
 }
+
+// A course's outline would not fit in one record. Nothing was written; the
+// course's cards show no next lesson until it is made smaller or the outline
+// is split.
+export class CourseOutlineTooLargeError extends Error {
+  constructor(courseId: string, bytes: number) {
+    super(
+      `The outline of course ${courseId} is ${bytes} bytes, over the limit`,
+    );
+    this.name = 'CourseOutlineTooLargeError';
+  }
+}

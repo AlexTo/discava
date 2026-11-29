@@ -59,7 +59,14 @@ export const UnenrolInputSchema = z.object({
 
 export const UnenrolOutputSchema = MyCourseEnrolmentSchema;
 
-export const MyEnrolmentsInputSchema = z.object({}).optional();
+// Which tab a page is for: an enrolment still being worked on, or a finished
+// one. Dropped enrolments are never listed.
+export const MyEnrolmentsInputSchema = z.object({
+  status: z.enum(['active', 'completed']),
+  // The `nextCursor` of the previous page; opaque to the client.
+  cursor: z.string().min(1).optional(),
+  limit: z.number().int().min(1).max(24).default(12),
+});
 
 export type IMyEnrolmentsInput = z.output<typeof MyEnrolmentsInputSchema>;
 
@@ -93,10 +100,17 @@ export const MyEnrolmentSchema = z.object({
 
 export type IMyEnrolment = z.output<typeof MyEnrolmentSchema>;
 
-// The caller's enrolments that aren't dropped, most recently active first
-// (last activity, else when they enrolled).
+// One page of the caller's enrolments of the asked status, most recently
+// active first (last activity, else when they enrolled), then by course.
 export const MyEnrolmentsOutputSchema = z.object({
   items: z.array(MyEnrolmentSchema),
+  // Null on the last page.
+  nextCursor: z.string().nullable(),
+  // Enrolments that aren't dropped, per status, over all of them.
+  counts: z.object({ active: z.number().int(), completed: z.number().int() }),
+  // Every enrolment that isn't dropped, so the home page can leave them out
+  // of "Courses to start".
+  enrolledCourseIds: z.array(z.string()),
 });
 
 export type IMyEnrolmentsOutput = z.output<typeof MyEnrolmentsOutputSchema>;

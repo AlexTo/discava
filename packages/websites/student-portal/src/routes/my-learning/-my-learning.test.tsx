@@ -54,13 +54,29 @@ const enrolments = [
   }),
 ];
 
+// What core-api returns for a tab: the matching enrolments, exact counts for
+// both, and every enrolled course.
+const pageOf = (
+  input: { status: 'active' | 'completed' },
+  all = enrolments,
+) => ({
+  items: all.filter((e) => e.status === input.status),
+  nextCursor: null,
+  counts: {
+    active: all.filter((e) => e.status === 'active').length,
+    completed: all.filter((e) => e.status === 'completed').length,
+  },
+  enrolledCourseIds: all.map((e) => e.courseId),
+});
+
 const open = (path: string, handlers: Record<string, Handler> = {}) =>
   renderWithCoreApi(null, {
     routeTree,
     path,
     signedIn: true,
     handlers: {
-      'course.myEnrolments': () => ({ items: enrolments }),
+      'course.myEnrolments': (input) =>
+        pageOf(input as { status: 'active' | 'completed' }),
       'certificate.myCertificates': () => [],
       'course.publicList': () => ({
         items: ['c1', 'c4', 'c5'].map(catalogueCourse),
@@ -119,8 +135,43 @@ describe('the signed-in home', () => {
     expect(links[0]).toHaveAccessibleName(/^Catalogue c/);
   });
 
+  it('asks for the four most recent courses in progress', async () => {
+    const { calls } = open('/');
+    await screen.findByRole('heading', { name: /^Welcome back,/ });
+
+    expect(calls).toContainEqual({
+      path: 'course.myEnrolments',
+      input: { status: 'active', limit: 4 },
+    });
+  });
+
+  it('leaves every enrolled course out of the courses to start', async () => {
+    open('/', {
+      'course.myEnrolments': () => ({
+        ...pageOf({ status: 'active' }),
+        // Enrolled, but not among the four on the page.
+        enrolledCourseIds: ['c1', 'c2', 'c4'],
+      }),
+    });
+
+    const section = await screen.findByRole('region', {
+      name: 'Courses to start',
+    });
+    expect(
+      await within(section).findByText('Catalogue c5'),
+    ).toBeInTheDocument();
+    expect(within(section).queryByText('Catalogue c4')).toBeNull();
+  });
+
   it('welcomes a student with no courses yet', async () => {
-    open('/', { 'course.myEnrolments': () => ({ items: [] }) });
+    open('/', {
+      'course.myEnrolments': () => ({
+        items: [],
+        nextCursor: null,
+        counts: { active: 0, completed: 0 },
+        enrolledCourseIds: [],
+      }),
+    });
 
     expect(
       await screen.findByRole('heading', { name: /^Welcome, /i }),
@@ -149,6 +200,109 @@ describe('/my-learning', () => {
     expect(
       screen.getByRole('link', { name: 'See what’s new: Course c3' }),
     ).toHaveAttribute('href', '/learn/c3/home');
+  });
+
+  it('shows exact counts before every card is loaded, and pages with Show more', async () => {
+    const many = Array.from({ length: 13 }, (_, i) => enrolment(`p${i}`));
+    const { user, calls } = open('/my-learning', {
+      'course.myEnrolments': (input) => {
+        const { status, cursor } = input as {
+          status: 'active' | 'completed';
+          cursor?: string;
+        };
+        const all = [...many, enrolments[2]];
+        const page = pageOf({ status }, all);
+        return cursor
+          ? { ...page, items: many.slice(12), nextCursor: null }
+          : status === 'active'
+            ? { ...page, items: many.slice(0, 12), nextCursor: 'next' }
+            : page;
+      },
+    });
+
+    expect(
+      await screen.findByRole('tab', { name: 'In progress (13)' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('tab', { name: 'Completed (1)' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^Continue: / })).toHaveLength(
+      12,
+    );
+    expect(screen.queryByText('Course p12')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+
+    expect(await screen.findByText('Course p12')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(calls).toContainEqual({
+      path: 'course.myEnrolments',
+      input: expect.objectContaining({ status: 'active', cursor: 'next' }),
+    });
+  });
+
+  it('shows a course repeated by a later page once', async () => {
+    const { user } = open('/my-learning', {
+      'course.myEnrolments': (input) => {
+        const { cursor } = input as { cursor?: string };
+        return {
+          ...pageOf({ status: 'active' }),
+          items: cursor
+            ? [enrolment('c1'), enrolment('c9')]
+            : [enrolment('c1')],
+          nextCursor: cursor ? null : 'next',
+        };
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Show more' }));
+
+    expect(await screen.findByText('Course c9')).toBeInTheDocument();
+    expect(screen.getAllByText('Course c1')).toHaveLength(1);
+  });
+
+  it('keeps the cards and offers a retry when a page fails', async () => {
+    let fail = true;
+    const { user } = open('/my-learning', {
+      'course.myEnrolments': (input) => {
+        const { cursor } = input as { cursor?: string };
+        if (cursor && fail) {
+          throw new ApiError('INTERNAL_SERVER_ERROR', 'boom');
+        }
+        return {
+          ...pageOf({ status: 'active' }),
+          items: cursor ? [enrolment('c9')] : [enrolment('c1')],
+          nextCursor: cursor ? null : 'next',
+        };
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Show more' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('Course c1')).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Course c9')).toBeInTheDocument();
+  });
+
+  it('does not load the Completed tab until it is opened', async () => {
+    const { user, calls } = open('/my-learning');
+    await screen.findByText('Course c1');
+
+    expect(
+      calls.filter(
+        (c) => (c.input as { status?: string })?.status === 'completed',
+      ),
+    ).toHaveLength(0);
+
+    await user.click(screen.getByRole('tab', { name: 'Completed (1)' }));
+    await screen.findByText('Course c3');
+    expect(
+      calls.filter(
+        (c) => (c.input as { status?: string })?.status === 'completed',
+      ),
+    ).toHaveLength(1);
   });
 
   it('shows each course’s next lesson', async () => {

@@ -44,6 +44,15 @@ export class NotificationInputError extends Error {
   }
 }
 
+/** Longest param a title template embeds before the words that carry its meaning. */
+const MAX_TITLE_PARAM_LENGTH = 60;
+
+/** Shortens a param inside a title so the words after it survive truncation. */
+const inTitle = (text: string): string =>
+  text.length <= MAX_TITLE_PARAM_LENGTH
+    ? text
+    : `${text.slice(0, MAX_TITLE_PARAM_LENGTH - 1)}…`;
+
 const defineType = <P extends string>(type: NotificationType<P>) => type;
 
 export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
@@ -54,7 +63,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseId', 'lessonId', 'assignmentTitle', 'courseTitle'],
     emailPolicy: 'default-on',
     build: (p) => ({
-      title: `Your assignment "${p.assignmentTitle}" was returned`,
+      title: `Your assignment "${inTitle(p.assignmentTitle)}" was returned`,
       body: `Your submission to "${p.assignmentTitle}" in ${p.courseTitle} has been returned.`,
       link: {
         portal: 'student',
@@ -69,7 +78,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseId', 'lessonId', 'assignmentTitle', 'courseTitle'],
     emailPolicy: 'default-on',
     build: (p) => ({
-      title: `Resubmission requested: "${p.assignmentTitle}"`,
+      title: `Resubmission requested: "${inTitle(p.assignmentTitle)}"`,
       body: `Your instructor asked you to resubmit "${p.assignmentTitle}" in ${p.courseTitle}.`,
       link: {
         portal: 'student',
@@ -84,7 +93,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseId', 'lessonId', 'assignmentTitle', 'courseTitle'],
     emailPolicy: 'default-on',
     build: (p) => ({
-      title: `Your grade for "${p.assignmentTitle}" was updated`,
+      title: `Your grade for "${inTitle(p.assignmentTitle)}" was updated`,
       body: `The grade for your submission to "${p.assignmentTitle}" in ${p.courseTitle} has changed.`,
       link: {
         portal: 'student',
@@ -100,7 +109,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseId', 'contentItemId', 'assignmentTitle', 'courseTitle'],
     emailPolicy: 'default-off',
     build: (p) => ({
-      title: `New submissions to "${p.assignmentTitle}"`,
+      title: `New submissions to "${inTitle(p.assignmentTitle)}"`,
       body: `Students have submitted work to "${p.assignmentTitle}" in ${p.courseTitle}.`,
       link: {
         portal: 'instructor',
@@ -128,7 +137,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['certificateId', 'courseTitle'],
     emailPolicy: 'default-on',
     build: (p) => ({
-      title: `Your certificate for ${p.courseTitle} is ready`,
+      title: `Your certificate for ${inTitle(p.courseTitle)} is ready`,
       body: `You completed ${p.courseTitle}. View your certificate, or add it to your LinkedIn profile so employers can see it.`,
       link: { portal: 'student', path: `/certificates/${p.certificateId}` },
       action: {
@@ -144,7 +153,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseId', 'courseTitle', 'reason'],
     emailPolicy: 'default-on',
     build: (p) => ({
-      title: `Your certificate for ${p.courseTitle} was revoked`,
+      title: `Your certificate for ${inTitle(p.courseTitle)} was revoked`,
       body: `Your certificate for ${p.courseTitle} is no longer valid. Reason: ${p.reason}.`,
       link: { portal: 'student', path: '/my-learning' },
     }),
@@ -156,7 +165,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseId', 'courseTitle'],
     emailPolicy: 'default-on',
     build: (p) => ({
-      title: `Your certificate for ${p.courseTitle} was restored`,
+      title: `Your certificate for ${inTitle(p.courseTitle)} was restored`,
       body: `Your certificate for ${p.courseTitle} is valid again.`,
       link: { portal: 'student', path: '/my-learning' },
     }),
@@ -170,7 +179,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     emailPolicy: 'default-on',
     emailPreferenceType: 'certificate.issued',
     build: (p) => ({
-      title: `Add your ${p.courseTitle} certificate to LinkedIn`,
+      title: `Add your ${inTitle(p.courseTitle)} certificate to LinkedIn`,
       body: `Your certificate for ${p.courseTitle} isn't on your LinkedIn profile yet, as far as we can tell. Adding it takes one click.`,
       link: { portal: 'student', path: `/certificates/${p.certificateId}` },
       action: {
@@ -231,7 +240,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseTitle', 'courseId', 'amount'],
     emailPolicy: 'required',
     build: (p) => ({
-      title: `Your refund for ${p.courseTitle} is complete`,
+      title: `Your refund for ${inTitle(p.courseTitle)} is complete`,
       body: `${p.amount} has been refunded for ${p.courseTitle}, and your access to the course has ended.`,
       link: { portal: 'student', path: `/learn/${p.courseId}` },
     }),
@@ -243,7 +252,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseTitle', 'courseId'],
     emailPolicy: 'required',
     build: (p) => ({
-      title: `Your refund for ${p.courseTitle} failed`,
+      title: `Your refund for ${inTitle(p.courseTitle)} failed`,
       body: `Your refund failed; your access to ${p.courseTitle} is back. Contact support about your refund.`,
       link: { portal: 'student', path: `/learn/${p.courseId}` },
     }),
@@ -257,7 +266,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     emailPolicy: 'required',
     emailPreferenceType: 'order.refund_failed',
     build: (p) => ({
-      title: `Your refund for your earlier purchase of ${p.courseTitle} failed`,
+      title: `Your refund for your earlier purchase of ${inTitle(p.courseTitle)} failed`,
       body: `Your refund for your earlier purchase of ${p.courseTitle} failed. Contact support to get your money back.`,
       link: { portal: 'student', path: `/learn/${p.courseId}` },
     }),
@@ -269,7 +278,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
     params: ['courseId', 'courseTitle', 'rating'],
     emailPolicy: 'default-off',
     build: (p) => ({
-      title: `New review for ${p.courseTitle}`,
+      title: `New review for ${inTitle(p.courseTitle)}`,
       body: `A student rated ${p.courseTitle} ${p.rating} out of 5.`,
       link: { portal: 'instructor', path: `/my-courses/${p.courseId}/reviews` },
     }),

@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { Logger } from '@aws-lambda-powertools/logger';
 import { type ICourseDocument, resolveIndexName } from '@discava/search';
 import { errors as openSearchErrors } from '@opensearch-project/opensearch';
 import { TRPCError } from '@trpc/server';
@@ -20,21 +21,37 @@ import {
   SuggestCoursesOutputSchema,
 } from '../schema/index.js';
 
+const logger = new Logger();
+
 // A NextGen OpenSearch Serverless collection scales to zero after 10 minutes
-// idle and takes 10-30s to wake (#267). The core-api Lambda's own timeout
-// (10s in discava-development, bounding the cost of a flood with WAF off)
-// is shorter than that, so without a timeout of its own the call would run
-// the Lambda out of time and API Gateway would return a 502 with no useful
-// message. Timing the request out first, with room to spare under the
-// Lambda's budget, lets this return a clear, retriable error instead.
+// idle and takes 2-5 minutes to wake (#1280). Early in the wake a request can
+// hang (#267), and the core-api Lambda's own timeout (10s in
+// discava-development, bounding the cost of a flood with WAF off) is shorter
+// than that, so without a timeout of its own the call would run the Lambda
+// out of time and API Gateway would return a 502 with no useful message.
+// Timing the request out first, with room to spare under the Lambda's
+// budget, lets this return a clear, retriable error instead.
 export const SEARCH_REQUEST_TIMEOUT_MS = 8_000;
 
 // Suggestions fire on every typing pause, so a cold search collection must
 // fail fast and quietly (research R-6) instead of holding the box for 8s.
 const SUGGEST_REQUEST_TIMEOUT_MS = 3_000;
 
+// While the collection wakes, AOSS can also answer at once with 503 (or 429
+// when it is shedding load) instead of hanging until the timeout.
+const isWakingResponse = (error: unknown) =>
+  error instanceof openSearchErrors.ResponseError &&
+  (error.statusCode === 503 || error.statusCode === 429);
+
 export const mapSearchError = (error: unknown): never => {
-  if (error instanceof openSearchErrors.TimeoutError) {
+  if (
+    error instanceof openSearchErrors.TimeoutError ||
+    isWakingResponse(error)
+  ) {
+    logger.warn('Search is starting up', {
+      reason: (error as Error).name,
+      statusCode: (error as { statusCode?: number }).statusCode,
+    });
     throw new TRPCError({
       code: 'TIMEOUT',
       message: 'Search is starting up. Try again in a few seconds.',

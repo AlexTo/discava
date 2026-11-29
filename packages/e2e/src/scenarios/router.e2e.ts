@@ -42,9 +42,10 @@ test('stream changes reach search and progress through the router queues', async
     await expect
       .poll(
         async () =>
-          (await student.core.course.myEnrolments.query()).items.find(
-            (item) => item.courseId === courseId,
-          )?.progressPercent ?? 0,
+          (
+            await student.core.course.myEnrolments.query({ status: 'active' })
+          ).items.find((item) => item.courseId === courseId)?.progressPercent ??
+          0,
         { timeout: 30_000 },
       )
       .toBeGreaterThan(0);

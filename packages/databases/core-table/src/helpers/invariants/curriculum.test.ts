@@ -177,6 +177,7 @@ describe('sibling-order-unique', () => {
 
   it('reports two lessons of a module, or modules of a course, sharing one', () => {
     table.lessons.push({
+      title: 'Title',
       ...ids,
       ...shown,
       kind: 'lesson',
@@ -186,7 +187,13 @@ describe('sibling-order-unique', () => {
     expectOnly('sibling-order-unique', /2 lessons/);
 
     table = consistentTable();
-    table.modules.push({ ...ids, ...shown, moduleId: 'm2', order: 1 });
+    table.modules.push({
+      ...ids,
+      ...shown,
+      title: 'Title',
+      moduleId: 'm2',
+      order: 1,
+    });
     expectOnly('sibling-order-unique', /2 modules/);
   });
 
@@ -201,6 +208,7 @@ describe('sibling-order-unique', () => {
   it('accepts the same order under different parents', () => {
     table.modules[0].lastChildOrder = 2;
     table.lessons.push({
+      title: 'Title',
       ...ids,
       ...shown,
       kind: 'lesson',
@@ -268,6 +276,7 @@ describe('assignment-lesson-shape', () => {
   // Moves the table's quiz into a new assignment lesson of its own.
   const assignmentLesson = () => {
     table.lessons.push({
+      title: 'Title',
       ...ids,
       ...shown,
       lessonId: 'a1',
@@ -360,6 +369,7 @@ describe('free-preview-on-ordinary-lesson', () => {
 
   it('reports an assignment lesson carrying the mark', () => {
     table.lessons.push({
+      title: 'Title',
       ...ids,
       ...shown,
       lessonId: 'a1',

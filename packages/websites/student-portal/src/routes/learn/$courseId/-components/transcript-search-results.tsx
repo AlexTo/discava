@@ -7,6 +7,11 @@ import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { formatTime } from '@discava/common-shadcn/components/video-controls';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
+import {
+  isColdStart,
+  retryDelayQuery,
+  retryQuery,
+} from '@discava/common-web-utils/query-retry';
 import { loadPreferences } from '@discava/common-web-utils/video-player';
 import { spokenTime } from '@discava/common-web-utils/webvtt';
 import { useQuery } from '@tanstack/react-query';
@@ -31,7 +36,14 @@ export function TranscriptSearchResults({
   const search = useQuery(
     trpc.transcript.search.queryOptions(
       { courseId, q: text, language: loadPreferences().captionLanguage },
-      { enabled: valid, staleTime: 60_000, retry: false },
+      {
+        enabled: valid,
+        staleTime: 60_000,
+        // Only a cold search collection is worth asking again (#1280).
+        retry: (failureCount, error) =>
+          isColdStart(error) && retryQuery(failureCount, error),
+        retryDelay: retryDelayQuery,
+      },
     ),
   );
 
@@ -44,10 +56,16 @@ export function TranscriptSearchResults({
       </p>
     );
   } else if (search.isPending) {
-    status = 'Searching…';
+    const waking = isColdStart(search.failureReason);
+    status = waking ? 'Search is starting up' : 'Searching…';
     body = (
-      <div className="flex justify-center py-16">
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
         <Spinner />
+        {waking && (
+          <p className="text-sm text-muted-foreground">
+            Search is starting up. This can take a minute or two.
+          </p>
+        )}
       </div>
     );
   } else if (search.isError) {

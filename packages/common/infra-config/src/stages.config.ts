@@ -152,7 +152,7 @@ export default {
               retainOnDelete: false,
             },
             // Scales to zero between testers using it: no cost while idle,
-            // a ~10-30s cold start on the first search after a quiet spell.
+            // a 2-5 minute cold start on the first search after a quiet spell.
             search: {
               enableKmsEncryption: false,
               minIndexingCapacityInOcu: 0,
@@ -261,14 +261,15 @@ export default {
               enableKeyRotation: true,
               retainOnDelete: true,
             },
-            // A warm floor (never 0) so real traffic never pays NextGen's
-            // cold-start latency; still a smaller continuous cost than
-            // classic's fixed 2-OCU minimum, with headroom to scale under load.
+            // Scales to zero like development: no cost while idle. The
+            // first search after a quiet spell waits 2-5 minutes for the wake
+            // (#1280), which the portals cover by retrying with a "starting
+            // up" message.
             search: {
               enableKmsEncryption: true,
               enableKeyRotation: true,
-              minIndexingCapacityInOcu: 1,
-              minSearchCapacityInOcu: 1,
+              minIndexingCapacityInOcu: 0,
+              minSearchCapacityInOcu: 0,
               maxIndexingCapacityInOcu: 8,
               maxSearchCapacityInOcu: 8,
               retainOnDelete: true,

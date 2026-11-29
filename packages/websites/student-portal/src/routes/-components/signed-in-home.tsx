@@ -89,7 +89,12 @@ export function SignedInHome() {
   const { displayName } = getUserIdentity(user?.profile);
   const firstName = displayName.split(' ')[0] || 'there';
   const trpc = useCoreApi();
-  const enrolmentsQuery = useQuery(trpc.course.myEnrolments.queryOptions());
+  const enrolmentsQuery = useQuery(
+    trpc.course.myEnrolments.queryOptions({
+      status: 'active',
+      limit: OTHER_COURSES + 1,
+    }),
+  );
   const newCoursesQuery = useQuery(
     trpc.course.publicList.queryOptions({ limit: 24 }),
   );
@@ -106,11 +111,9 @@ export function SignedInHome() {
     );
   }
 
-  const enrolments = enrolmentsQuery.data?.items ?? [];
-  // Most recently active first: the one in progress picks up the hero.
-  const inProgress = enrolments.filter((e) => e.status === 'active');
-  const [resume, ...others] = inProgress;
-  const enrolled = new Set(enrolments.map((e) => e.courseId));
+  // Most recently active first: the first picks up the hero.
+  const [resume, ...others] = enrolmentsQuery.data?.items ?? [];
+  const enrolled = new Set(enrolmentsQuery.data?.enrolledCourseIds ?? []);
   const newCourses = (newCoursesQuery.data?.items ?? [])
     .filter((course) => !enrolled.has(course.courseId))
     .slice(0, NEW_COURSES)
@@ -220,7 +223,7 @@ export function SignedInHome() {
         )}
       </section>
 
-      {enrolments.length === 0 && !enrolmentsQuery.isError ? (
+      {enrolled.size === 0 && !enrolmentsQuery.isError ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <BookOpen className="size-4" /> Courses you enrol in show up here and
           in My Learning.
