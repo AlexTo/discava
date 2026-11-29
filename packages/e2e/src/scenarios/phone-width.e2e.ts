@@ -381,7 +381,11 @@ test('transcript search results fit a phone, even for a 70-character word', asyn
 }) => {
   const title = uniqueName('E2E phone transcript course');
   const instructor = await apiUser('Ivy', ['instructor']);
-  const video = await createCaptionedVideoViaApi(instructor, title);
+  const video = await createCaptionedVideoViaApi(
+    instructor,
+    title,
+    `Long video ${'v'.repeat(70)}`,
+  );
   const word = uniqueName('nebula').replace(/[^a-z0-9]/gi, '');
   const target =
     await instructor.instructor.contentItem.captionUploadUrl.mutate(video);
@@ -420,6 +424,7 @@ test('transcript search results fit a phone, even for a 70-character word', asyn
     });
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'transcript search results at phone width');
+    await expect(result).toContainText('v'.repeat(70));
   });
 
   await test.step('a 70-character query does not push the page sideways', async () => {
@@ -435,7 +440,7 @@ test('a free preview lesson fits a phone and has its own title', async ({
 }) => {
   test.setTimeout(240_000);
   const instructor = await apiUser('Ivy', ['instructor']);
-  const title = uniqueName('E2E phone free preview');
+  const title = uniqueName(`E2E phone free preview ${'w'.repeat(70)}`);
   const { courseId, open } = await createFreePreviewCourseViaApi(
     instructor,
     title,
@@ -455,6 +460,9 @@ test('a free preview lesson fits a phone and has its own title', async ({
   await test.step('nothing scrolls sideways', async () => {
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'free preview at phone width', { fullPage: true });
+    await screenshot(page, 'free preview with a long course title', {
+      fullPage: true,
+    });
   });
 
   await test.step('a lesson that is not a preview says so and fits too', async () => {
@@ -468,6 +476,91 @@ test('a free preview lesson fits a phone and has its own title', async ({
       }),
     ).toBeVisible();
     await expectNoSidewaysScroll(page);
+  });
+});
+
+test('the free preview outline row and file fit a phone with long names', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const openTitle = `Open ${'w'.repeat(70)}`;
+  const { courseId, open } = await createFreePreviewCourseViaApi(
+    instructor,
+    uniqueName('E2E phone free preview long'),
+    { openTitle, fileName: `${'f'.repeat(70)}.pdf` },
+  );
+
+  await test.step('the outline row wraps its title and badge', async () => {
+    await page.goto(`${PORTALS.student}/learn/${courseId}`);
+    const row = page.getByRole('listitem').filter({ hasText: openTitle });
+    await expect(row.getByRole('link', { name: openTitle })).toBeVisible();
+    await expect(row.getByText('Free preview', { exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'outline free preview row with a long title');
+  });
+
+  await test.step('the preview and its file name fit', async () => {
+    await page.goto(
+      `${PORTALS.student}/learn/${courseId}/preview/${open.lessonId}`,
+    );
+    await expect(
+      page.getByRole('heading', { level: 1, name: openTitle }),
+    ).toBeVisible();
+    await expect(page.getByText(`${'f'.repeat(70)}.pdf`)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'free preview with a long file name', {
+      fullPage: true,
+    });
+  });
+});
+
+test('the certificate page fits a phone with a long course title', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { certificateId, courseTitle, learnerName } =
+    await createRevokableCertificateViaApi('E2E phone verify');
+
+  await page.goto(`${PORTALS.student}/certificates/${certificateId}`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: learnerName }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: courseTitle }),
+  ).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'certificate verification with a long course title', {
+    fullPage: true,
+  });
+});
+
+test('an instructor profile fits a phone with a 60-character name', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const displayName = 'I'.repeat(60);
+  const handle = `ivy-${Date.now().toString(36)}`;
+  await createFreePreviewCourseViaApi(
+    instructor,
+    uniqueName('E2E phone profile'),
+  );
+  const { version } = await instructor.instructor.profile.get.query();
+  await instructor.instructor.profile.update.mutate({
+    version,
+    displayName,
+    handle,
+    headline: `Teaches ${'h'.repeat(90)}`,
+  });
+
+  await page.goto(`${PORTALS.student}/instructors/${handle}`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: displayName }),
+  ).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'instructor profile with a long name and headline', {
+    fullPage: true,
   });
 });
 
