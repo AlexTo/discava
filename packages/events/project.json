@@ -57,6 +57,12 @@
       },
       {
         "generator": "ts#lambda-function",
+        "path": "src/learning/course-outline.ts",
+        "name": "course-outline",
+        "iac": "cdk"
+      },
+      {
+        "generator": "ts#lambda-function",
         "path": "src/progress/progress-recalculation.ts",
         "name": "progress-recalculation",
         "iac": "cdk"

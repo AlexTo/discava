@@ -436,6 +436,65 @@ describe('brand publishing', () => {
   });
 });
 
+describe('course outline', () => {
+  const template = synth({})('StreamRouter');
+  const ids = (type: string) => Object.keys(template.findResources(type));
+  const statements = () =>
+    Object.values(
+      template.findResources('AWS::IAM::Policy', {
+        Properties: {
+          Roles: [{ Ref: Match.stringLikeRegexp('^CourseOutlineServiceRole') }],
+        },
+      }),
+    ).flatMap(
+      (policy) =>
+        (
+          policy as {
+            Properties: {
+              PolicyDocument: {
+                Statement: { Action: string | string[]; Resource: unknown }[];
+              };
+            };
+          }
+        ).Properties.PolicyDocument.Statement,
+    );
+
+  it('has a function, a queue, a failure queue and an alarm for the feature', () => {
+    expect(
+      ids('AWS::Lambda::Function').some((id) => id.startsWith('CourseOutline')),
+    ).toBe(true);
+    expect(
+      ids('AWS::SQS::Queue').some((id) => id.includes('CourseOutlineQueue')),
+    ).toBe(true);
+    expect(
+      ids('AWS::SQS::Queue').some((id) => id.includes('CourseOutlineFailures')),
+    ).toBe(true);
+    expect(
+      ids('AWS::CloudWatch::Alarm').some((id) =>
+        id.includes('CourseOutlineFailuresAlarm'),
+      ),
+    ).toBe(true);
+  });
+
+  it('runs two batches at most at once', () => {
+    template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+      FunctionName: { Ref: Match.stringLikeRegexp('^CourseOutline') },
+      ScalingConfig: { MaximumConcurrency: 2 },
+    });
+  });
+
+  it('grants the table and nothing else', () => {
+    const actions = statements().flatMap(({ Action }) => [Action].flat());
+    expect(actions).toContain('dynamodb:GetItem');
+    expect(actions).toContain('dynamodb:PutItem');
+    expect(
+      actions.some((a) => a.startsWith('s3:') || a.startsWith('aoss:')),
+    ).toBe(false);
+    const resources = JSON.stringify(statements().map((s) => s.Resource));
+    expect(resources).not.toMatch(/bucket|collection/i);
+  });
+});
+
 describe('deploy-time settings per function', () => {
   const template = synth({})('StreamRouter');
   // Function logical-ID prefix to the settings its code reads.
@@ -460,6 +519,7 @@ describe('deploy-time settings per function', () => {
       'DISCAVA_S3_LESSON_MEDIA_BUCKET_BUCKET_NAME',
     ],
     AnalyticsUpdate: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
+    CourseOutline: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
     NotificationDelivery: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
     EarningsRecording: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
     BrandPublishing: [

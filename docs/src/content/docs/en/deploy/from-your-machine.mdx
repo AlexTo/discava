@@ -60,11 +60,14 @@ These run from your machine against a deployed stage, whichever way it was deplo
 | Rebuild the course search index, for example after a deploy that adds a search field | `pnpm nx run @discava/tooling-deploy:reindex-search --stage=discava-development` |
 | Rebuild the transcript search index, for every course or one | `pnpm nx run @discava/tooling-deploy:reindex-transcripts --stage=discava-development [--course=<courseId>]` |
 | Recompute a course's analytics figures from its records | `pnpm nx run @discava/tooling-deploy:rebuild-analytics -- <courseId> [<courseId> ...]` |
+| Build the course outlines My Learning reads, for every course or the ones named | `pnpm nx run @discava/tooling-deploy:rebuild-course-outlines [-- <courseId> ...]` |
 | Write the starting categories | `pnpm nx run @discava/tooling-deploy:seed-categories` |
 
 The two reindex commands look up the stage's reindex function in its CloudFormation stacks and invoke it, so they need only AWS credentials and the stage name. Without `--stage`, `reindex-transcripts` runs against the local stack.
 
-The last two write to the table directly. Point them at the stage's table first, or they write to the local development table:
+After deploying a version with course outlines to a stage that already has courses, run `rebuild-course-outlines` once, with no course ids, against the stage's table. Until then a course's card on My Learning shows no next lesson and no new-item count; new courses and later curriculum changes need nothing.
+
+The last three write to the table directly. Point them at the stage's table first, or they write to the local development table:
 
 ```sh
 TABLE=$(aws cloudformation describe-stacks --stack-name discava-development-Data \

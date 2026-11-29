@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { callerFor } from '@discava/common-server-utils/trpc-testing';
+import { buildCourseOutline } from '@discava/core-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../init.js';
 import { myEnrolments } from './my-enrolments.js';
 
-// Per course: its record and outline. Per user: enrolments, progress and
+// Per course: its record and curriculum, from which its outline is built.
+// Per user: enrolments, progress and
 // completions.
-const { db, queries } = vi.hoisted(() => ({
+const { db, queries, inFlight, batchCalls } = vi.hoisted(() => ({
   db: {
     courses: {} as Record<string, any>,
     modules: {} as Record<string, any[]>,
@@ -18,7 +20,14 @@ const { db, queries } = vi.hoisted(() => ({
     enrolments: [] as any[],
     progress: [] as any[],
     completions: {} as Record<string, any[]>,
+    // Courses whose outline was never built.
+    noOutline: new Set<string>(),
+    // Keys the first batch get leaves unprocessed.
+    unprocessedOnce: [] as string[],
+    unprocessedAlways: [] as string[],
   },
+  inFlight: { now: 0, peak: 0 },
+  batchCalls: [] as { entity: string; keys: string[] }[],
   queries: [] as { entity: string; key: Record<string, unknown> }[],
 }));
 
@@ -27,11 +36,41 @@ const query = (entity: string, rows: (key: any) => any[]) => ({
     primary: (key: any) => ({
       go: vi.fn(async () => {
         queries.push({ entity, key });
+        inFlight.now++;
+        inFlight.peak = Math.max(inFlight.peak, inFlight.now);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        inFlight.now--;
         return { data: rows(key) };
       }),
     }),
   },
 });
+
+// ElectroDB's batch get: results unordered, some keys possibly unprocessed.
+const batchGet = (
+  entity: string,
+  read: (courseId: string) => any | undefined,
+) => {
+  let first = true;
+  return (keys: { courseId: string }[]) => ({
+    go: async () => {
+      batchCalls.push({ entity, keys: keys.map((k) => k.courseId) });
+      const held = new Set([
+        ...db.unprocessedAlways,
+        ...(first ? db.unprocessedOnce : []),
+      ]);
+      first = false;
+      return {
+        data: keys
+          .filter(({ courseId }) => !held.has(courseId))
+          .map(({ courseId }) => read(courseId))
+          .filter((record) => record !== undefined)
+          .reverse(),
+        unprocessed: keys.filter(({ courseId }) => held.has(courseId)),
+      };
+    },
+  });
+};
 
 vi.mock('@discava/core-table', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@discava/core-table')>()),
@@ -44,9 +83,21 @@ vi.mock('@discava/core-table', async (importOriginal) => ({
       },
       progress: query('progress', () => db.progress),
       course: {
-        get: ({ courseId }: { courseId: string }) => ({
-          go: async () => ({ data: db.courses[courseId] ?? null }),
-        }),
+        get: batchGet('course', (courseId) => db.courses[courseId]),
+      },
+      courseOutline: {
+        get: batchGet('courseOutline', (courseId) =>
+          db.courses[courseId] && !db.noOutline.has(courseId)
+            ? {
+                courseId,
+                modules: buildCourseOutline({
+                  modules: db.modules[courseId] ?? [],
+                  lessons: db.lessons[courseId] ?? [],
+                  contentItems: db.items[courseId] ?? [],
+                }),
+              }
+            : undefined,
+        ),
       },
       module: query('module', ({ courseId }) => db.modules[courseId] ?? []),
       lesson: query('lesson', ({ courseId }) => db.lessons[courseId] ?? []),
@@ -140,7 +191,13 @@ beforeEach(() => {
   }
   db.enrolments = [];
   db.progress = [];
+  db.noOutline = new Set();
+  db.unprocessedOnce = [];
+  db.unprocessedAlways = [];
   queries.length = 0;
+  batchCalls.length = 0;
+  inFlight.now = 0;
+  inFlight.peak = 0;
 });
 
 describe('course.myEnrolments', () => {
@@ -245,9 +302,9 @@ describe('course.myEnrolments', () => {
     await call();
 
     expect(queries.map((q) => q.entity)).not.toContain('itemCompletion');
-    // The student's progress, across their courses, in one query.
+    // The student's progress in the course, not across all their courses.
     expect(queries.filter((q) => q.entity === 'progress')).toEqual([
-      { entity: 'progress', key: { userId: USER_SUB } },
+      { entity: 'progress', key: { userId: USER_SUB, courseId: 'c1' } },
     ]);
   });
 
@@ -266,6 +323,90 @@ describe('course.myEnrolments', () => {
     expect(result.items).toHaveLength(1);
     expect(JSON.stringify(result)).not.toContain('order-secret');
     expect(result.items[0]).not.toHaveProperty('orderId');
+  });
+
+  it('gives a course with no outline no next lesson and no new items, and reads nothing more for it', async () => {
+    addCourse('c1');
+    enrol('c1');
+    completeLesson('c1-l1');
+    db.noOutline.add('c1');
+
+    const [course] = (await call()).items;
+
+    expect(course).toMatchObject({ nextLesson: null, newItemCount: 0 });
+    expect(queries.map((q) => q.entity)).not.toContain('itemCompletion');
+  });
+
+  it('still yields every card when the first batch get leaves keys unprocessed', async () => {
+    for (const id of ['c1', 'c2']) {
+      addCourse(id);
+      enrol(id);
+    }
+    db.unprocessedOnce = ['c2'];
+
+    const { items } = await call();
+
+    expect(items.map((item) => item.courseId).sort()).toEqual(['c1', 'c2']);
+    expect(items.every((item) => item.nextLesson !== null)).toBe(true);
+  });
+
+  it('fails the request when keys stay unprocessed', async () => {
+    addCourse('c1');
+    enrol('c1');
+    db.unprocessedAlways = ['c1'];
+
+    await expect(call()).rejects.toThrow();
+  });
+
+  it('puts results returned out of order on the right cards', async () => {
+    for (const id of ['c1', 'c2', 'c3']) {
+      addCourse(id);
+    }
+    enrol('c1', { lastActivityAt: '2026-10-03T00:00:00.000Z' });
+    enrol('c2', { lastActivityAt: '2026-10-02T00:00:00.000Z' });
+    enrol('c3', { lastActivityAt: '2026-10-01T00:00:00.000Z' });
+    completeLesson('c2-l1');
+
+    const { items } = await call();
+
+    expect(
+      items.map((i) => [i.courseId, i.title, i.nextLesson?.lessonId]),
+    ).toEqual([
+      ['c1', 'Course c1', 'c1-l1'],
+      ['c2', 'Course c2', 'c2-l2'],
+      ['c3', 'Course c3', 'c3-l1'],
+    ]);
+  });
+
+  it('never reads a module, lesson or content item', async () => {
+    addCourse('c1');
+    enrol('c1');
+    completeLesson('c1-l1');
+
+    await call();
+
+    expect(queries.map((q) => q.entity)).toEqual([
+      'progress',
+      'itemCompletion',
+    ]);
+    expect(batchCalls.map((c) => c.entity).sort()).toEqual([
+      'course',
+      'courseOutline',
+    ]);
+  });
+
+  it('completes 94 enrolments with at most 24 reads in flight (#1130)', async () => {
+    for (let i = 0; i < 94; i++) {
+      addCourse(`c${i}`);
+      enrol(`c${i}`);
+      completeLesson(`c${i}-l1`);
+    }
+
+    const { items } = await call();
+
+    expect(items).toHaveLength(94);
+    expect(inFlight.peak).toBeLessThanOrEqual(24);
+    expect(batchCalls.every((c) => c.keys.length <= 100)).toBe(true);
   });
 
   it('rejects unauthenticated callers', async () => {
