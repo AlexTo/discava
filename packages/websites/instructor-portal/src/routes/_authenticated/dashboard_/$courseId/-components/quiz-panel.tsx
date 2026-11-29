@@ -54,8 +54,12 @@ export function QuizPanel({
   return (
     <Card role="article" aria-label={quiz.title}>
       <CardHeader className="flex flex-row items-start justify-between gap-4">
-        <div>
-          <CardTitle className="text-base" role="heading" aria-level={3}>
+        <div className="min-w-0">
+          <CardTitle
+            className="text-base [overflow-wrap:anywhere]"
+            role="heading"
+            aria-level={3}
+          >
             {quiz.title}
           </CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
