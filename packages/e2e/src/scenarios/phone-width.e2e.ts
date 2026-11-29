@@ -1278,6 +1278,9 @@ test('the video questions panel on the dashboard fits a phone', async ({
   await instructor.instructor.course.publish.mutate({
     courseId: video.courseId,
   });
+  // The panel shows once someone is enrolled.
+  const student = await apiUser('Sam', ['student']);
+  await student.core.course.enrol.mutate({ courseId: video.courseId });
   expect(await waitForAnalytics()).toEqual([]);
 
   await page.goto(`${PORTALS.instructor}/dashboard/${video.courseId}`);
