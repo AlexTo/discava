@@ -60,6 +60,12 @@ export const uniqueName = (label: string) => `${label} ${uniqueSuffix()}`;
 export const longName = (label: string) =>
   `${uniqueName(label)} ${'w'.repeat(70)}`;
 
+// A first name of 40 characters in one word, for phone-width scenarios: it is
+// the longest that scenarios already sign up with (the form's username is
+// built from it), and it shows in the user menu and beside reviews.
+export const longGivenName = (label: string) =>
+  `${label}${'g'.repeat(40)}`.slice(0, 40);
+
 // Signs in on the local OIDC page, which the portal has just sent the page to,
 // and waits to be back on the portal.
 export const signIn = async (page: Page, user: User) => {

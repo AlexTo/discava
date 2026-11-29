@@ -39,7 +39,13 @@ import {
   searchTranscripts,
 } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/table-invariants.js';
-import { longName, newUser, signIn, uniqueName } from '../helpers/users.js';
+import {
+  longGivenName,
+  longName,
+  newUser,
+  signIn,
+  uniqueName,
+} from '../helpers/users.js';
 import {
   openVideoQuestions,
   setVideoQuestionsViaApi,
@@ -71,7 +77,7 @@ test('a lesson with long titles fits a phone', async ({ page }) => {
   );
 
   await openCourse(page, title);
-  await enrolAndLand(page, newUser('Pia', ['student']));
+  await enrolAndLand(page, newUser(longGivenName('Pia'), ['student']));
   const lessonHeading = page.getByRole('heading', {
     level: 2,
     name: lessonTitles[0],
@@ -178,7 +184,7 @@ test('search and the user menu work on a phone for an instructor-student', async
 
   await page.goto(PORTALS.student);
   await page.getByRole('link', { name: 'Sign in' }).click();
-  await signIn(page, newUser('Ines', ['instructor', 'student']));
+  await signIn(page, newUser(longGivenName('Ines'), ['instructor', 'student']));
   const menuButton = page.getByRole('button', { name: 'Open user menu' });
   await expect(menuButton).toBeVisible();
 
@@ -367,7 +373,7 @@ test('the caption languages card fits a phone and each checkbox is one target', 
   const title = longName('E2E phone caption course');
 
   await page.goto(`${PORTALS.instructor}/my-courses`);
-  await signIn(page, newUser('Tess', ['instructor']));
+  await signIn(page, newUser(longGivenName('Tess'), ['instructor']));
   await createCourse(page, {
     title,
     summary: `A course for a phone. ${'s'.repeat(70)}`,
@@ -431,7 +437,7 @@ test('transcript search results fit a phone, even for a 70-character word', asyn
   });
 
   await openCourse(page, title);
-  await enrol(page, newUser('Pia', ['student']));
+  await enrol(page, newUser(longGivenName('Pia'), ['student']));
 
   await test.step('the search box fits the top of the player', async () => {
     await expectNoSidewaysScroll(page);
@@ -509,7 +515,7 @@ test('a free preview lesson fits a phone and has its own title', async ({
 test('the grading queue on the instructor home page fits a phone with long names', async ({
   page,
 }) => {
-  const ivy = newUser('Ivy', ['instructor']);
+  const ivy = newUser(longGivenName('Ivy'), ['instructor']);
   const instructor = await apiUserFor(ivy);
   const tess = await apiUser('Tess', ['student']);
   const long = await createUploadAssignmentCourse(instructor, {
@@ -534,7 +540,7 @@ test('the grading queue on the instructor home page fits a phone with long names
 test('the submission review subtitle wraps a long assignment title', async ({
   page,
 }) => {
-  const ivy = newUser('Ivy', ['instructor']);
+  const ivy = newUser(longGivenName('Ivy'), ['instructor']);
   const instructor = await apiUserFor(ivy);
   const tess = await apiUser('Tess', ['student']);
   const assignmentTitle = 'y'.repeat(70);
@@ -560,7 +566,7 @@ test('the submission review subtitle wraps a long assignment title', async ({
 // the module, lesson and item rows is on screen, however long the titles, and
 // the lesson-item dialogs fit with their Save in reach.
 test('the course editor fits a phone', async ({ page }) => {
-  const iris = newUser('Iris', ['instructor', 'student']);
+  const iris = newUser(longGivenName('Iris'), ['instructor', 'student']);
   const instructor = await apiUserFor(iris);
   const api = instructor.instructor;
   const longWord = 'x'.repeat(70);
@@ -831,7 +837,7 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
   await connectLocalPayments();
 
   await page.goto(`${PORTALS.admin}/categories`);
-  await signIn(page, newUser('Cara', ['admin']));
+  await signIn(page, newUser(longGivenName('Cara'), ['admin']));
 
   await test.step('categories stack, with Rename and Archive on screen', async () => {
     const row = page.getByRole('row', { name: new RegExp(categoryName) });
@@ -952,7 +958,7 @@ test('the instructor pages fit a phone with long content', async ({
   browser,
 }) => {
   await connectLocalStripe();
-  const ivy = newUser('Ivy', ['instructor']);
+  const ivy = newUser(longGivenName('Ivy'), ['instructor']);
   const instructor = await apiUserFor(ivy);
   const longWord = 'w'.repeat(70);
   const title = `${uniqueName('E2E phone pages')} ${longWord}`;
@@ -1092,7 +1098,7 @@ test('the instructor pages fit a phone with long content', async ({
     .getByRole('dialog', { name: 'Sign in to buy' })
     .getByRole('link', { name: 'Continue to sign in' })
     .click();
-  await signIn(buyer, newUser('Sam', ['student']));
+  await signIn(buyer, newUser(longGivenName('Sam'), ['student']));
   await buyer.getByRole('button', { name: 'Buy now' }).click();
   await buyer.waitForURL(/\/stripe\/pay\//);
   await buyer.getByRole('button', { name: 'Pay', exact: true }).click();
