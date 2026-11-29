@@ -55,6 +55,7 @@ const addLessonWithItems = async (
   module: { courseId: string; moduleId: string },
   title: string,
   fileName = 'worksheet.pdf',
+  itemPrefix = title,
 ) => {
   const api = instructor.instructor;
   const { lessonId } = await api.lesson.create.mutate({ ...module, title });
@@ -75,7 +76,7 @@ const addLessonWithItems = async (
   const video = { ...lesson, contentItemId: target.contentItemId };
   await api.contentItem.createVideo.mutate({
     ...video,
-    title: `${title} video`,
+    title: `${itemPrefix} video`,
     objectKey: target.objectKey,
     mimeType: 'video/mp4',
   });
@@ -97,25 +98,25 @@ const addLessonWithItems = async (
   const file = { ...lesson, contentItemId: fileTarget.contentItemId };
   await api.contentItem.createFile.mutate({
     ...file,
-    title: `${title} worksheet`,
+    title: `${itemPrefix} worksheet`,
     objectKey: fileTarget.objectKey,
     fileName,
   });
 
   const { contentItemId: textId } = await api.contentItem.createText.mutate({
     ...lesson,
-    title: `${title} reading`,
-    body: textBody(`${title} text body`),
+    title: `${itemPrefix} reading`,
+    body: textBody(`${itemPrefix} text body`),
   });
   const { contentItemId: hiddenId } = await api.contentItem.createText.mutate({
     ...lesson,
-    title: `${title} hidden reading`,
+    title: `${itemPrefix} hidden reading`,
     body: textBody('Hidden text'),
   });
   await api.contentItem.hide.mutate({ ...lesson, contentItemId: hiddenId });
   const { contentItemId: quizId } = await api.contentItem.createQuiz.mutate({
     ...lesson,
-    title: `${title} quiz`,
+    title: `${itemPrefix} quiz`,
     questions: [
       {
         questionId: 'q1',
@@ -178,6 +179,7 @@ export const createFreePreviewCourseViaApi = async (
     module,
     openTitle,
     fileName,
+    'Open',
   );
   const locked = await addLessonWithItems(instructor, module, 'Locked');
   await api.lesson.setFreePreview.mutate({
