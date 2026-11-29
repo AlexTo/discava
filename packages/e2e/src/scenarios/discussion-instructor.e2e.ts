@@ -147,9 +147,10 @@ test.describe('lesson questions in the instructor portal', () => {
     await screenshot(page, 'prompt-answer-by-lesson');
   });
 
-  test("an instructor's prompt reaches a new learner", {
-    annotation: { type: 'known-focus-loss', description: '#1311' },
-  }, async ({ page, browser }) => {
+  test("an instructor's prompt reaches a new learner", async ({
+    page,
+    browser,
+  }) => {
     const course = uniqueName('E2E custom prompt');
     const custom = `Which part of ${course} will you try first?`;
     const defaultPrompt =

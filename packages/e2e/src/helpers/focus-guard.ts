@@ -4,8 +4,9 @@
  */
 import { type BrowserContext, test as base } from '@playwright/test';
 
-// Annotation type a scenario uses to opt out of a known case, with the issue
-// that tracks it as the description: { type: KNOWN_FOCUS_LOSS, description: '#1310' }.
+// Annotation type a scenario uses to opt out of a known case: the open issue
+// that tracks it, then the button names it excuses, as the description:
+// { type: KNOWN_FOCUS_LOSS, description: '#1310 Request refund, Leave course' }.
 export const KNOWN_FOCUS_LOSS = 'known-focus-loss';
 
 type FocusLoss = { action: string; element: string; url: string };
@@ -130,28 +131,39 @@ export const test = base.extend<{ focusGuard: void }>({
       if (testInfo.status !== testInfo.expectedStatus) {
         return;
       }
-      const known = testInfo.annotations.filter(
-        (annotation) => annotation.type === KNOWN_FOCUS_LOSS,
-      );
-      for (const annotation of known) {
-        if (!/#\d+/.test(annotation.description ?? '')) {
+      // Each annotation excuses only the actions it names, so a new loss in
+      // the same scenario still fails it.
+      const excused: string[] = [];
+      for (const annotation of testInfo.annotations) {
+        if (annotation.type !== KNOWN_FOCUS_LOSS) {
+          continue;
+        }
+        const [, actions] =
+          /^#\d+\s+(\S.*)$/.exec(annotation.description ?? '') ?? [];
+        if (!actions) {
           throw new Error(
-            `The ${KNOWN_FOCUS_LOSS} annotation must name its issue, e.g. { type: '${KNOWN_FOCUS_LOSS}', description: '#1310' }`,
+            `The ${KNOWN_FOCUS_LOSS} annotation must name its open issue and the actions it excuses, e.g. { type: '${KNOWN_FOCUS_LOSS}', description: '#1310 Request refund, Leave course' }`,
           );
         }
+        excused.push(
+          ...actions.split(',').map((action) => `"${action.trim()}"`),
+        );
       }
-      if (known.length > 0 || losses.length === 0) {
+      const unexcused = losses.filter(
+        (loss) => !excused.some((action) => loss.element.includes(action)),
+      );
+      if (unexcused.length === 0) {
         return;
       }
       const lines = [
         ...new Set(
-          losses.map(
+          unexcused.map(
             (loss) => `${loss.action} on ${loss.element} at ${loss.url}`,
           ),
         ),
       ];
       throw new Error(
-        `The scenario left focus on <body> after:\n${lines.map((line) => `  - ${line}`).join('\n')}\nMove focus somewhere sensible, or annotate the scenario with { type: '${KNOWN_FOCUS_LOSS}', description: '#<issue>' } while it is tracked.`,
+        `The scenario left focus on <body> after:\n${lines.map((line) => `  - ${line}`).join('\n')}\nMove focus somewhere sensible, or annotate the scenario with { type: '${KNOWN_FOCUS_LOSS}', description: '#<open issue> <action>' } while it is tracked.`,
       );
     },
     { auto: true },

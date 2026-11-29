@@ -228,9 +228,9 @@ test('an administrator uploads a logo and an icon, and visitors see them', async
   });
 });
 
-test('an administrator sets the platform name and share image, and visitors see them', {
-  annotation: { type: 'known-focus-loss', description: '#1312' },
-}, async ({ browser }) => {
+test('an administrator sets the platform name and share image, and visitors see them', async ({
+  browser,
+}) => {
   const page = await browser.newPage();
   const name = uniqueName('Acme Academy').slice(0, 50);
 

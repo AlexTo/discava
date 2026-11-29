@@ -18,7 +18,10 @@ import { newUser, signIn, uniqueName } from '../helpers/users.js';
 // A notification, from publish to the bell, the email and its unsubscribe
 // link (#279).
 test('a student is notified in the bell and by email, and switches the email off', {
-  annotation: { type: 'known-focus-loss', description: '#1310' },
+  annotation: {
+    type: 'known-focus-loss',
+    description: '#1310 Mark all as read',
+  },
 }, async ({ browser, page }) => {
   const student = newUser('Nola', ['student']);
   const bystander = newUser('Otto', ['student']);

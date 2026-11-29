@@ -38,9 +38,9 @@ import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 import { expectToPlay, THREE_SECOND_VIDEO } from '../helpers/video.js';
 
-test('an instructor chooses caption languages and every video gets them', {
-  annotation: { type: 'known-focus-loss', description: '#1311' },
-}, async ({ browser }) => {
+test('an instructor chooses caption languages and every video gets them', async ({
+  browser,
+}) => {
   const course = uniqueName('E2E caption languages course');
   const instructor = await browser.newPage();
   const student = await browser.newPage();
