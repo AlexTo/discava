@@ -1148,3 +1148,87 @@ test('the instructor pages fit a phone with long content', async ({
     await screenshot(page, 'earnings at phone width', { fullPage: true });
   });
 });
+
+// The Coupons page: its list rows, and the Create code and Edit limits dialogs.
+test('the Coupons page and its dialogs fit a phone', async ({ page }) => {
+  const title = uniqueName('E2E phone coupons');
+  const code = `P${Date.now().toString(36).toUpperCase()}`.slice(0, 12);
+  await connectLocalPayments();
+
+  await page.goto(`${PORTALS.instructor}/my-courses`);
+  await signIn(page, newUser('Cora', ['instructor']));
+  await createCourse(page, { title, summary: 'A course for a phone.' });
+  await page.getByLabel('Price', { exact: true }).fill('20');
+  await page.getByRole('button', { name: 'Save price' }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Coupons' }).click();
+  await expect(page.getByText('No codes yet')).toBeVisible();
+
+  await test.step('the empty page fits', async () => {
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(page.getByRole('button', { name: 'Create code' }));
+  });
+
+  await test.step('the Create code dialog fits, with its actions on screen', async () => {
+    await page.getByRole('button', { name: 'Create code' }).click();
+    const dialog = page.getByRole('dialog');
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Create' }));
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'coupons create dialog at phone width');
+    await dialog.getByLabel('Code (optional)').fill(code);
+    await dialog.getByLabel('Percent', { exact: true }).fill('10');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByText(code, { exact: true })).toBeVisible();
+  });
+
+  await test.step('a code row keeps its actions on screen', async () => {
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(page.getByRole('button', { name: `Delete ${code}` }));
+    await expectOnScreen(
+      page.getByRole('button', { name: `Edit limits for ${code}` }),
+    );
+    await screenshot(page, 'coupons list at phone width');
+  });
+
+  await test.step('the Edit limits dialog fits', async () => {
+    await page.getByRole('button', { name: `Edit limits for ${code}` }).click();
+    const dialog = page.getByRole('dialog');
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Save' }));
+    await screenshot(page, 'coupons edit limits at phone width');
+  });
+});
+
+// The issued certificates list stacks on a phone, with Revoke on screen.
+test('the issued certificates list and the Revoke dialog fit a phone', async ({
+  page,
+}) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const { courseTitle, learnerName } = await createRevokableCertificateViaApi(
+    'E2E phone issued certificates',
+    await apiUserFor(ivy),
+  );
+
+  await page.goto(`${PORTALS.instructor}/my-courses`);
+  await signIn(page, ivy);
+  await page.getByRole('link', { name: courseTitle }).first().click();
+  const row = page.getByRole('row', { name: new RegExp(learnerName) });
+  await expect(row).toBeVisible();
+
+  await test.step('the list stacks and Revoke is on screen', async () => {
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(row.getByRole('button', { name: /Revoke/ }));
+    await screenshot(page, 'issued certificates at phone width');
+  });
+
+  await test.step('the Revoke dialog fits', async () => {
+    await row.getByRole('button', { name: /Revoke/ }).click();
+    const dialog = page.getByRole('dialog');
+    await expectDialogFits(dialog);
+    await expectOnScreen(
+      dialog.getByRole('button', { name: 'Revoke certificate' }),
+    );
+    await screenshot(page, 'revoke dialog at phone width');
+  });
+});

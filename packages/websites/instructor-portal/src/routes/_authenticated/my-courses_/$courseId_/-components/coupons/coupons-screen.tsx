@@ -27,12 +27,17 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
   // The button that adds a code is replaced when the list gains its first
   // code or loses its last, so focus is sent to whichever one is on screen.
   const createRef = useRef<HTMLButtonElement>(null);
-  const [focusCreate, setFocusCreate] = useState(false);
+  // 'emptied': the last code was deleted and the list has redrawn.
+  // 'filled': a first code was made, so wait for the list to show it.
+  const [focusCreate, setFocusCreate] = useState<'emptied' | 'filled'>();
   const itemCount = couponsQuery.data?.items.length;
   useEffect(() => {
-    if (focusCreate && itemCount !== undefined) {
+    if (
+      (focusCreate === 'emptied' && itemCount !== undefined) ||
+      (focusCreate === 'filled' && itemCount)
+    ) {
       createRef.current?.focus();
-      setFocusCreate(false);
+      setFocusCreate(undefined);
     }
   }, [focusCreate, itemCount]);
 
@@ -104,7 +109,7 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
                   courseId={courseId}
                   coupon={coupon}
                   onChanged={setStatus}
-                  onListEmptied={() => setFocusCreate(true)}
+                  onListEmptied={() => setFocusCreate('emptied')}
                 />
               ))}
             </ul>
@@ -125,7 +130,7 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
           onCreated={(code) => {
             setStatus(`Created ${code}`);
             if (items.length === 0) {
-              setFocusCreate(true);
+              setFocusCreate('filled');
             }
           }}
         />
