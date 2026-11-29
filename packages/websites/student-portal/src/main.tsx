@@ -6,7 +6,10 @@ import CognitoAuth from '@discava/common-shadcn/components/cognito-auth';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { BrandProvider } from '@discava/common-web-utils/brand';
 import QueryClientProvider from '@discava/common-web-utils/query-client';
-import { retryQuery } from '@discava/common-web-utils/query-retry';
+import {
+  retryDelayQuery,
+  retryQuery,
+} from '@discava/common-web-utils/query-retry';
 import {
   RuntimeConfigProvider,
   useRuntimeConfig,
@@ -35,7 +38,9 @@ const App = () => {
 // the HTML: put it in the cache before the first render. Query keys don't
 // depend on the client, so this proxy's client is never called.
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: retryQuery } },
+  defaultOptions: {
+    queries: { retry: retryQuery, retryDelay: retryDelayQuery },
+  },
 });
 seedFromPageData(
   queryClient,
