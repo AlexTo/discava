@@ -259,7 +259,9 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   2. a takedown leaves enrolled learners read-only access, as an archive does;
   3. administrators review in the student portal's player, read-only;
   4. administrators aren't notified of submissions yet;
-  5. review is required on every stage by default, local development included.
+  5. review is required on every stage by default, local development included;
+  6. an administrator can't review a course they teach;
+  7. instructors can keep editing while a course waits, and approval publishes it as it is then.
   A changed answer is an amendment to this spec before the phase it affects is merged.
 
 ---
