@@ -444,9 +444,10 @@ test('a failed refund for a course the student now holds for free is shown to an
     await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
     await openCourse(student, title);
     await student.getByRole('button', { name: 'Enrol now' }).click();
-    await expect(
-      student.getByRole('heading', { name: "You're enrolled" }),
-    ).toBeVisible({ timeout: 30_000 });
+    await student.waitForURL(
+      /\/learn\/[0-9a-f-]+\/(lesson\/[0-9a-f-]+|home)$/,
+      { timeout: 30_000 },
+    );
   });
 
   await test.step('Stripe fails the refund, and the free enrolment keeps its access', async () => {
