@@ -182,9 +182,9 @@ Paths are relative to the repository root. All buttons are text only: no arrow i
   - `guides/getting-started.mdx` or the student-facing guide that describes enrolling, if one does: enrolling now opens the first lesson.
 
   Note in the PR that translations of the other locales are pending.
-- [ ] T031 **(human)** After Phase 4 is merged, rebuild the figures of existing courses so `activated` counts enrolments from before the change: locally for the courses you use (`pnpm nx run @discava/tooling-deploy:rebuild-analytics -- <courseId> ...`), and on `discava-development` after deploying (CONTRIBUTING.md, "Course analytics"). Confirm the table invariants report nothing for those courses afterwards.
+- [x] T031 **(human)** After Phase 4 is merged, rebuild the figures of existing courses so `activated` counts enrolments from before the change: locally for the courses you use (`pnpm nx run @discava/tooling-deploy:rebuild-analytics -- <courseId> ...`), and on `discava-development` after deploying (CONTRIBUTING.md, "Course analytics"). Confirm the table invariants report nothing for those courses afterwards.
 - [ ] T032 **(human)** Run [quickstart.md](./quickstart.md) "By hand" steps 1 to 17 against `pnpm dev`, saving screenshots to `tmp/screenshots/pr-<number>/`. In particular: a video in the first lesson is loaded and not playing (FR-004), Back after a purchase does not re-enter the lesson (FR-007), and with a screen reader the confirmation line is announced and focus is not moved to the prompt (FR-005, FR-010).
-- [ ] T033 **(human)** After deploying to `discava-development`, repeat quickstart steps 1, 5, 8, 9 and 15 there: Cognito sign-in and the real payment return are only exercised on a deployed stage.
+- [x] T033 **(human)** After deploying to `discava-development`, repeat quickstart steps 1, 5, 8, 9 and 15 there: Cognito sign-in and the real payment return are only exercised on a deployed stage.
 
 ---
 
