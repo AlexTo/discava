@@ -256,6 +256,7 @@ const perIpRateLimitRules = (
   operations: Record<Operations, { path: string }>,
   extraRoutes: readonly CoreApiExtraRoute[],
   { publicLimit, suggestLimit, mode }: CoreApiPerIpRateLimit,
+  responseHeaders: CfnWebACL.CustomHTTPHeaderProperty[],
 ): CfnWebACL.RuleProperty[] => {
   const slash = (path: string) => (path.startsWith('/') ? path : `/${path}`);
   const exact = [...PUBLIC]
@@ -300,12 +301,7 @@ const perIpRateLimitRules = (
               customResponse: {
                 responseCode: 429,
                 customResponseBodyKey: RATE_LIMITED_BODY_KEY,
-                responseHeaders: [
-                  {
-                    name: 'Retry-After',
-                    value: String(RATE_LIMIT_WINDOW_SECONDS / 5),
-                  },
-                ],
+                responseHeaders,
               },
             },
           }
@@ -339,6 +335,7 @@ export class CoreApi<
 > extends RestApi<Operations, TIntegrations> {
   private allowedOrigins: readonly string[] = ['*'];
   private readonly extraRoutes: readonly CoreApiExtraRoute[];
+  private readonly rateLimitHeaders: CfnWebACL.CustomHTTPHeaderProperty[];
 
   /**
    * Whether `op` is served by a function of its own (see
@@ -436,6 +433,14 @@ export class CoreApi<
     }: CoreApiProps<TIntegrations>,
   ) {
     const operations = routerToOperations(appRouter);
+    // The headers of WAF's 429, shared with the rules: `allowRateLimitResponseFrom`
+    // adds to it before synth.
+    const rateLimitHeaders: CfnWebACL.CustomHTTPHeaderProperty[] = [
+      {
+        name: 'Retry-After',
+        value: String(RATE_LIMIT_WINDOW_SECONDS / 5),
+      },
+    ];
     super(scope, id, {
       apiName: 'CoreApi',
       ...(domainName && certificate
@@ -495,6 +500,7 @@ export class CoreApi<
           operations,
           extraRoutes,
           publicPerIpRateLimit,
+          rateLimitHeaders,
         ),
         wafCustomResponseBodies: {
           [RATE_LIMITED_BODY_KEY]: {
@@ -506,6 +512,7 @@ export class CoreApi<
       ...props,
     });
     this.extraRoutes = extraRoutes;
+    this.rateLimitHeaders = rateLimitHeaders;
     for (const route of extraRoutes) this.addExtraRoute(route);
     Aspects.of(this).add(new AddCorsPreflightAspect(() => this.allowedOrigins));
   }
@@ -529,6 +536,22 @@ export class CoreApi<
         'Intentionally public route - see the extra route declared with public: true',
       );
     }
+  }
+
+  /**
+   * Lets a browser on `origin` read the 429 WAF answers over the per-IP limit.
+   * The Lambda adds CORS headers to its own responses, but WAF answers before
+   * it runs, so without these the browser hides the 429 from the page and
+   * shows a network error. WAF's headers are fixed, so this takes one origin:
+   * the student portal, where the public pages and the unsubscribe page live.
+   * A public call from another portal's origin still can't read the 429.
+   * Does nothing without `publicPerIpRateLimit`.
+   */
+  public allowRateLimitResponseFrom(origin: string) {
+    this.rateLimitHeaders.push(
+      { name: 'Access-Control-Allow-Origin', value: origin },
+      { name: 'Access-Control-Allow-Credentials', value: 'true' },
+    );
   }
 
   /**

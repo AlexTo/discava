@@ -377,6 +377,40 @@ describe('CoreApi per-IP rate limit', () => {
     });
   });
 
+  it('lets the student portal read the 429', () => {
+    const stack = new Stack(new App(), 'Stack', {
+      env: { account: '111122223333', region: 'ap-southeast-2' },
+    });
+    const api = new CoreApi(stack, 'CoreApi', {
+      integrations: { $router: mock() } as never,
+      identity: { userPool: new UserPool(stack, 'Pool') },
+      publicPerIpRateLimit: {
+        publicLimit: 10,
+        suggestLimit: 10,
+        mode: 'block',
+      },
+    });
+    api.allowRateLimitResponseFrom('https://learn.example.com');
+    for (const rule of rules(Template.fromStack(stack)).filter(
+      (r) => r.Priority >= 2,
+    )) {
+      expect(rule.Action).toMatchObject({
+        Block: {
+          CustomResponse: {
+            ResponseHeaders: [
+              { Name: 'Retry-After', Value: '60' },
+              {
+                Name: 'Access-Control-Allow-Origin',
+                Value: 'https://learn.example.com',
+              },
+              { Name: 'Access-Control-Allow-Credentials', Value: 'true' },
+            ],
+          },
+        },
+      });
+    }
+  });
+
   it('only counts in count mode', () => {
     for (const rule of rules(synthWaf('count')).filter(
       (r) => r.Priority >= 2,

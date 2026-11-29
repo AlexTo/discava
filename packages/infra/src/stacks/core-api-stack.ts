@@ -174,6 +174,9 @@ export class CoreApiStack extends Stack {
       mediaPipeline,
     );
 
+    this.coreApi.allowRateLimitResponseFrom(
+      studentPortalUrl.replace(/\/+$/, ''),
+    );
     this.coreApi.restrictCorsTo(
       ...portals,
       ...localPortalOrigins('instructor', 'student', 'admin'),
