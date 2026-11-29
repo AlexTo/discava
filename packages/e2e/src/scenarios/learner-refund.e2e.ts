@@ -551,9 +551,9 @@ test('a pending refund ends the enrolment', {
 // An operator refunds part of the order from the Stripe dashboard and Stripe
 // fails it. The order must not keep that amount, or the student's own refund
 // would come back short and could not be asked for again (#1283).
-test("a failed partial refund does not shorten the student's own refund", async ({
-  browser,
-}) => {
+test("a failed partial refund does not shorten the student's own refund", {
+  annotation: { type: 'known-focus-loss', description: '#1310' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E failed partial refund course');
   await connectLocalStripe();
 

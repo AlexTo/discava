@@ -107,6 +107,8 @@ export const publishCourse = async (page: Page) => {
     .getByRole('button', { name: 'Publish' })
     .click();
   await expect(page.getByText('Published', { exact: true })).toBeVisible();
+  // The Publish button is gone, so the course's heading takes focus.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 };
 
 // Adds a video item to the last lesson, uploading `file`. Its transcode runs

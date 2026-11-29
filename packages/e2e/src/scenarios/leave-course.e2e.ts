@@ -23,6 +23,7 @@ test('a student leaves a free course and enrols again', async ({ browser }) => {
       title,
       readings: ['Reading one'],
     });
+    await screenshot(instructor, 'published course with focus on its heading');
   });
 
   const student = await browser.newPage();
