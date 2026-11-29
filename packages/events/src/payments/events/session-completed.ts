@@ -25,12 +25,18 @@ const refund = async (
   if (!paymentIntentId) {
     throw new Error(`Order ${orderId} was paid with no payment intent`);
   }
-  await deps.withStripe((stripe) =>
-    stripe.refunds.create(
-      { payment_intent: paymentIntentId },
-      { idempotencyKey: `refund-${orderId}` },
-    ),
-  );
+  try {
+    await deps.withStripe((stripe) =>
+      stripe.refunds.create(
+        { payment_intent: paymentIntentId },
+        { idempotencyKey: `refund-${orderId}` },
+      ),
+    );
+  } catch (error) {
+    // The key expires after a day; a later repeat finds the money already back.
+    if ((error as { code?: string }).code === 'charge_already_refunded') return;
+    throw error;
+  }
 };
 
 // An order refunded because it couldn't be delivered, not at the student's request.

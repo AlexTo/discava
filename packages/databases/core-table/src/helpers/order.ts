@@ -528,8 +528,10 @@ export const expireOrder = async (
  * `pending` to `refunded` for an order whose payment can't be delivered. The
  * caller records this first and refunds in Stripe only when it returns true;
  * false means another writer moved the order first (so it may be settled).
- * Keeps `paidAt`, setting it from `now` if the order never got one. Releases the order's coupon redemption, since the
- * student got the money back and no enrolment.
+ * A transaction cancelled for any other reason (a conflict on the shared
+ * coupon item, throttling) throws, so the delivery is retried. Keeps `paidAt`,
+ * setting it from `now` if the order never got one. Releases the order's
+ * coupon redemption, since the student got the money back and no enrolment.
  */
 export const refundUndeliverable = async (
   coreTable: CoreTable,
@@ -561,7 +563,11 @@ export const refundUndeliverable = async (
         : []),
     ])
     .go();
-  return !canceled;
+  if (!canceled) return true;
+  // Cancelled: lost the race only if the order is no longer `pending`.
+  const after = await get(coreTable, order.orderId);
+  if (after && after.status !== 'pending') return false;
+  throw new Error('Could not refund the undeliverable order; try again');
 };
 
 /**

@@ -268,6 +268,17 @@ describe('checkout.session.completed', () => {
     expect(state.orders.get('o1')?.status).toBe('paid');
   });
 
+  it('treats a payment Stripe already refunded as refunded', async () => {
+    state.undeliverable = 'unavailable';
+    refunds.create.mockRejectedValueOnce(
+      Object.assign(new Error('already refunded'), {
+        code: 'charge_already_refunded',
+      }),
+    );
+    expect(await send(sessionEvent())).toEqual({ status: 200 });
+    expect(state.orders.get('o1')?.status).toBe('refunded');
+  });
+
   it('retries the refund when Stripe failed after the order was recorded', async () => {
     state.undeliverable = 'unavailable';
     refunds.create.mockRejectedValueOnce(new Error('stripe down'));

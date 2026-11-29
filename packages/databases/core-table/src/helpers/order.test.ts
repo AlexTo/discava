@@ -493,6 +493,30 @@ describe('expireOrder and refundUndeliverable', () => {
     },
   );
 
+  it('reports whether it won the pending write', async () => {
+    const { fake } = setup();
+    fake.put('order', order());
+    const args = [fake.coreTable, { orderId: 'order-1' }] as const;
+    expect(await refundUndeliverable(...args, 'duplicate', LATER)).toBe(true);
+    expect(await refundUndeliverable(...args, 'duplicate', LATER)).toBe(false);
+  });
+
+  it('throws, rather than reporting a lost race, when the cancellation is not the order', async () => {
+    const { fake } = setup();
+    // No coupon rows to release, so the transaction cancels with the order
+    // still pending.
+    fake.put('order', order({ couponCode: 'SPRING-20' }));
+    await expect(
+      refundUndeliverable(
+        fake.coreTable,
+        { orderId: 'order-1' },
+        'duplicate',
+        LATER,
+      ),
+    ).rejects.toThrow();
+    expect(fake.row('order', { orderId: 'order-1' })?.status).toBe('pending');
+  });
+
   it('keeps an existing paidAt and does nothing the second time', async () => {
     const { fake } = setup();
     fake.put('order', order({ paidAt: NOW }));
