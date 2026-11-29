@@ -9,7 +9,7 @@ All records are in the core table, through `@discava/core-table` (constitution V
 | `status` | `'draft' \| 'published' \| 'archived'` | Unchanged. No new value (R-1) |
 | `submittedForReviewAt` | ISO string, optional | **New.** Set by `submitCourseForReview`, removed by every transition out of the waiting state |
 | `takedown` | map, optional | **New.** `{ at: string, byUserId: string, byName: string, reason: string }`. Set by `takeDownCourse`, removed by `approveCourse` and `restoreTakenDownCourse` |
-| `publishedAt` | ISO string, optional | Unchanged meaning. Set by `publishCourse`, which approval calls, so approval sets it to the moment of approval |
+| `publishedAt` | ISO string, optional | Unchanged meaning: when the course was first open to learners. Set by `publishCourse` when absent, so a first approval sets it to the moment of approval. Kept when already set, so a taken-down course's approval or restore doesn't move it |
 
 Neither new attribute is part of any key or index. Both are written only by `helpers/course-review.ts`.
 
@@ -27,6 +27,8 @@ type CourseReviewState =
 ```
 
 A taken-down course that is resubmitted is `in_review` with `takedown` still set. The admin portal shows it as "Waiting for review (taken down)".
+
+Labels: `draft` is "Draft", `in_review` "Waiting for review", `published` "Published", `taken_down` "Taken down" and `archived` "Archived", in every portal and in the spec.
 
 ### State transitions
 
@@ -58,7 +60,7 @@ Append-only history of one course's review. Every attribute is `readOnly`, as on
 | `eventId` | string | UUIDv7 |
 | `occurredAt` | ISO string | |
 | `type` | `'submitted' \| 'withdrawn' \| 'approved' \| 'changes_requested' \| 'taken_down' \| 'restored' \| 'published'` | `published` is a direct publish with review off, or a backfill (R-10) |
-| `actorId` | string | Cognito `sub`; `'system'` for a backfill |
+| `actorId` | string | Cognito `sub`; `'system'` for a backfill or a seeded load course |
 | `actorName` | string | Display name when written, so the history reads the same after a rename |
 | `actorRole` | `'instructor' \| 'admin' \| 'system'` | |
 | `message` | string, optional | The feedback (`changes_requested`, required) or reason (`taken_down`, required), 1 to 5,000 characters. Plain text |
@@ -108,7 +110,7 @@ Each runs as one transaction from `helpers/course-review.ts`:
 | Restore | status `published`, remove `takedown` (and `submittedForReviewAt`) | `restored` | delete if present | `course_review.restored` × instructors | refresh |
 | Publish (review off) | as today | `published` | none | none | refresh |
 
-At most about 3 + 2 × (number of instructors) + publish's 3 checks items, well within DynamoDB's 100-item transaction limit. A course has a handful of instructors.
+At most about 6 + 3 × N items for N instructors: the course, the event, the queue entry and publish's 3 checks, plus one notification, its state and one `courseInstructor` refresh per instructor. That is well within DynamoDB's 100-item transaction limit, as a course has a handful of instructors.
 
 ## Invariants (new)
 
@@ -129,4 +131,5 @@ Snapshot additions in `invariants/snapshot.ts`: `courseReviewEvents`, `courseRev
 | `courseInstructor` | `courseUpdatedAt` refreshed by admin transitions | `instructor-course-updated-at` | None; covered by the moved helper |
 | `notification` | Four new types | The notification registry test (`notification-types.test.ts`) and existing notification invariants | Registry test extended with the four types |
 | `enrolment`, `order` | Read only, through today's `status` checks | Existing order and enrolment invariants | None: a takedown is an archive to them |
+| `lessonProgress`, enrolment progress | Edits to a taken-down course (now editable) trigger progress recalculation, as edits to a published course do (`progress-recalculation.ts:51-61`) | The progress invariants in `invariants/student-activity.ts` | None; tasks.md T031 tests that an edit to a taken-down course recalculates enrolled learners' progress and keeps those invariants |
 | `courseOutline`, search documents | React to `status` changes from the stream as today | `course-outline-matches-curriculum`; search reindex | None: outlines don't read status, and search already deletes a course that isn't `published` |

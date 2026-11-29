@@ -132,6 +132,8 @@ Discava is deployed by other people. A school running it for its own teachers ma
 - **A taken-down course with a learner mid-checkout**: handled as a course archived at that moment (User Story 3, scenario 7).
 - **A taken-down course in learners' My Learning, certificates and reviews**: it shows in My Learning as an archived course does today; enrolled learners keep their progress and certificates; existing reviews stay but can't be added to, and the course is not shown on the instructor's public profile.
 - **An instructor tries to get round a takedown** by archiving and restoring the course: restoring a taken-down course is refused; only an administrator's restore or approval brings it back.
+- **An archived course that was never published**: it can't be taken down; no learner can see it, and taking it down would let a restore publish it without review.
+- **A taken-down course with no visible content left**: restoring it is refused with the same message as publishing an empty course.
 - **An administrator opens a course's learner view without the review link** (for example a draft that isn't submitted): it is refused; only courses waiting for review, published, taken down or archived open for administrators.
 - **Feedback with formatting or links**: shown as plain text, never as markup; a link is shown but not made clickable in email.
 - **Very long feedback**: limited to 5,000 characters, with a counter.
@@ -153,7 +155,7 @@ Discava is deployed by other people. A school running it for its own teachers ma
 **Reviewing**
 
 - **FR-006**: Administrators MUST be able to list courses waiting for review, oldest submission first, with title, instructors, price, submission date and the last change since submission.
-- **FR-007**: Administrators MUST be able to open any course that is waiting for review, published, taken down or archived, and see everything a learner of that course would see, including every lesson's media, files and quizzes, without enrolling. Nothing they do there MUST be recorded as learner activity (progress, completions, quiz attempts, video positions, discussion posts, analytics).
+- **FR-007**: Administrators MUST be able to open any course that is waiting for review, published, taken down or archived, and see everything a learner of that course would see, including every lesson's media, files and quizzes, without enrolling. What they do there MUST NOT be recorded as learner activity (progress, completions, quiz attempts, video positions, discussion posts, analytics).
 - **FR-008**: Administrators MUST be able to approve a course waiting for review. Approval MUST publish it at that moment with the same checks and effects as publishing today.
 - **FR-009**: Administrators MUST be able to request changes on a course waiting for review, with feedback of 1 to 5,000 characters. The course MUST return to draft.
 - **FR-010**: Instructors MUST see the latest feedback, who sent it and when, in the course editor until they resubmit.
@@ -163,7 +165,7 @@ Discava is deployed by other people. A school running it for its own teachers ma
 **Taking down**
 
 - **FR-013**: Administrators MUST be able to list courses by state, page by page, and open any course from its link or ID.
-- **FR-014**: Administrators MUST be able to take down a published or archived course with a reason of 1 to 5,000 characters.
+- **FR-014**: Administrators MUST be able to take down a published course, or an archived one that was published before, with a reason of 1 to 5,000 characters. Restoring it MUST apply the same content check as publishing.
 - **FR-015**: A taken-down course MUST NOT appear in the catalogue, search, search suggestions, category pages, public course pages, instructor profiles or the sitemap, and MUST NOT be bought, enrolled in or previewed by anyone not already enrolled.
 - **FR-016**: Learners enrolled before a takedown MUST keep the read-only access they have to an archived course, with their progress and certificates.
 - **FR-017**: Instructors MUST NOT be able to publish, restore or unarchive a taken-down course themselves. They MUST be able to edit it and submit it for review.

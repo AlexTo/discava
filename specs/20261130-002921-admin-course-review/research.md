@@ -38,7 +38,14 @@ From them, one pure function `courseReviewState(course)` in core-table gives the
 
 ## R-2: Who writes the review state, and where the publish rule lives
 
-**Decision**: one core-table helper, `helpers/course-review.ts`, owns every review transition: `submitCourseForReview`, `withdrawCourseFromReview`, `approveCourse`, `requestCourseChanges`, `takeDownCourse` and `restoreTakenDownCourse`. instructor-api and admin-api call it and never write these attributes themselves. The checks and transaction that `publishCourse` runs today (`instructor-api/src/procedures/course.ts:158-271`) move into core-table as `publishCourseWrites` and `publishCourse`, which both the instructor's direct publish (review off) and `approveCourse` use. `refreshInstructorCourseUpdatedAt` (`instructor-api/src/helpers/course-access.ts:26-43`) moves into core-table too, because admin-api writes now patch `course`, and the invariant `instructor-course-updated-at` needs every course write to refresh it.
+**Decision**: one core-table helper, `helpers/course-review.ts`, owns every review transition: `submitCourseForReview`, `withdrawCourseFromReview`, `approveCourse`, `requestCourseChanges`, `takeDownCourse` and `restoreTakenDownCourse`. instructor-api and admin-api call it and never write these attributes themselves. The checks and transaction that `publishCourse` runs today (`instructor-api/src/procedures/course.ts:158-271`) move into core-table as `publishCourseWrites` and `publishCourse`, which the instructor's direct publish (review off), `approveCourse` and `restoreTakenDownCourse` all use. Two parameters generalise it:
+
+- `expectedStatus` (`'draft'` or `'archived'`): today's patch is conditioned on `status = 'draft'` (`course.ts:200-204`), but a resubmitted or restored taken-down course is `archived`.
+- `publishedAt` is kept when it is already set. It records when the course was first open to learners (`invariants/curriculum.ts:46-50`, `student-activity.ts:311-330`), and a takedown must not move it. Today's draft-only publish never has one, so its behaviour is unchanged.
+
+Callers append their own items after the publish items, so cancellation reasons are attributed by exact index, not by today's `failedAt(reasons, 1, reasons.length)` range (`course.ts:244`).
+
+core-table already has a private `refreshInstructorCourseUpdatedAt` that reads the course back after its write (`helpers/course-catalogue.ts:53-72`). The two are consolidated into one exported helper with a `*Writes` form that takes the course's new `updatedAt` explicitly (the course entity accepts it, `entities/course.ts:151-157`). `refreshInstructorCourseUpdatedAt` (`instructor-api/src/helpers/course-access.ts:26-43`) moves into core-table too, because admin-api writes now patch `course`, and the invariant `instructor-course-updated-at` needs every course write to refresh it.
 
 **Rationale**:
 
@@ -74,42 +81,48 @@ From them, one pure function `courseReviewState(course)` in core-table gives the
 |---|---|---|---|---|
 | Submit | instructor of the course | Draft; Taken down | Waiting; Taken down, resubmitted | `submittedForReviewAt` absent, status as expected, at least one visible item (as publish) |
 | Withdraw | instructor of the course | Waiting; Taken down, resubmitted | Draft; Taken down | `submittedForReviewAt` equals the value read |
-| Approve | admin, not an instructor of the course | Waiting; Taken down, resubmitted | Published | as Withdraw, plus publish's visible-item checks; clears `takedown` |
+| Approve | admin, not an instructor of the course | Waiting; Taken down, resubmitted | Published | as Withdraw, plus publish's visible-item checks (`expectedStatus` `draft` or `archived`); keeps an existing `publishedAt`; clears `takedown` |
 | Request changes | admin, not an instructor | Waiting; Taken down, resubmitted | Draft; Taken down | as Withdraw |
-| Take down | admin, not an instructor | Published; Archived (not taken down) | Taken down | `takedown` absent, status as read |
-| Restore | admin, not an instructor | Taken down (either) | Published | `takedown.at` equals the value read; clears `submittedForReviewAt` and the queue entry if set |
+| Take down | admin, not an instructor | Published; Archived with `publishedAt` (not taken down) | Taken down | `takedown` absent, `publishedAt` exists, status as read |
+| Restore | admin, not an instructor | Taken down (either) | Published | `takedown.at` equals the value read, plus publish's visible-item checks (`expectedStatus` `archived`); keeps `publishedAt`; clears `submittedForReviewAt` and the queue entry if set |
 | Publish (direct) | instructor of the course | Draft | Published | review **not** required, plus today's checks |
 
 Every transition writes one `courseReviewEvent`. Submit writes a queue entry, and anything leaving the waiting state deletes it. Decisions, takedowns and restores also write one notification per instructor (R-7). All of it happens in one transaction, with `refreshInstructorCourseUpdatedAt`'s writes.
 
 **Concurrency** (FR-012, spec Edge Cases): a transition is conditioned on the exact `submittedForReviewAt` or `takedown.at` it read. Two decisions, or a decision and a withdrawal, can't both apply. The loser's transaction is cancelled at the course's condition, and the helper reports `already_decided` (shown as "The course is no longer waiting for review"). This is the pattern of `publishCourse`'s cancellation handling (`course.ts:237-260`).
 
+`notificationWrites` conditions on each recipient's `notificationState` version (`helpers/notification.ts:120-163`), so an unrelated notification to an instructor can cancel a decision. A cancellation at a notification item is retried, re-reading the state, up to 3 times, as `publishNotification` does (`notification.ts:166-203`). Only a cancellation at the course's condition is `already_decided`. Reasons are attributed by index.
+
 **Instructor guards changed in instructor-api**:
 
-- `archiveCourse` (`course.ts:121-150`) is an unconditional patch today. It becomes conditional: refused while waiting for review (the instructor withdraws first, spec Edge Cases) and when taken down.
-- `restoreCourse` (`course.ts:273-310`) maps archived to `publishedAt ? published : draft`. It is refused when `takedown` is set. Otherwise an instructor could archive and restore a taken-down course straight back to published.
+- `archiveCourse` (`course.ts:121-150`) is an unconditional patch today. It becomes conditional, in the same PR that adds submitting (so the new invariants can't be broken from `main`): refused while waiting for review (the instructor withdraws first, spec Edge Cases), with `notExists(submittedForReviewAt)` in its condition. Later, it is also refused when taken down, with `notExists(takedown)`.
+- `restoreCourse` (`course.ts:273-310`) maps archived to `publishedAt ? published : draft`, conditioned only on `status = archived` (`course.ts:292`). It is refused when `takedown` is set, and its condition gains `notExists(takedown)`, so a takedown landing between the instructor's read and write can't be undone by the restore. Otherwise an instructor could archive and restore a taken-down course straight back to published.
 - `publishCourse` is refused with PRECONDITION_FAILED "Submit the course for review" when review is required (FR-001).
-- Editing a taken-down course is allowed (spec US3, scenario 5). `requireCourseNotArchived` (`curriculum-guards.ts:64`) and `activeCourseCheck` (`ancestor-writes.ts:75`) accept an archived course with `takedown` set; the portal's `readOnly` (`route.tsx:173-177`) becomes `archived && !takedown`.
+- Editing a taken-down course is allowed (spec US3, scenario 5). `requireCourseNotArchived` (`curriculum-guards.ts:64`) and `activeCourseCheck` (`ancestor-writes.ts:75`) accept an archived course with `takedown` set. In the portal, `readOnly` (`route.tsx:173-177`) becomes `archived && !takedown`, and so do the three other gates that block editing an archived course: `quiz-builder-dialog.tsx:65`, `video-questions-dialog.tsx:77` and `questions/-components/lessons.ts:47`.
+- **Learners' progress on an editable taken-down course.** Progress recalculation runs on any visibility change, whatever the course's status (`events/src/progress/progress-recalculation.ts:51-61`). An instructor's edit to a taken-down course can therefore change enrolled learners' progress while they can only read it. This is the same thing that happens when a published course is edited (live course editing), and recalculation keeps the progress invariants. It is accepted, and tested (tasks.md T031).
 
 ## R-5: How an administrator reads a course as a learner
 
 **Decision**: in the student portal's existing course player, with core-api granting administrators **read-only** access. A new core-api helper `requireLearnerOrReviewer(course, enrolment, user)` returns `'learner'` for an enrolled student (as `requireEnrolment` does today), or `'reviewer'` for a user in the `admin` group when the course is waiting for review, published, taken down or archived (FR-007). It is used only by the procedures that read content:
 
 - `course.view`;
+- two new signed-in reads for the landing page, `course.reviewLanding` (the output of `course.publicView`, `PublicViewCourseOutputSchema`, built by the same code without its `published` check) and `course.reviewPreviewVideoUrl` (as `course.previewVideoUrl`, in the same dedicated signing function). `course.publicView` and `previewVideoUrl` are public operations with no Cognito authorizer, so they never see who calls them, and stay closed to unpublished courses (`course.ts:218`);
 - `contentItem.videoUrl` and `contentItem.fileUrl` (the dedicated signing functions, `common/constructs/src/app/apis/core-api.ts:66-68`);
 - `quiz.view`;
-- `videoQuestion.view`;
+- `videoQuestion.view`: for a reviewer, in every reviewable state (today it returns nothing unless the course is `published`, `video-question.ts:137`, and `videoUrl`'s `questionCount` is 0 then, `content-item.ts:117-120`), shown as a learner sees them before answering;
 - `transcript.search`;
 - `announcement.list`;
 - `discussion.listQuestions` and `discussion.thread`, through `helpers/discussion-access.ts`.
 
-Every procedure that writes keeps `requireEnrolment`, so a reviewer is refused there. That covers `contentItem.complete` and `saveVideoPosition`, `quiz.submitAttempt`, `videoQuestion.answer`, `assignment.*`, the discussion writes, `course.enrol` and `dismissFirstLessonPrompt`. The learner's own reads (`course.myEnrolment`, `myLessonProgress`, `myItemCompletions`, `quiz.myAttempts`, `certificate.requirements`) are unchanged too, and return nothing for a reviewer.
+Several of these share their access helper with writes: `requireDiscussionAccess` serves every discussion procedure, ask, reply, vote, report, accept and removeOwn included (`discussion.ts:64-551`); `loadQuiz` serves `quiz.submitAttempt` (`quiz.ts:252`); `loadVideo` serves `videoQuestion.answer` (`video-question.ts:184`). Each gains an explicit `mode: 'read' | 'write'` parameter, defaulting to `'write'`, and only `'read'` accepts a reviewer. A write can't accept a reviewer by accident.
+
+Every write is refused to a reviewer exactly as to a user who isn't enrolled: `contentItem.complete` and `saveVideoPosition`, `quiz.submitAttempt`, `videoQuestion.answer`, `assignment.uploadUrl` and `submit`, every discussion write, `review.post`, `edit` and `delete`, `course.enrol`, `unenrol` and `dismissFirstLessonPrompt`, and `payment.checkout`. The learner's own reads are unchanged and **throw** for a reviewer (`requireEnrolment`, `enrolment.ts:48-57`): `course.myEnrolment`, `myLessonProgress`, `myItemCompletions`, `quiz.myAttempts`, `assignment.mySubmission`, `certificate.requirements`, `review.mine` and `payment.myOrder`. So the portal must not call them in reviewer mode.
 
 On the portal side:
 - `course.view` returns `viewer: 'learner' | 'reviewer'`.
-- In reviewer mode the course routes (`learn/$courseId/index.tsx`, `home.tsx`, `lesson/$lessonId.tsx`, `start.tsx`) don't ask for the learner's enrolment or progress. They don't send a reviewer to the enrol or first-lesson flow: `/learn/<id>` and `/start` open the course home.
+- In reviewer mode the course routes (`learn/$courseId/index.tsx`, `home.tsx`, `lesson/$lessonId.tsx`, `start.tsx`) don't make any of the learner's own queries above. `/learn/<id>` shows the landing page from `course.reviewLanding`, with the price, and "Start reviewing" in place of Enrol or Buy. `/start` opens the course home, never the first-lesson flow.
 - The player treats `reviewer` as read-only, exactly as it treats an archived course (`use-course-player.ts:265`), and shows a banner: "You're reviewing this course as an administrator. Nothing you do here is saved."
-- The admin portal links to `/learn/<courseId>/home` on the student portal, taken from the runtime config's portal URLs.
+- The admin portal links to `/learn/<courseId>` on the student portal (the landing page), taken from the runtime config's portal URLs (`portals.StudentPortal`).
 
 **Rationale**:
 
@@ -189,7 +202,7 @@ New, in `core-table/src/helpers/invariants/course-review.ts`:
    - `takedown` only on an `archived` course;
    - a waiting course has no `publishedAt` unless it was taken down.
 3. **`course-published-has-approval`**: every `published` course's latest publishing event (`approved`, `restored` or `published`) is later than its latest `taken_down`. This is SC-001.
-4. **`course-review-event-actor`**: `approved`, `changes_requested`, `taken_down` and `restored` events have `actorRole: 'admin'`, and the rest `actorRole: 'instructor'`.
+4. **`course-review-event-actor`**: `approved`, `changes_requested`, `taken_down` and `restored` events have `actorRole: 'admin'`. `submitted` and `withdrawn` have `instructor`. `published` has `instructor` or `system` (a backfill or a seeded load course).
 
 Each has a breaking test. The table snapshot gains `courseReviewEvents` and `courseReviewQueueEntries` (`invariants/snapshot.ts:62, 601`).
 
@@ -204,6 +217,14 @@ Each has a breaking test. The table snapshot gains `courseReviewEvents` and `cou
 - Request changes and Take down open a dialog with a required text area (1 to 5,000 characters, with a counter). Approve and Restore use a confirming dialog.
 - The nav gains "Courses" (`components/app-layout.tsx:14-20`).
 
-## R-12: Generators
+## R-12: Where instructors' course lists get the review state
+
+**Decision**: the lists that show a course's badge gain `reviewState` (the state only, never the feedback or takedown reason):
+- core-api `course.listByInstructor`, which My Courses and the instructor home use, and whose `CourseSchema` output strips unknown attributes (`core-api/src/schema/course.ts:13-26`);
+- instructor-api `analytics.courseSummaries`, which the dashboard uses.
+
+`listByInstructor` is open to any signed-in user, which is why only the state goes in it. The badge maps become exhaustive over the state (contracts/portals-ui.md).
+
+## R-13: Generators
 
 No new project or Lambda. The admin-api `course` router, core-table entities and helpers, the instructor-api procedures and the portal routes are code in existing projects, with no generator (constitution II). T001 confirms with the `nx-plugin-for-aws` MCP server that none applies.

@@ -12,7 +12,7 @@ What the existing code showed that the spec could not:
 
 1. **"Waiting" can stay a draft, and "taken down" can be an archive.** About 40 checks treat anything but `published` as invisible. The draft-only editing paths and the archived learner behaviour (read-only, on My Learning, refund of late checkouts) are exactly what the spec asks for. Two optional attributes on `course` carry the review state, with no new `status` value. A new value would have broken closed output enums and silent "Draft" fallbacks in at least ten places (R-1).
 2. **The instructor's restore is a bypass.** `restoreCourse` sends an archived course back to `published` whenever `publishedAt` is set, and `archiveCourse` works from any state. Both get guards (R-4).
-3. **The student player already renders everything a reviewer needs.** core-api already has the caller's groups. So reviewing is a read-only "reviewer" role on the read procedures, not a second course reader in the admin portal (R-5).
+3. **The student player already renders everything a reviewer needs.** core-api already has the caller's groups. So reviewing is a read-only "reviewer" role on the read procedures, not a second course reader in the admin portal (R-5). Several read procedures share an access helper with writes, so each helper gets an explicit read or write mode. The landing page is a public operation that can't see who calls it, so reviewers get their own signed-in read of it.
 4. **Administrators can't be listed.** They exist only as a Cognito group, and the notification settings page lists every type to every user. The spec was amended: administrators learn about waiting work from the admin home, and notifying them is a follow-up (R-7).
 5. **The e2e suite publishes in 39 files.** With review on locally, every publishing helper goes through review (R-9).
 
@@ -52,8 +52,8 @@ What the existing code showed that the spec could not:
 **Scale/Scope**:
 - two new entities, two new course attributes;
 - six core-table transitions, four notification types, four invariants;
-- five admin-api procedures, four instructor-api procedures (two changed, plus guards);
-- nine core-api read procedures opened to reviewers;
+- seven admin-api procedures; three new instructor-api procedures, and four changed (`view`, `publish`, `archive`, `restore`);
+- eleven core-api read procedures for reviewers (two of them new);
 - three admin portal screens, the instructor course editor, the student portal's reviewer mode;
 - one backfill script.
 
@@ -64,7 +64,7 @@ What the existing code showed that the spec could not:
 | Principle | Result | Notes |
 |-----------|--------|-------|
 | I. AWS-native, serverless | Pass | DynamoDB and the existing Lambdas. Nothing new outside AWS |
-| II. Generators first | Pass | No new project, Lambda or construct. Routers, entities, helpers, routes and a tooling script are code in existing projects. T001 confirms no generator applies (R-12) |
+| II. Generators first | Pass | No new project, Lambda or construct. Routers, entities, helpers, routes and a tooling script are code in existing projects. T001 confirms no generator applies (R-13) |
 | III. Everything runs locally | Pass | Review is required in local dev too (`LOCAL_COURSE_REVIEW`). The local OIDC server already has an administrator, Carol, so the admin flow and reviewer mode run under `pnpm dev`. Notifications and email use the existing local pipeline |
 | IV. Layered tests | Pass, planned | Unit tests for each transition, its conditions and races, the state function, the reviewer access helper (with a test that sorts every core-api procedure into reader or writer), the admin and instructor procedures and the portals. Four new invariants with breaking tests. A new e2e `course-review` scenario, an extended `phone-width`, and two concurrency tests. Every publishing e2e helper changes (R-9), and the task names the change. Impact check below |
 | V. Single-table via ElectroDB | Pass | Two new entities in the core table. Access patterns A1 to A8, keys only, no new index. One scan, in tooling (A7). Stream features: search indexing and the course outline react to `course` changes as today. Neither needs a registration change, because a takedown is a change to `archived`, which search already handles, and outlines don't read status |
@@ -134,7 +134,7 @@ packages/common/server-utils/src/               # course-review-settings.ts, loc
 packages/infra/src/stacks/                      # course-review-settings.ts; instructor-api stack addSetting
 packages/apis/instructor-api/src/               # course.ts, course-review.ts, curriculum guards, schema
 packages/apis/admin-api/src/                    # procedures/course.ts, schema/course.ts, router
-packages/apis/core-api/src/                     # helpers/course-access.ts; nine read procedures
+packages/apis/core-api/src/                     # helpers/course-access.ts; reviewer reads; listByInstructor reviewState
 packages/websites/instructor-portal/src/        # course editor, badges, My Courses tabs
 packages/websites/admin-portal/src/             # routes/courses/, home card, nav
 packages/websites/student-portal/src/           # reviewer mode in learn/$courseId routes

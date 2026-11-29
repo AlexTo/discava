@@ -59,8 +59,12 @@ Decisions, feedback and reasons on the instructor's own course (FR-022). Actor n
 
 ## `course.archive` and `course.restore` (mutations, changed)
 
-- `course.archive`: becomes conditional. `CONFLICT` "Withdraw the course from review before archiving it" when it is waiting. `PRECONDITION_FAILED` "An administrator took this course down" when it is taken down.
-- `course.restore`: `PRECONDITION_FAILED` "An administrator took this course down. Submit it for review to bring it back" when `takedown` is set.
+- `course.archive`: becomes conditional. `CONFLICT` "Withdraw the course from review before archiving it" when it is waiting, with `notExists(submittedForReviewAt)` in its condition. `PRECONDITION_FAILED` "An administrator took this course down" when it is taken down, with `notExists(takedown)`.
+- `course.restore`: `PRECONDITION_FAILED` "An administrator took this course down. Submit it for review to bring it back" when `takedown` is set, with `notExists(takedown)` in its condition, so a concurrent takedown wins.
+
+## Course lists (changed outputs)
+
+core-api `course.listByInstructor` and instructor-api `analytics.courseSummaries` gain `reviewState: CourseReviewStateSchema` per course: the state only, never feedback or a reason (research R-12).
 
 ## Curriculum writes on a taken-down course
 

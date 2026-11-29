@@ -70,8 +70,8 @@ An unknown course is `NOT_FOUND`.
 |---|---|---|---|
 | `course.approve` | `{ courseId }` | `in_review` | see below; `PRECONDITION_FAILED` "Add at least one visible content item before publishing the course" when the course has none |
 | `course.requestChanges` | `{ courseId, feedback: MessageSchema }` | `in_review` | see below |
-| `course.takeDown` | `{ courseId, reason: MessageSchema }` | `published`, `archived` | see below |
-| `course.restore` | `{ courseId }` | `taken_down`, or `in_review` with `takenDown` | see below |
+| `course.takeDown` | `{ courseId, reason: MessageSchema }` | `published`, or `archived` with `publishedAt` | see below; `PRECONDITION_FAILED` "Only a course that was published can be taken down" for an archived course never published |
+| `course.restore` | `{ courseId }` | `taken_down`, or `in_review` with `takenDown` | see below; `PRECONDITION_FAILED` "Add at least one visible content item before publishing the course" when the course has none |
 
 Each returns the course as `course.get` would.
 
