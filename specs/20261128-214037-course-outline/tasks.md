@@ -221,7 +221,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Goal**: the design pages describe how the feature works today.
 
-- [ ] T024 Update `docs/src/content/docs/en/design/progress-and-completion.mdx`, "Reading progress":
+- [x] T024 Update `docs/src/content/docs/en/design/progress-and-completion.mdx`, "Reading progress":
   - the outline: what it holds and where it lives;
   - how the `course-outline` feature keeps it current, the one-minute freshness, and what a card shows without one;
   - `myEnrolments`' paging, counts and reads;
@@ -229,8 +229,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the rebuild script.
 
   Add this spec to its "Spec" lines, and the design page to `spec.md`'s "Design page" line if it changed.
-- [ ] T025 [P] Add `course-outline` to the features table and diagram in `docs/src/content/docs/en/design/stream-event-router.mdx`: its queue, failure queue, filter, and what its handler skips.
-- [ ] T026 Run `pnpm nx affected --target build` and `pnpm nx run @discava/tooling-agent:validate-tasks`, tick every finished task in this file, and close #1272 from this PR.
+- [x] T025 [P] Add `course-outline` to the features table and diagram in `docs/src/content/docs/en/design/stream-event-router.mdx`: its queue, failure queue, filter, and what its handler skips.
+- [x] T026 Run `pnpm nx affected --target build` and `pnpm nx run @discava/tooling-agent:validate-tasks`, tick every finished task in this file, and close #1272 from this PR.
 
 ---
 
