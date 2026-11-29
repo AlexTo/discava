@@ -110,7 +110,7 @@ function RouteComponent() {
                 {initialsOf(profile.displayName)}
               </AvatarFallback>
             </Avatar>
-            <div className="min-w-0 max-w-2xl">
+            <div className="w-full min-w-0 max-w-2xl">
               <h1 className="text-balance break-words text-3xl font-bold tracking-tight">
                 {profile.displayName}
               </h1>
