@@ -252,6 +252,26 @@ export {
   normaliseLandingList,
 } from './helpers/course-landing.js';
 export {
+  buildCourseOutline,
+  COURSE_OUTLINE_MAX_BYTES,
+  type CourseOutline,
+  hasCompletedLesson,
+  type NextLesson,
+  newItemCountFrom,
+  nextLessonFrom,
+  type OutlineCurriculum,
+  type OutlineLesson,
+  type OutlineModule,
+  rebuildCourseOutline,
+} from './helpers/course-outline.js';
+export {
+  COURSE_OUTLINE_STREAM_FILTERS,
+  type CourseOutlineStreamRecord,
+  changesCourseOutline,
+  matchesCourseOutlineStreamFilters,
+  type ParsedStreamRecord,
+} from './helpers/course-outline-stream.js';
+export {
   CURRICULUM_ENTITIES,
   filterEffectivelyVisible,
   firstShownLesson,
@@ -311,6 +331,7 @@ export {
 } from './helpers/earnings-stream.js';
 export {
   type CancellationReasons,
+  CourseOutlineTooLargeError,
   cancellationReasons,
   failedAt,
   failedConditions,

@@ -14,6 +14,7 @@ import type { createCouponEntity } from '../../entities/coupon.js';
 import type { createCouponRedemptionEntity } from '../../entities/coupon-redemption.js';
 import type { createCourseEntity } from '../../entities/course.js';
 import type { createCourseInstructorEntity } from '../../entities/course-instructor.js';
+import type { createCourseOutlineEntity } from '../../entities/course-outline.js';
 import type { createCoursePreviewEntity } from '../../entities/course-preview.js';
 import type { createCourseRatingEntity } from '../../entities/course-rating.js';
 import type { createCourseStatsEntity } from '../../entities/course-stats.js';
@@ -82,6 +83,7 @@ export interface TableSnapshot {
     Item<typeof createModuleEntity>,
     | 'courseId'
     | 'moduleId'
+    | 'title'
     | 'order'
     | 'visibility'
     | 'archivedAt'
@@ -93,6 +95,7 @@ export interface TableSnapshot {
     | 'courseId'
     | 'moduleId'
     | 'lessonId'
+    | 'title'
     | 'kind'
     | 'freePreview'
     | 'order'
@@ -131,6 +134,10 @@ export interface TableSnapshot {
     | 'questions'
     | 'answerKey'
     | 'quizVersion'
+  >[];
+  courseOutlines: Pick<
+    Item<typeof createCourseOutlineEntity>,
+    'courseId' | 'modules'
   >[];
   coursePreviews: Pick<
     Item<typeof createCoursePreviewEntity>,
@@ -595,6 +602,7 @@ export const SNAPSHOT_ENTITIES = {
   modules: 'module',
   lessons: 'lesson',
   contentItems: 'contentItem',
+  courseOutlines: 'courseOutline',
   coursePreviews: 'coursePreview',
   courseInstructors: 'courseInstructor',
   enrolments: 'enrolment',

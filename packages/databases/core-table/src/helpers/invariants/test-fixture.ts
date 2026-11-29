@@ -11,6 +11,7 @@ import {
   funnelContributions,
   sumContributions,
 } from '../analytics-contributions.js';
+import { buildCourseOutline } from '../course-outline.js';
 import type { InvariantName } from './index.js';
 import { checkTableInvariants as checkAllInvariants } from './index.js';
 import type { TableSnapshot } from './snapshot.js';
@@ -34,6 +35,18 @@ export const checkTableInvariants = (snapshot: TableSnapshot) => {
   );
   return checkAllInvariants({
     ...snapshot,
+    // Rebuilt from the table being checked, so a test that edits the
+    // curriculum doesn't also trip the outline's rule.
+    courseOutlines: snapshot.courses.map(({ courseId }) => ({
+      courseId,
+      modules: buildCourseOutline({
+        modules: snapshot.modules.filter((r) => r.courseId === courseId),
+        lessons: snapshot.lessons.filter((r) => r.courseId === courseId),
+        contentItems: snapshot.contentItems.filter(
+          (r) => r.courseId === courseId,
+        ),
+      }),
+    })),
     courseStats: items
       .filter(({ kind }) => kind === 'courseStats')
       .map(({ courseId, counters }) => ({
@@ -74,7 +87,7 @@ export const prefix = 'courses/c1/modules/m1/lessons/l1/content-items';
 // (on their second attempt), and answered a question on the video without
 // marking it done, but not the file: two of four items, so 50% and the lesson
 // in progress. Items are in order: text, quiz, video, file.
-export const consistentTable = (): TableSnapshot => ({
+const tableWithoutOutlines = (): TableSnapshot => ({
   courses: [
     {
       courseId: 'c1',
@@ -87,8 +100,18 @@ export const consistentTable = (): TableSnapshot => ({
       certificateCriteria: { version: 1, requireQuizPass: false },
     },
   ],
-  modules: [{ ...ids, ...shown, order: 1, lastChildOrder: 1 }],
-  lessons: [{ ...ids, ...shown, kind: 'lesson', order: 1, lastChildOrder: 4 }],
+  modules: [{ ...ids, ...shown, title: 'Module', order: 1, lastChildOrder: 1 }],
+  lessons: [
+    {
+      ...ids,
+      ...shown,
+      title: 'Lesson',
+      kind: 'lesson',
+      order: 1,
+      lastChildOrder: 4,
+    },
+  ],
+  courseOutlines: [],
   coursePreviews: [],
   contentItems: [
     {
@@ -323,6 +346,17 @@ export const consistentTable = (): TableSnapshot => ({
   earningOrders: [],
   payouts: [],
 });
+
+export const consistentTable = (): TableSnapshot => {
+  const table = tableWithoutOutlines();
+  return {
+    ...table,
+    courseOutlines: table.courses.map(({ courseId }) => ({
+      courseId,
+      modules: buildCourseOutline(table),
+    })),
+  };
+};
 
 // The helpers a topic's tests share, working on whichever table the test file
 // holds (`getTable()` is read each time, since a test may replace it).

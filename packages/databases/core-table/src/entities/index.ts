@@ -14,6 +14,7 @@ export { createCouponEntity } from './coupon.js';
 export { createCouponRedemptionEntity } from './coupon-redemption.js';
 export { createCourseEntity } from './course.js';
 export { createCourseInstructorEntity } from './course-instructor.js';
+export { createCourseOutlineEntity } from './course-outline.js';
 export { createCoursePreviewEntity } from './course-preview.js';
 export { createCourseRatingEntity } from './course-rating.js';
 export { createCourseStatsEntity } from './course-stats.js';
