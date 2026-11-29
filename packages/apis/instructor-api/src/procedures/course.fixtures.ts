@@ -130,8 +130,11 @@ export const conditionOf = () => {
     op: Record<string, (...args: string[]) => string>,
   ) => string;
   return condition(
-    { status: 'status' },
-    { eq: (attribute, value) => `${attribute} = ${value}` },
+    { status: 'status', submittedForReviewAt: 'submittedForReviewAt' },
+    {
+      eq: (attribute, value) => `${attribute} = ${value}`,
+      notExists: (attribute) => `attribute_not_exists(${attribute})`,
+    },
   );
 };
 

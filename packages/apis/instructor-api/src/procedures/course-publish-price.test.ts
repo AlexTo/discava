@@ -156,9 +156,11 @@ describe('publishCourse', () => {
       status: 'published',
       publishedAt: expect.any(String),
     });
-    // Only a draft may be published, even if the course changes between the
-    // read and the write.
-    expect(conditionOf()).toBe('status = draft');
+    // Only a draft that isn't waiting for review may be published, even if
+    // the course changes between the read and the write.
+    expect(conditionOf()).toBe(
+      'status = draft AND attribute_not_exists(submittedForReviewAt)',
+    );
     expect(result).toMatchObject({ status: 'published' });
   });
 
