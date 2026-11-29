@@ -55,10 +55,10 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - hidden or archived modules, lessons and items left out, and the descendants of a hidden module left out;
   - a visible lesson with no visible items kept;
   - an empty curriculum gives `[]`;
-  - `moduleIndex` counts visible modules only;
+  - `moduleIndex` counts visible modules only, including a visible module whose lessons are all hidden (kept with `lessons: []`), as `my-enrolments.ts:101-110` does today;
   - `nextLessonFrom` returns null when every lesson is completed;
   - `newItemCountFrom` ignores completions of now-hidden items;
-  - **parity**: for 200 generated curricula and completion sets (seeded random), `nextLessonFrom` and `newItemCountFrom` on the built outline equal the algorithm in today's `my-enrolments.ts:96-134`, copied into the test as the oracle (spec SC-003).
+  - **parity**: for 200 generated curricula and completion sets (seeded random), `nextLessonFrom` and `newItemCountFrom` on the built outline equal the algorithm in today's `my-enrolments.ts:96-134`, copied into the test as the oracle (spec SC-003). The generator must produce visible modules with only hidden lessons, visible lessons with no visible items, and completions of hidden items.
 - [ ] T004 Test first, then add `rebuildCourseOutline(coreTable, courseId, { now })` to `packages/databases/core-table/src/helpers/course-outline.ts` and `CourseOutlineTooLargeError` to `helpers/errors.ts`, per research R-3 and R-4. The function:
   1. reads the course and its modules, lessons and items (consistent, all pages, projected to `moduleId`, `lessonId`, `contentItemId`, `title`, `order`, `visibility`, `archivedAt`);
   2. builds the outline;
@@ -74,7 +74,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - a missing course deletes the outline;
   - a generated course of 1,500 lessons with 200-character titles throws the size error;
   - the spec's large course (20 modules, 100 lessons, 500 items, 200-character titles) stays under 60 KB;
-  - only the five curriculum and outline reads are made, all with consistent reads.
+  - only the five curriculum and outline reads are made, all with consistent reads, and no enrolment or student record is read, so the work doesn't grow with enrolments (spec FR-009).
 - [ ] T005 Test first, then add the invariant `course-outline-matches-curriculum` in `packages/databases/core-table/src/helpers/invariants/course-outline.ts` per research R-8 and data-model.md. Add `courseOutlines` to `TableSnapshot` and `SNAPSHOT_ENTITIES` in `snapshot.ts`, and the check to `CHECKS` in `index.ts`. Breaking tests in `course-outline.test.ts`, each from `consistentTable()`:
   - a course with no outline;
   - two outlines for one course;
@@ -84,7 +84,9 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - one with two lessons in the wrong order;
   - one with a stale lesson title.
 
-  Also show that an empty table, and a course with an empty curriculum and `modules: []`, pass. Make `consistentTable()` and the existing invariant fixtures add the matching outline to every course they build, so every existing invariant test still passes unchanged. Then run `entity-writers` and commit the regenerated `entity-writers.json`.
+  Also show that an empty table, and a course with an empty curriculum and `modules: []`, pass.
+
+  The existing invariant tests compare the exact list of reported rules and edit the curriculum (for example `invariants/curriculum.test.ts:118-150`). So make the fixture's `checkTableInvariants` (`invariants/test-fixture.ts`) rebuild `courseOutlines` with `buildCourseOutline` from the table being checked before it runs the checks, as the analytics checks' fixture does for their aggregates. Every existing invariant test then passes unchanged. Write the new rule's breaking tests against the real `checkAllInvariants` on a table whose outlines are set by hand. Name this fixture change in the PR description. Then run `entity-writers` and commit the regenerated `entity-writers.json`.
 
 ---
 
@@ -99,33 +101,41 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 - [ ] T006 [US2] Test first, then add `packages/databases/core-table/src/helpers/course-outline-stream.ts`, per research R-5:
   - `COURSE_OUTLINE_STREAM_FILTERS`: INSERT, MODIFY and REMOVE of `module`, `lesson` and `contentItem`; INSERT of `course`;
   - `matchesCourseOutlineStreamFilters`;
-  - `changesCourseOutline(record)`: true for an INSERT or REMOVE, and for a MODIFY whose old and new images differ in `visibility`, `archivedAt` or `order`, or in `title` for a module or lesson.
+  - `changesCourseOutline(record)`, taking the record as the feature's handler receives it: the parsed stream record with `NewImage` and `OldImage` unmarshalled to plain values, as `progress-recalculation.ts:52-63` reads them. It returns:
+    - true for an INSERT or REMOVE of a `course`;
+    - true for an INSERT or REMOVE of a module, lesson or item that was shown (`visibility === 'visible'` and no `archivedAt`), and false for one that wasn't (new records in a published course start hidden, `instructor-api/src/helpers/curriculum-guards.ts:21-26`);
+    - for a MODIFY, true when the old and new values differ in `visibility`, `archivedAt` or `order`, or in `title` for a module or lesson. Values are compared, never references.
 
   Register `course-outline` in `STREAM_FEATURES` in `stream-features.ts` (handler `course-outline`, batch `{ maxRecords: 100, windowSeconds: 5 }`, `maxReceiveCount: 5`, `maxConcurrency: 2`) and its matcher in `MATCHERS`. Tests in `course-outline-stream.test.ts` and `stream-features.test.ts`:
   - each filtered record reaches `course-outline`;
   - a `course` MODIFY doesn't;
   - an item MODIFY changing only `body`, `captionTracks` or `studentActivityCount` makes `changesCourseOutline` false;
+  - a lesson MODIFY changing only `order` (1 to 2), and one removing `archivedAt`, make it true;
+  - an INSERT of a hidden lesson makes it false, and of a visible one true;
   - a `courseOutline` INSERT, MODIFY or REMOVE reaches no feature at all.
-- [ ] T007 [US2] Test first, then add the handler `packages/events/src/learning/course-outline.ts` with the generator (T001): for an SQS batch of stream records, keep those for which `changesCourseOutline` is true, collect their distinct `courseId`s, and run `rebuildCourseOutline` for each. If any rebuild fails, report the failed messages as `batchItemFailures`, as `progress-recalculation` does, so only those courses' messages retry. Add it to `packages/events/src/router/handlers.ts` and `rolldown.config.ts`, and add `packages/events/src/local/course-outline-feature.test.ts` asserting that the local runner routes a lesson MODIFY to it. Tests:
+- [ ] T007 [US2] Test first, then add the handler `packages/events/src/learning/course-outline.ts` with the generator (T001): for an SQS batch of stream records, keep those for which `changesCourseOutline` is true, collect their distinct `courseId`s, and run `rebuildCourseOutline` for each. If any rebuild fails, finish the others and then throw, so the whole batch is retried, as `progress-recalculation` does (`progress-recalculation.ts:209-233`). Handlers receive parsed stream records, not SQS message IDs (`events/src/router/sqs-stream-records.ts`), and the local runner deletes every message when a handler returns (`events/src/local/feature-runner.ts:95-123`), so partial-failure responses aren't available. Rebuilds are idempotent, so retrying a whole batch is safe. Add it to `packages/events/src/router/handlers.ts` and `rolldown.config.ts`, and add `packages/events/src/local/course-outline-feature.test.ts` asserting that the local runner routes a lesson MODIFY to it. Tests:
   - five records for two courses rebuild each course once;
   - a batch of non-structural changes rebuilds nothing;
-  - one course's failure reports only its messages;
-  - `CourseOutlineTooLargeError` is reported as a failure.
-- [ ] T008 [US2] Test first, then add `createCourseOutlineLambda(coreTable)` to `packages/infra/src/stacks/stream-router-stack.ts` and the `'course-outline'` entry in its handlers map: read and write on the core table only, the StreamRouter's queue, failure queue and alarm, as `transcript-indexing` gets. Extend the stack test: the function, its event source mapping with `maxConcurrency` 2, the failure queue and its alarm exist, and the function's policy grants no other table or bucket. Run `synth` and checkov.
-- [ ] T009 [P] [US2] Test first, then add `packages/tooling/deploy/src/learning/rebuild-course-outlines.ts` and its `rebuild-course-outlines` target in `packages/tooling/deploy/project.json`, per research R-9. It works like `rebuild-analytics`: given course IDs, it rebuilds those; with none, it scans the `course` entity (tooling only) and rebuilds each, 5 at a time, printing `[rebuild-course-outlines] Rebuilt <courseId>` and a final count. It targets local data unless `DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME` is set. Tests for its argument parsing (`args.test.ts`), and for the loop over a fake table: every course is rebuilt once, and one course failing is reported and doesn't stop the rest. The process exits non-zero if any course failed.
+  - one course's failure still rebuilds the others, then rejects the batch;
+  - `CourseOutlineTooLargeError` rejects the batch.
+- [ ] T008 [US2] Test first, then add `createCourseOutlineLambda(coreTable)` to `packages/infra/src/stacks/stream-router-stack.ts` and the `'course-outline'` entry in its handlers map: following `createAnalyticsUpdateLambda` (`grantReadWriteData` on the core table and `bindSettings`), with the StreamRouter's queue, failure queue and alarm. Extend the stack test: the function, its event source mapping with `maxConcurrency` 2, the failure queue and its alarm exist, and the function's policy grants no other table or bucket. Run `synth` and checkov.
+- [ ] T009 [P] [US2] Test first, then add `packages/tooling/deploy/src/learning/rebuild-course-outlines.ts` and its `rebuild-course-outlines` target in `packages/tooling/deploy/project.json`, per research R-9. It works like `rebuild-analytics`: given course IDs, it rebuilds those; with none, it scans the `course` entity (tooling only) and rebuilds each, 5 at a time, printing `[rebuild-course-outlines] Rebuilt <courseId>` and a final count. It targets local data unless `DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME` is set. Tests for its argument parsing (`args.test.ts`), and for the loop over a fake table: every course is rebuilt once, and one course failing is reported and doesn't stop the rest. The process exits non-zero if any course failed. In the same PR, add the script to DEVELOPMENT.md's "Running Discava Locally" beside `rebuild-analytics`, and add the upgrade step to `docs/src/content/docs/en/deploy/from-your-machine.mdx` beside `reindex-transcripts`: after deploying this version to a stage that already has courses, run it once with the stage's table, and say what a card without an outline shows until then.
 - [ ] T010 [US2] Test first, then change `packages/apis/core-api/src/procedures/my-enrolments.ts` to build cards from outlines, keeping its input and output unchanged:
   - read the enrolments;
-  - batch-get the courses and outlines (`course.get([...])`, `courseOutline.get([...])`, in chunks of at most 100 keys);
+  - batch-get the courses and outlines (`course.get([...])`, `courseOutline.get([...])`, in chunks of at most 100 keys). Nothing in the repo uses ElectroDB's batch get yet: match results to cards by `courseId`, not by position; retry the `unprocessed` keys it returns up to 3 times with backoff; and throw if any remain, so no card silently loses its course or outline. Put this in a small helper beside the procedure;
   - per course, `progress.query.primary({ userId, courseId })`, plus `itemCompletion` only when `hasCompletedLesson`, with at most 24 courses at a time;
   - fill `nextLesson` and `newItemCount` with `nextLessonFrom` and `newItemCountFrom`.
 
   A missing outline gives `nextLesson: null` and `newItemCount: 0`. Update `my-enrolments.test.ts`. Its existing cases keep their expected outputs, and their fake table gains outlines built with `buildCourseOutline` from the same curriculum, so the outputs must not change. Add cases:
   - a missing outline;
+  - a batch get whose first call returns some keys as `unprocessed` still yields every card, and keys that stay unprocessed fail the request;
+  - results returned out of order land on the right cards;
   - no `module`, `lesson` or `contentItem` query is ever made;
   - 94 enrolments complete with at most 24 reads in flight at once (the #1130 case).
-- [ ] T011 [US2] Extend `packages/e2e/src/scenarios/my-learning.e2e.ts` (read `packages/e2e/README.md` first) with a learner who completed lessons 1 and 2 of a course. As the instructor, publish a new lesson between lessons 2 and 3, rename the next lesson's module, then hide the next lesson. After each change, reload My Learning until the card shows it, within 60 s, polling and never with a fixed sleep. Then, with the course completed, add two items to a completed lesson and wait for "2 new items" and "See what's new". Add `screenshot()` of the card after each change.
-- [ ] T012 [P] [US2] Add `packages/e2e/src/concurrency/course-outline.e2e.ts`: two instructors of one course, at the same moment, publish two new lessons and reorder the existing ones. After the stream settles, the invariant fixture passes (outline matches curriculum) and the learner's card names the lesson that is next in the final order (spec FR-011).
+- [ ] T011 [US2] Extend `packages/e2e/src/scenarios/my-learning.e2e.ts` (read `packages/e2e/README.md` first) with a learner who completed lessons 1 and 2 of a course. As the instructor, create a new lesson (it is appended at the end and starts hidden in a published course), publish it, and reorder it to sit between lessons 2 and 3. Then rename the next lesson's module, then hide the next lesson. After each change, reload My Learning until the card shows it, within 60 s, polling and never with a fixed sleep. Then, with the course completed, create two items in a completed lesson and publish them, and wait for "2 new items" and "See what's new". Add `screenshot()` of the card after each change.
+- [ ] T012 [P] [US2] Add `packages/e2e/src/concurrency/course-outline.e2e.ts`: two instructors of one course (the second added with the e2e helper `addCourseInstructor`, `e2e/src/helpers/api.ts`), at the same moment, publish two new lessons and reorder the existing ones. After the stream settles, the invariant fixture passes (outline matches curriculum) and the learner's card names the lesson that is next in the final order (spec FR-011).
 - [ ] T013 [US2] (human) Run quickstart.md "Local stack" steps 1 to 4 on a local stack and record the result in the PR.
+- [ ] T027 [US2] (human) Once the Phases 1 to 3 PR is deployed to `discava-development`, run `rebuild-course-outlines` against the stage's table (quickstart.md "Deployed stage" step 1). Until then the stage's cards show no next lesson.
 
 ---
 
@@ -171,11 +181,11 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - a failed page keeps earlier cards and retries;
   - the Completed tab doesn't load until opened.
 - [ ] T018 [US1] Update `packages/e2e/src/scenarios/router.e2e.ts` and `router-failure.e2e.ts` to call `course.myEnrolments` with the new input (`{ status: 'active' }`, or `'completed'` where they read a completed enrolment) and read `items` as before. No assertion changes. Name this in the PR description.
-- [ ] T019 [US1] Add `packages/e2e/src/scenarios/my-learning-paging.e2e.ts` (read `packages/e2e/README.md` first). A new instructor publishes 13 one-lesson courses through the API helpers, and a new learner enrols in all 13, completing the lesson of one. Then:
-  - My Learning shows "In progress (12)", "Completed (1)" and 12 cards with "Show more";
-  - choosing it shows the 13th card once, and the button goes away;
+- [ ] T019 [US1] Add `packages/e2e/src/scenarios/my-learning-paging.e2e.ts` (read `packages/e2e/README.md` first). A new instructor publishes 14 one-lesson courses through the API helpers, and a new learner enrols in all 14, completing the lesson of one. Then:
+  - My Learning shows "In progress (13)", "Completed (1)" and 12 cards with "Show more";
+  - choosing it shows the 13th in-progress card once, and the button goes away;
   - the home page shows "Welcome back" with the most recently active course and three others;
-  - "Courses to start" contains none of the 13.
+  - "Courses to start" contains none of the 14.
 
   Add `screenshot()` at desktop and phone width, before and after Show more.
 
@@ -191,15 +201,16 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 - [ ] T020 [US3] Test first, in `packages/apis/core-api/src/procedures/my-enrolments.test.ts`: a fake table that records every request and the stored size of every item it returns. It asserts that the first page for 12 and for 150 enrolments of equal courses makes the same requests apart from A1's pages. The bytes returned by A2 to A5 for courses of 20 and of 500 items (4 KB bodies) differ only by the outlines' sizes, under 10% of the 500-item course's curriculum size (spec SC-002, FR-008).
 - [ ] T021 [P] [US3] Test first, then add `packages/tooling/deploy/src/learning/seed-my-learning-load.ts` and its `seed-my-learning-load` target, per research R-10:
-  - `--stage`, `--user <sub>` and `--clean`;
-  - it refuses `discava-production` and any stage not in `infra-config`;
+  - `--user <sub>` and `--clean`; the table comes from `DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME` with AWS credentials in the environment, as for `rebuild-analytics`, and the script refuses to run without it, or when the table name contains `production`;
   - it writes 150 published courses (ID prefix `load-`) of 20 modules, 100 lessons and 500 text items with 4 KB bodies, plus a `courseInstructor` for a seeded instructor;
-  - it writes enrolments for the user, with `lastActivityAt` spread over 150 days, 30 of them completed with progress records;
+  - it writes enrolments for the user, with `lastActivityAt` spread over 150 days, and for 30 of them every item completion and lesson progress record of a completed course, with `progressPercent` 100 and `completedAt`, so `progress-matches-completions` and the other invariants still hold on the stage;
   - it then runs `rebuildCourseOutline` for each course;
-  - `--clean` deletes everything with the prefix and the user's enrolments in those courses.
+  - `--clean` deletes everything with the prefix and the user's enrolments, completions and progress in those courses.
 
-  Tests for argument parsing and the production refusal, and that `--clean` against a fake table removes exactly what a seed wrote.
-- [ ] T022 [US3] Add the upgrade step to `docs/src/content/docs/en/deploy/from-your-machine.mdx`, beside `reindex-transcripts`: after deploying this version to a stage that already has courses, run `rebuild-course-outlines` once with the stage's table, and what a course without an outline looks like until then. Add both scripts to DEVELOPMENT.md's "Running Discava Locally", beside `rebuild-analytics`.
+  The seeded courses are published, so search indexing adds them to the stage's public catalogue until `--clean` removes them; say so in the script's usage text. Tests for argument parsing and the refusals, that a seed passes `checkAllInvariants` on a fake table, and that `--clean` removes exactly what a seed wrote.
+
+  The script writes curriculum, enrolment, completion and progress records directly from `tooling-deploy`, so the `Invariant coverage` PR check reports new writing packages. It is a load-test seeder for a development stage, run by hand and covered by the existing invariants, so the PR asks a maintainer for the `no-new-invariant` label and says why. Seeding 75,000 items through the APIs would take hours (research R-10).
+- [ ] T022 [US3] Add `seed-my-learning-load` to DEVELOPMENT.md beside `rebuild-course-outlines` (added in T009): what it seeds, that it needs a development stage's table, the catalogue side effect, and `--clean`.
 - [ ] T023 [US3] (human) On `discava-development`, run quickstart.md "Deployed stage" steps 1 to 5. Record in the PR the backfill's count, and the median, p95 and maximum load times of My Learning and the home page over 100 loads each (SC-001), then clean up.
 
 ---
@@ -225,7 +236,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 ## Dependencies and order
 
-- Phases 1 to 3 (T001 to T013) are one PR and block everything else. Inside it: T002 to T005 (core-table) come before T006 to T010; T009 and T012 can run beside the others ([P]).
+- Phases 1 to 3 (T001 to T013, and T027) are one PR and block everything else. Inside it: T002 to T005 (core-table) come before T006 to T010; T009 and T012 can run beside the others ([P]).
 - Phase 4 (T014 to T019) needs Phases 1 to 3.
 - Phase 5 (T020 to T023) needs Phase 4: T020 pins the paged procedure.
 - Phase 6 (T024 to T026) needs Phases 4 and 5.

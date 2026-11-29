@@ -37,7 +37,7 @@ What the existing code showed that the spec could not:
 
 **Project Type**: web application: serverless backend + React portals
 
-**Performance Goals**: first page of My Learning and the home page in under 3 s for 150 enrolments in 100-lesson, 500-item courses (SC-001). At most 2 + 3 × `limit` table requests per page and no curriculum reads (R-6). Outline freshness within 60 s (SC-004)
+**Performance Goals**: first page of My Learning and the home page in under 3 s for 150 enrolments in 100-lesson, 500-item courses (SC-001). At most the enrolment list's pages + 2 + 2 × `limit` table requests per page (27 for the default page of 12 with one enrolment page), and no curriculum reads (R-6). Outline freshness within 60 s (SC-004)
 
 **Constraints**: no scan in a user request; reads per page independent of enrolment count (apart from the enrolment list itself) and of item content size (FR-008); rebuild work independent of enrolment count (FR-009); outline under 380 KB (R-4); `pnpm dev` without AWS (FR-015)
 
@@ -64,7 +64,7 @@ No violations, so Complexity Tracking is empty.
 
 | Record | Use | Existing invariants and tests that already cover it | What changes |
 |--------|-----|------------------------------------------------------|--------------|
-| `courseOutline` (new) | Written only by `rebuildCourseOutline`; read by `myEnrolments` (A3) | none yet | New `course-outline-matches-curriculum` with breaking tests; `snapshot.ts` and `SNAPSHOT_ENTITIES`; `entity-writers.json` regenerated |
+| `courseOutline` (new) | Written only by `rebuildCourseOutline`; read by `myEnrolments` (A3) | none yet | New `course-outline-matches-curriculum` with breaking tests; `snapshot.ts` and `SNAPSHOT_ENTITIES`; the invariant test fixture rebuilds outlines before checking, so existing tests that edit curriculum are unaffected; `entity-writers.json` regenerated |
 | `module`, `lesson`, `contentItem` | Read by the rebuild (A6); no longer read by `myEnrolments`; writes unchanged | `curriculum-has-parents`, `sibling-order-unique`, `child-order-claimed`, `published-at-set`; `progress-stream` tests | None to their rules. The new invariant compares the outline with them. `stream-features.test.ts` gains the new feature's routing cases |
 | `course` | Read by `myEnrolments` in a batch (A2) instead of one get per enrolment; its INSERT starts an outline | `course-has-instructor`, `enrolment-in-published-course` | None |
 | `enrolment` | Read as today (A1), now also counted per status and paged in memory | `progress-matches-completions`, `completed-at-iff-completed`, `last-activity-at-current`, `enrolment-in-published-course` | None. Ordering by `lastActivityAt` relies on `last-activity-at-current`, which already holds it current |
@@ -72,7 +72,7 @@ No violations, so Complexity Tracking is empty.
 | `itemCompletion` | Read as today (A5) | `student-records-placed-with-item`, `progress-matches-completions` | None |
 | Stream features (`STREAM_FEATURES`) | New `course-outline` feature; `courseOutline` records enter the stream | `stream-features.test.ts`, each feature's `*-stream` tests | New cases: `courseOutline` records reach no feature; curriculum and course records reach `course-outline` as the filter says |
 
-The feature writes no counter, enrolment, completion, progress or curriculum record.
+The product code writes no counter, enrolment, completion, progress or curriculum record. The load-test seeder (`seed-my-learning-load`, tooling only, T021) writes curriculum, enrolments, completions and progress directly on a development stage. It writes them consistently so the existing invariants hold, and its PR asks for the `no-new-invariant` label, because `Invariant coverage` sees a new writing package.
 
 ## Design Decisions (detail in [research.md](./research.md))
 

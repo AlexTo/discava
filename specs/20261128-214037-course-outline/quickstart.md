@@ -23,7 +23,7 @@ pnpm nx e2e @discava/e2e                                            # my-learnin
 ## Deployed stage (human, `discava-development`)
 
 1. Deploy, then run `pnpm nx run @discava/tooling-deploy:rebuild-course-outlines` with the stage's table (FR-014). Every course reports "Rebuilt".
-2. `pnpm nx run @discava/tooling-deploy:seed-my-learning-load -- --stage=discava-development --user <student sub>`: 150 courses of 100 lessons and 500 items, enrolled.
+2. With the stage's table in `DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME` and AWS credentials set, `pnpm nx run @discava/tooling-deploy:seed-my-learning-load -- --user <student sub>`: 150 courses of 100 lessons and 500 items, enrolled.
 3. Sign in as that student. Load My Learning and the signed-in home 100 times each, in a fresh tab each time, timing from navigation to the first card. Record the median, p95 and maximum: every load is under 3 seconds and none errors (SC-001). Choose "Show more" until the end: 150 cards, none twice.
 4. In CloudWatch, the `course-outline` failure queue is empty and its alarm is `OK`.
-5. `seed-my-learning-load -- --stage=discava-development --clean` removes the seeded data.
+5. `seed-my-learning-load -- --user <student sub> --clean` removes the seeded data.

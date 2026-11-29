@@ -100,6 +100,8 @@ modules: [{ moduleId, title, lessons: [{ lessonId, title, itemIds: [contentItemI
   - for every curriculum entity: `visibility`, `archivedAt` and `order`;
   - for modules and lessons: also `title`.
 - An INSERT of `course` writes the empty outline, so every course has one from creation (R-8).
+- An INSERT or REMOVE of a module, lesson or item matters only if the record was shown. In a published course, new records start hidden (`instructor-api/src/helpers/curriculum-guards.ts:21-26`), so they don't start a rebuild until they're published. In a draft course they start visible, and the invariant covers drafts too.
+- Records reach the handler parsed, with images unmarshalled to plain values, so the comparison is by value (tasks T006).
 
 **Rationale**:
 - Most curriculum writes don't change the outline: item bodies, quiz questions, captions, transcode status and `studentActivityCount` on every completion. Skipping them in the handler avoids reading the whole curriculum on every learner completion and every caption write. The filter itself stays simple and matches the existing style.
@@ -119,7 +121,8 @@ modules: [{ moduleId, title, lessons: [{ lessonId, title, itemIds: [contentItemI
 
 - A1 is followed by the steps in memory: drop the dropped enrolments, sort by recency (`lastActivityAt`, else `createdAt`, newest first, then by `courseId`), count per tab, slice the page after the cursor.
 - A4 and A5 run in parallel once A1 has picked the page. Their concurrency is bounded by the page size (at most 24).
-- Total: at most 2 + 3 × `limit` requests, about 26 for the default page of 12 with completed lessons, and **no read of any `module`, `lesson` or `contentItem` record**.
+- A2 and A3 use ElectroDB's batch get, which nothing in the repo uses yet. It may return keys as `unprocessed` and returns results unordered. The procedure matches results by `courseId`, retries unprocessed keys with backoff, and fails the request if any remain (tasks T010).
+- Total: the enrolment list's pages + 2 + 2 × `limit` requests, 27 for the default page of 12 with one enrolment page and every course having a completed lesson, and **no read of any `module`, `lesson` or `contentItem` record**.
 
 **Rationale**:
 - A4 per course replaces the single cross-course progress query. That query grows with every lesson the student has ever touched, which is what FR-008 rules out.
@@ -177,7 +180,11 @@ modules: [{ moduleId, title, lessons: [{ lessonId, title, itemIds: [contentItemI
   - enrolments for the given user, with varied `lastActivityAt` and some completions;
   - then the outlines, through `rebuildCourseOutline`.
 - `--clean` deletes everything it created, tagged by a course ID prefix.
+- The table comes from `DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME`, as for `rebuild-analytics`.
+- Completed enrolments get matching item completions and progress, so the existing invariants hold on the stage.
+- The published seed courses appear in the stage's catalogue until cleaned.
+- Writing directly from `tooling-deploy` makes the `Invariant coverage` check report new writing packages, so that PR asks for the `no-new-invariant` label.
 - The `(human)` quickstart step loads My Learning and the home page 100 times and records the timings (SC-001).
-- It refuses to run against `discava-production`.
+- It refuses to run when the table name contains `production`.
 
 **Rationale**: SC-001 can only be measured on a deployed stage. Seeding through the APIs would take hours. The script is tooling outside a user request, so direct writes are allowed.

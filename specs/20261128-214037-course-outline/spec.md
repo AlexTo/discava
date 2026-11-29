@@ -130,7 +130,7 @@ An operator runs Discava for an organisation whose learners take many long cours
 
 ### Key Entities
 
-- **Course outline** (new): a compact summary of one course's structure: its modules and lessons in course order, with their titles and whether each is shown to learners, and the content items each shown lesson contains. One per course. Derived from the course's curriculum, never edited directly.
+- **Course outline** (new): a compact summary of one course's structure: the modules and lessons learners can see, in course order, with their titles, and the content items learners can see in each lesson. Hidden, archived and deleted parts of the course are left out. One per course. Derived from the course's curriculum, never edited directly.
 - **Enrolment** (existing): a learner's place in a course, with its status, progress percentage and last activity. Its list, for one learner, decides the order and the tab counts.
 - **Lesson progress** and **item completion** (existing): what the learner has completed, used with the outline to find the next lesson and new items.
 - **Course** (existing): its title, description, image and status, shown on the card.
