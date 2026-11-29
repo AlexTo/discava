@@ -506,6 +506,54 @@ test('the free preview outline row and file fit a phone with long names', async 
   });
 });
 
+test('the certificate page fits a phone with a long course title', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { certificateId, courseTitle, learnerName } =
+    await createRevokableCertificateViaApi('E2E phone verify');
+
+  await page.goto(`${PORTALS.student}/certificates/${certificateId}`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: learnerName }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: courseTitle }),
+  ).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'certificate verification with a long course title', {
+    fullPage: true,
+  });
+});
+
+test('an instructor profile fits a phone with a 60-character name', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const displayName = 'I'.repeat(60);
+  const handle = `ivy-${Date.now().toString(36)}`;
+  await createFreePreviewCourseViaApi(
+    instructor,
+    uniqueName('E2E phone profile'),
+  );
+  await instructor.instructor.profile.update.mutate({
+    version: 0,
+    displayName,
+    handle,
+    headline: `Teaches ${'h'.repeat(90)}`,
+  });
+
+  await page.goto(`${PORTALS.student}/instructors/${handle}`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: displayName }),
+  ).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'instructor profile with a long name and headline', {
+    fullPage: true,
+  });
+});
+
 test('the grading queue on the instructor home page fits a phone with long names', async ({
   page,
 }) => {
