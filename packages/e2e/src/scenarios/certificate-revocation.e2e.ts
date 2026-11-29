@@ -170,6 +170,11 @@ test('the instructor and an administrator revoke and restore a certificate from 
       row.getByText(/^Revoked on .*: Issued in error/),
     ).toBeVisible();
     await screenshot(instructorPage, 'certificates-list-revoked');
+    await expect(row.getByRole('button', { name: 'Restore' })).toBeFocused();
+    await expect(instructorPage.getByRole('status')).toHaveText(
+      'Certificate revoked.',
+    );
+    await screenshot(instructorPage, 'certificates-list-restore-focused');
   });
 
   await test.step('signed out, the verification page says it is revoked', async () => {
@@ -188,6 +193,7 @@ test('the instructor and an administrator revoke and restore a certificate from 
       .getByRole('button', { name: 'Restore certificate' })
       .click();
     await expect(row.getByText('Valid')).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Revoke' })).toBeFocused();
     await visitor.reload();
     await expect(visitor.getByText(certificateId)).toBeVisible();
     await expect(visitor.getByText(title)).toBeVisible();
