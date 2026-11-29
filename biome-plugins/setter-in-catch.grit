@@ -3,6 +3,11 @@ language js(typescript, jsx)
 // A warning rather than an error: some resets are legitimate. Tracked in #1313.
 `$setter($args)` as $call where {
   $setter <: r"set[A-Z]\w*",
+  $setter <: not or {
+    `setTimeout`,
+    `setInterval`,
+    `setImmediate`
+  },
   $call <: within or {
     JsCatchClause(),
     JsFinallyClause()

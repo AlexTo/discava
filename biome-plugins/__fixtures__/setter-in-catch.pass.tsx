@@ -6,3 +6,11 @@ export async function submit() {
     report(error);
   }
 }
+
+export async function retry() {
+  try {
+    await save();
+  } catch (error) {
+    setTimeout(retrySave, 1000);
+  }
+}
