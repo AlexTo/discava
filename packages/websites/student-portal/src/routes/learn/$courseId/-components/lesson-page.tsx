@@ -223,7 +223,7 @@ function Lesson({
       : undefined;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 [overflow-wrap:anywhere]">
       {course ? <EnrolledNotice courseTitle={course.title} /> : null}
       <div className="space-y-3">
         <p className="min-w-0 break-words text-xs font-medium text-muted-foreground">

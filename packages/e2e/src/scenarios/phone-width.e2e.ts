@@ -91,7 +91,7 @@ test('a lesson with long titles fits a phone', async ({ page }) => {
         PHONE.height,
       );
     }
-    await screenshot(page, 'lesson at phone width');
+    await screenshot(page, 'lesson with long titles at phone width');
   });
 
   await test.step('the outline opens and leads to the second lesson', async () => {
@@ -144,7 +144,10 @@ test('a course page with six section tabs fits a phone and scrolls its tabs', as
 
   await test.step('the page does not scroll sideways', async () => {
     await expectNoSidewaysScroll(page);
-    await screenshot(page, 'course page with six tabs at phone width');
+    await screenshot(
+      page,
+      'course page with a long title and six tabs at phone width',
+    );
   });
 
   await test.step('the last tab can be scrolled into view and clicked', async () => {
@@ -366,7 +369,10 @@ test('the caption languages card fits a phone and each checkbox is one target', 
 
   await test.step('nothing scrolls sideways', async () => {
     await expectNoSidewaysScroll(page);
-    await screenshot(page, 'caption languages at phone width');
+    await screenshot(
+      page,
+      'caption languages under a long title at phone width',
+    );
   });
 
   await test.step('a checkbox and its label touch, and both are at least 24px', async () => {
@@ -432,7 +438,10 @@ test('transcript search results fit a phone, even for a 70-character word', asyn
       await expect(result).toHaveCount(1, { timeout: 5_000 });
     });
     await expectNoSidewaysScroll(page);
-    await screenshot(page, 'transcript search results at phone width');
+    await screenshot(
+      page,
+      'transcript results under a long title at phone width',
+    );
   });
 
   await test.step('a 70-character query does not push the page sideways', async () => {
@@ -470,7 +479,9 @@ test('a free preview lesson fits a phone and has its own title', async ({
 
   await test.step('nothing scrolls sideways', async () => {
     await expectNoSidewaysScroll(page);
-    await screenshot(page, 'free preview at phone width', { fullPage: true });
+    await screenshot(page, 'free preview with long titles at phone width', {
+      fullPage: true,
+    });
   });
 
   await test.step('a lesson that is not a preview says so and fits too', async () => {

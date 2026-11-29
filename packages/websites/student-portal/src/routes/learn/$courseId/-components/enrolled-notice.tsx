@@ -18,7 +18,7 @@ export function EnrolledNotice({ courseTitle }: { courseTitle: string }) {
   return (
     <p
       role="status"
-      className="rounded-md border bg-primary/5 px-4 py-3 text-sm font-medium"
+      className="rounded-md border bg-primary/5 px-4 py-3 text-sm font-medium [overflow-wrap:anywhere]"
     >
       You're enrolled in {courseTitle}.
     </p>

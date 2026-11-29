@@ -155,7 +155,7 @@ export function FreePreviewPage({
     ),
   );
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-8 px-6 py-10 lg:px-8">
+    <main className="mx-auto w-full max-w-3xl space-y-8 px-6 py-10 [overflow-wrap:anywhere] lg:px-8">
       <header>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <Link
