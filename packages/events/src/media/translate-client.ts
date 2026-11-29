@@ -28,7 +28,14 @@ export const TRANSLATE_LANGUAGE_CODES: Readonly<Record<string, string>> = {
 // request is never refused for size. See research R-3 of the caption-translation spec.
 export const TRANSLATE_CHUNK_MAX_BYTES = 5_000;
 
-const MAX_IN_FLIGHT = 4;
+const MAX_IN_FLIGHT = 2;
+
+// TranslateText does throttle (ThrottlingException on discava-development,
+// 2026-11-29). The SDK default of three attempts ran out within seconds and
+// left the language to the queue's 90-minute redelivery. Adaptive mode backs
+// off by the observed throttle rate; eight attempts keep a language retrying
+// for about a minute, well inside SC-001's 15 minutes.
+export const TRANSLATE_MAX_ATTEMPTS = 8;
 
 /**
  * A language pair the service refuses, or a text it can't take: retrying
@@ -44,7 +51,10 @@ export class UnsupportedLanguageError extends Error {
 let _client: TranslateClient | undefined;
 const getTranslateClient = (): TranslateClient => {
   if (!_client) {
-    _client = new TranslateClient({});
+    _client = new TranslateClient({
+      maxAttempts: TRANSLATE_MAX_ATTEMPTS,
+      retryMode: 'adaptive',
+    });
   }
   return _client;
 };
@@ -93,7 +103,7 @@ const runLimited = async <T>(
 
 /**
  * Translates cue texts with Amazon Translate: the non-empty texts are sent in
- * chunks of at most TRANSLATE_CHUNK_MAX_BYTES UTF-8 bytes (four requests at a
+ * chunks of at most TRANSLATE_CHUNK_MAX_BYTES UTF-8 bytes (two requests at a
  * time) and each answer is split back into lines. A chunk answered with the
  * wrong number of lines is sent again one text per request. Empty texts are
  * not sent. `characters` is what the service charges for. In local dev the
