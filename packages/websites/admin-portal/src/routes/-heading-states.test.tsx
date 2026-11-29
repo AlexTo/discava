@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ApiError, type Handler } from '@discava/common-web-utils/testing';
+import { createRouter } from '@tanstack/react-router';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { routeTree } from '../routeTree.gen';
 import { renderRoute } from '../test/render-routes';
 
 // The rule (packages/websites/CLAUDE.md): every page has exactly one h1, in
@@ -95,30 +97,68 @@ const handlersFor = (testCase: Case, state: State) =>
 
 describe.each(CASES)('$path', (testCase) => {
   it.each(STATES)('has one h1 and its own title while %s', async (state) => {
-    const run = async () => {
-      document.title = '';
-      const handlers = handlersFor(testCase, state);
-      const { calls } = renderRoute(testCase.path, handlers);
-      await waitFor(() =>
-        expect(document.title.startsWith(testCase.title)).toBe(true),
-      );
-      await waitFor(() =>
+    document.title = '';
+    const handlers = handlersFor(testCase, state);
+    const { calls } = renderRoute(testCase.path, handlers);
+    // The title is asserted for a known state too: only the h1 may be missing.
+    await waitFor(() =>
+      expect(document.title.startsWith(testCase.title)).toBe(true),
+    );
+    const oneH1 = () =>
+      waitFor(() =>
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1),
       );
-      if (state === 'loaded') {
-        // Every procedure the page called has an answer, so this is the loaded
-        // page and not a failed one.
-        await waitFor(() => expect(calls.length).toBeGreaterThan(1));
-        expect(calls.filter(({ path }) => !(path in handlers))).toEqual([]);
-      }
-    };
     if (testCase.known?.[state]) {
       await expect(
-        run(),
+        oneH1(),
         `${testCase.path} while ${state} now has its h1: remove it from \`known\``,
       ).rejects.toThrow();
-    } else {
-      await run();
+      return;
     }
+    await oneH1();
+    if (state === 'loaded') {
+      // Every procedure the page called has an answer, so this is the loaded
+      // page and not a failed one.
+      await waitFor(() => expect(calls.length).toBeGreaterThan(1));
+      expect(calls.filter(({ path }) => !(path in handlers))).toEqual([]);
+    }
+  });
+});
+
+// A route nobody listed would never be rendered, so a loading or error branch
+// without an h1 would pass. Every route in the tree is a case above, or is
+// skipped here with the reason.
+const SKIPPED: Record<string, string> = {};
+
+const routesOf = () => Object.keys(createRouter({ routeTree }).routesByPath);
+
+const opens = (route: string, path: string) => {
+  const wanted = route.split('/');
+  const got = path.replace(/[?#].*$/, '').split('/');
+  return (
+    wanted.length === got.length &&
+    wanted.every((segment, i) => segment.startsWith('$') || segment === got[i])
+  );
+};
+
+describe('every route', () => {
+  it('has a case or a reason to skip it', () => {
+    const missing = routesOf().filter(
+      (route) =>
+        !(route in SKIPPED) && !CASES.some(({ path }) => opens(route, path)),
+    );
+    expect(
+      missing,
+      'add each route to CASES in this file, or to SKIPPED with the reason',
+    ).toEqual([]);
+  });
+
+  it('skips only routes that exist and have no case', () => {
+    const routes = routesOf();
+    const skipped = Object.keys(SKIPPED);
+    expect(skipped.filter((route) => !routes.includes(route))).toEqual([]);
+    expect(
+      skipped.filter((route) => CASES.some(({ path }) => opens(route, path))),
+    ).toEqual([]);
   });
 });

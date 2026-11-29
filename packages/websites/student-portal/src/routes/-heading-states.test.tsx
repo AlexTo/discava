@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { createRouter } from '@tanstack/react-router';
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { routeTree } from '../routeTree.gen';
@@ -95,6 +96,9 @@ interface Case {
   // The procedures the page waits on; each goes loading or failed.
   queries: string[];
   signedIn?: boolean;
+  // The states to try. @default all; a page whose answers are too large to
+  // fake here is tried loading and failed only.
+  states?: State[];
   // States that don't follow the rule yet, each with the issue that fixes it.
   // The test then expects the failure, so fixing the page makes it ask for
   // the entry's removal.
@@ -160,6 +164,42 @@ const CASES: Case[] = [
     queries: ['notification.preferences'],
     signedIn: true,
   },
+  {
+    path: '/learn/course-1/home',
+    title: { loading: 'Course', error: 'Course', loaded: 'Linear Algebra' },
+    queries: ['course.publicView'],
+    signedIn: true,
+    states: ['loading', 'error'],
+  },
+  {
+    path: '/learn/course-1/search',
+    title: 'Search',
+    queries: ['course.publicView'],
+    signedIn: true,
+    states: ['loading', 'error'],
+  },
+  {
+    path: '/learn/course-1/start',
+    title: { loading: 'Course', error: 'Course', loaded: 'Linear Algebra' },
+    queries: ['course.publicView'],
+    signedIn: true,
+    states: ['loading', 'error'],
+  },
+  {
+    path: '/learn/course-1/lesson/lesson-1',
+    title: 'Lesson',
+    queries: ['course.publicView'],
+    signedIn: true,
+    states: ['loading', 'error'],
+  },
+  {
+    path: '/learn/course-1/preview/lesson-1',
+    title: 'Free preview',
+    queries: ['course.publicView'],
+    signedIn: true,
+    states: ['loading', 'error'],
+    known: { loading: '#1310', error: '#1310' },
+  },
 ];
 
 const open = (testCase: Case, state: State) =>
@@ -184,30 +224,33 @@ const open = (testCase: Case, state: State) =>
   });
 
 describe.each(CASES)('$path (signed in: $signedIn)', (testCase) => {
-  it.each(STATES)('has one h1 and its own title while %s', async (state) => {
-    const run = async () => {
+  it.each(testCase.states ?? STATES)(
+    'has one h1 and its own title while %s',
+    async (state) => {
       document.title = '';
       open(testCase, state);
       const name =
         typeof testCase.title === 'string'
           ? testCase.title
           : testCase.title[state];
+      // The title is asserted for a known state too: only the h1 may be missing.
       await waitFor(() => expect(document.title.startsWith(name)).toBe(true));
-      await waitFor(() =>
-        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1),
-      );
-      // Not just present for a moment: still the only one once things settle.
-      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    };
-    if (testCase.known?.[state]) {
-      await expect(
-        run(),
-        `${testCase.path} while ${state} now has its h1: remove it from \`known\``,
-      ).rejects.toThrow();
-    } else {
-      await run();
-    }
-  });
+      const oneH1 = () =>
+        waitFor(() =>
+          expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1),
+        );
+      if (testCase.known?.[state]) {
+        await expect(
+          oneH1(),
+          `${testCase.path} while ${state} now has its h1: remove it from \`known\``,
+        ).rejects.toThrow();
+      } else {
+        await oneH1();
+        // Not just present for a moment: still the only one once things settle.
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      }
+    },
+  );
 });
 
 describe('/unsubscribe', () => {
@@ -231,30 +274,73 @@ describe('/unsubscribe', () => {
   };
 
   it.each(STATES)('has one h1 and its own title while %s', async (state) => {
-    const run = async () => {
-      vi.stubGlobal('fetch', vi.fn(replies[state]));
-      document.title = '';
-      renderWithCoreApi(null, {
-        routeTree,
-        path: '/unsubscribe?token=abc.def',
-        signedIn: false,
-        runtimeConfig: { apis: { CoreApi: 'http://core-api.test/' } },
-        handlers: { 'course.publicList': () => ({ items: [] }) },
-      });
-      await waitFor(() =>
-        expect(document.title.startsWith('Unsubscribe')).toBe(true),
-      );
-      await waitFor(() =>
+    vi.stubGlobal('fetch', vi.fn(replies[state]));
+    document.title = '';
+    renderWithCoreApi(null, {
+      routeTree,
+      path: '/unsubscribe?token=abc.def',
+      signedIn: false,
+      runtimeConfig: { apis: { CoreApi: 'http://core-api.test/' } },
+      handlers: { 'course.publicList': () => ({ items: [] }) },
+    });
+    await waitFor(() =>
+      expect(document.title.startsWith('Unsubscribe')).toBe(true),
+    );
+    const oneH1 = () =>
+      waitFor(() =>
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1),
       );
-    };
     if (known[state]) {
       await expect(
-        run(),
+        oneH1(),
         `/unsubscribe while ${state} now has its h1: remove it from \`known\``,
       ).rejects.toThrow();
     } else {
-      await run();
+      await oneH1();
     }
+  });
+});
+
+// A route nobody listed would never be rendered, so a loading or error branch
+// without an h1 would pass. Every route in the tree is a case above, or is
+// skipped here with the reason.
+const SKIPPED: Record<string, string> = {
+  '/unsubscribe':
+    'its own describe below: the token is read by fetch, not tRPC',
+  '/signin': 'redirect only; its h1 is checked in -page-titles.test.tsx',
+  '/certificates/$certificateId/linkedin':
+    'redirect only: it sends the owner on to LinkedIn',
+};
+
+const routesOf = () => Object.keys(createRouter({ routeTree }).routesByPath);
+
+const opens = (route: string, path: string) => {
+  const wanted = route.split('/');
+  const got = path.replace(/[?#].*$/, '').split('/');
+  return (
+    wanted.length === got.length &&
+    wanted.every((segment, i) => segment.startsWith('$') || segment === got[i])
+  );
+};
+
+describe('every route', () => {
+  it('has a case or a reason to skip it', () => {
+    const missing = routesOf().filter(
+      (route) =>
+        !(route in SKIPPED) && !CASES.some(({ path }) => opens(route, path)),
+    );
+    expect(
+      missing,
+      'add each route to CASES in this file, or to SKIPPED with the reason',
+    ).toEqual([]);
+  });
+
+  it('skips only routes that exist and have no case', () => {
+    const routes = routesOf();
+    const skipped = Object.keys(SKIPPED);
+    expect(skipped.filter((route) => !routes.includes(route))).toEqual([]);
+    expect(
+      skipped.filter((route) => CASES.some(({ path }) => opens(route, path))),
+    ).toEqual([]);
   });
 });
