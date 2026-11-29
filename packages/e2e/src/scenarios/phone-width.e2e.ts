@@ -431,7 +431,7 @@ test('a free preview lesson fits a phone and has its own title', async ({
 }) => {
   test.setTimeout(240_000);
   const instructor = await apiUser('Ivy', ['instructor']);
-  const title = uniqueName('E2E phone free preview');
+  const title = uniqueName(`E2E phone free preview ${'w'.repeat(70)}`);
   const { courseId, open } = await createFreePreviewCourseViaApi(
     instructor,
     title,
@@ -451,6 +451,9 @@ test('a free preview lesson fits a phone and has its own title', async ({
   await test.step('nothing scrolls sideways', async () => {
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'free preview at phone width', { fullPage: true });
+    await screenshot(page, 'free preview with a long course title', {
+      fullPage: true,
+    });
   });
 
   await test.step('a lesson that is not a preview says so and fits too', async () => {
