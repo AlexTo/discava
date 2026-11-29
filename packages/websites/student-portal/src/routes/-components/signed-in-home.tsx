@@ -62,7 +62,9 @@ function ResumeHero({
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Continue learning
             </p>
-            <h2 className="text-lg font-semibold leading-6">{course.title}</h2>
+            <h2 className="text-lg font-semibold leading-6 [overflow-wrap:anywhere]">
+              {course.title}
+            </h2>
             <UpNext course={course} />
             <CourseProgress course={course} />
             <ContinueLink course={course} className="w-full" />
@@ -145,7 +147,7 @@ export function SignedInHome() {
               <Link to="/my-learning">See all in My Learning</Link>
             </Button>
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {others.slice(0, OTHER_COURSES).map((course) => (
               <CourseProgressCard key={course.courseId} course={course} />
             ))}
@@ -181,7 +183,7 @@ export function SignedInHome() {
             here.
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {newCourses.map((course) => (
               <Card
                 key={course.courseId}
@@ -190,7 +192,7 @@ export function SignedInHome() {
                 <CourseThumbnail course={course} iconClassName="text-4xl" />
                 <CardContent className="flex flex-1 flex-col gap-3 px-5 pb-5">
                   <div>
-                    <h3 className="text-base font-semibold leading-snug">
+                    <h3 className="text-base font-semibold leading-snug [overflow-wrap:anywhere]">
                       <Link
                         to="/learn/$courseId"
                         params={{ courseId: course.courseId }}

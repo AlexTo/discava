@@ -124,7 +124,7 @@ export function CourseProgressCard({
               <Link
                 to="/learn/$courseId/home"
                 params={{ courseId: course.courseId }}
-                className="hover:underline"
+                className="[overflow-wrap:anywhere] hover:underline"
               >
                 {course.title}
               </Link>
