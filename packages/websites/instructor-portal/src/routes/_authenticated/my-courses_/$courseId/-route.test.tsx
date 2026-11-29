@@ -39,6 +39,7 @@ const course = (extra: Record<string, unknown> = {}) => ({
   courseId: 'c1',
   title: 'Course',
   status: 'published',
+  review: { state: 'published', required: false },
   updatedAt: '2026-01-01T00:00:00.000Z',
   certificatesEnabled: true,
   certificateCriteria: { requireQuizPass: false, minUploadScorePercent: 0 },
@@ -75,6 +76,25 @@ const h2s = () =>
   screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
 
 describe('course editor', () => {
+  it.each([
+    ['in_review', 'Waiting for review'],
+    ['taken_down', 'Taken down'],
+  ])('badges a course whose review state is %s as %s', async (state, label) => {
+    render({
+      'course.view': () =>
+        course({
+          review: {
+            state,
+            required: true,
+            submittedAt: '2026-11-20T10:00:00.000Z',
+          },
+        }),
+    });
+
+    await screen.findByRole('heading', { name: 'Course content' });
+    expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+  });
+
   it('puts the course content first, then the settings, announcements and archived', async () => {
     render({
       'course.view': () =>

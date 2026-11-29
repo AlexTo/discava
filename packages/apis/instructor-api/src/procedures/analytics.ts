@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import {
+  courseReviewState,
   readCourseAnalytics,
   readCourseSummaries,
   readQuizAnalytics,
@@ -84,12 +85,14 @@ export const courseSummaries = courseProcedure
       ).map((summary) => [summary.courseId, summary]),
     );
 
-    return existing.map(({ courseId, title, status }): ICourseSummary => {
+    return existing.map((course): ICourseSummary => {
+      const { courseId, title, status } = course;
       const summary = figures.get(courseId);
       return {
         courseId,
         title,
         status,
+        reviewState: courseReviewState(course),
         enrolments: summary?.enrolments ?? 0,
         activeThisWeek: summary?.activeLearners ?? 0,
         completionRate: completionRate(

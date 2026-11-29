@@ -56,6 +56,7 @@ const course = () => ({
   courseId: 'course-1',
   title: 'Course',
   status: 'published',
+  viewer: 'learner',
   createdAt: AT,
   updatedAt: AT,
   modules: [

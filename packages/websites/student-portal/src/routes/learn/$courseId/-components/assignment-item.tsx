@@ -112,12 +112,15 @@ export function AssignmentItem({
   item,
   done,
   readOnly,
+  reviewer = false,
   upload = putFileWithProgress,
 }: {
   item: AssignmentPlayerItem;
   done: boolean;
   // The course is archived: nothing can be submitted.
   readOnly: boolean;
+  // An administrator reviewing the course has no submission to read.
+  reviewer?: boolean;
   // Stands in for the browser's upload in tests.
   upload?: typeof putFileWithProgress;
 }) {
@@ -142,7 +145,7 @@ export function AssignmentItem({
   const ref = { courseId, moduleId, lessonId, contentItemId };
   const submissionKey = trpc.assignment.mySubmission.queryKey(ref);
   const { data: submission } = useQuery(
-    trpc.assignment.mySubmission.queryOptions(ref),
+    trpc.assignment.mySubmission.queryOptions(ref, { enabled: !reviewer }),
   );
   const locked = submission?.status === 'returned';
   const requested = submission?.status === 'resubmission_requested';
@@ -399,8 +402,16 @@ export function AssignmentItem({
       </div>
 
       {readOnly ? (
-        <ErrorAlert header="This course is archived">
-          Work can no longer be submitted.
+        <ErrorAlert
+          header={
+            reviewer
+              ? 'You are reviewing this course'
+              : 'This course is archived'
+          }
+        >
+          {reviewer
+            ? 'Work can’t be submitted while reviewing.'
+            : 'Work can no longer be submitted.'}
         </ErrorAlert>
       ) : locked ? null : submission && !resubmitting && !requested ? (
         <Button

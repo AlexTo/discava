@@ -3,7 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { expect, type Page } from '@playwright/test';
-import { type ApiUser, accessTokenForClaims, apiClients } from './api.js';
+import {
+  type ApiUser,
+  accessTokenForClaims,
+  apiClients,
+  publishThroughReview,
+} from './api.js';
 import { localSubFor } from './notification.js';
 import { PORTALS, SERVICES } from './portals.js';
 import { lessonItem } from './student-portal.js';
@@ -48,7 +53,7 @@ export const createUploadAssignmentCourse = async (
     maxPoints,
     ...(dueAt && { dueAt }),
   });
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
   const [item] = (await api.course.view.query({ courseId })).modules[0]
     .lessons[0].contentItems;
   return {

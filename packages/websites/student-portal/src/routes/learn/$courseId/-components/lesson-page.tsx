@@ -142,6 +142,7 @@ function Lesson({
     isLessonComplete,
     newItemCount,
     readOnly,
+    reviewer,
     course,
     enrolment,
   } = player;
@@ -262,6 +263,7 @@ function Lesson({
               done={completedItemIds.has(item.contentItemId)}
               isNew={newItemIds.has(item.contentItemId)}
               readOnly={readOnly}
+              reviewer={reviewer}
               startAt={
                 item.contentItemId === momentItemId ? moment.t : undefined
               }
@@ -276,6 +278,7 @@ function Lesson({
         moduleId={module.moduleId}
         lessonId={lesson.lessonId}
         readOnly={readOnly}
+        reviewer={reviewer}
         firstLessonPrompt={firstLessonPrompt}
       />
 

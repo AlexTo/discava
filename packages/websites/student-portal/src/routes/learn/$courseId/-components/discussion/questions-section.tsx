@@ -24,12 +24,15 @@ export function QuestionsSection({
   moduleId,
   lessonId,
   readOnly,
+  reviewer = false,
   firstLessonPrompt,
 }: {
   courseId: string;
   moduleId: string;
   lessonId: string;
   readOnly: boolean;
+  // An administrator reviewing the course.
+  reviewer?: boolean;
   // The course's first-lesson prompt, when this learner is to be asked it here.
   firstLessonPrompt?: string;
 }) {
@@ -146,7 +149,9 @@ export function QuestionsSection({
       </h3>
       {readOnly ? (
         <p className="text-sm text-muted-foreground">
-          This course is archived, so questions are read-only.
+          {reviewer
+            ? 'You are reviewing this course, so questions are read-only.'
+            : 'This course is archived, so questions are read-only.'}
         </p>
       ) : null}
       {content}

@@ -5,6 +5,7 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
+import { StatusMessage } from '@discava/common-shadcn/components/status-message';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -22,24 +23,117 @@ import { RotateCcw, Send } from 'lucide-react';
 import { useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 
-// Publish for a draft course, Restore for an archived one. A published course
-// has neither.
+// Draft: Publish, or Submit for review when the stage requires it. Waiting
+// for review: when it was submitted. Taken down: Submit for review. Archived:
+// Restore. A published course has none.
 export function CourseStatusActions({
   courseId,
   title,
-  status,
+  review,
 }: {
   courseId: string;
   title: string;
-  status: 'draft' | 'published' | 'archived';
+  review: {
+    state: 'draft' | 'in_review' | 'published' | 'taken_down' | 'archived';
+    required: boolean;
+    submittedAt?: string;
+  };
 }) {
-  if (status === 'draft') {
-    return <PublishCourseDialog courseId={courseId} title={title} />;
+  switch (review.state) {
+    case 'draft':
+      return review.required ? (
+        <SubmitForReviewDialog courseId={courseId} />
+      ) : (
+        <PublishCourseDialog courseId={courseId} title={title} />
+      );
+    case 'taken_down':
+      return <SubmitForReviewDialog courseId={courseId} />;
+    case 'in_review':
+      return (
+        <p className="text-sm text-muted-foreground">
+          {review.submittedAt
+            ? `Waiting for review since ${new Date(
+                review.submittedAt,
+              ).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
+            : 'Waiting for review'}
+        </p>
+      );
+    case 'archived':
+      return <RestoreCourseButton courseId={courseId} />;
+    case 'published':
+      return null;
   }
-  if (status === 'archived') {
-    return <RestoreCourseButton courseId={courseId} />;
-  }
-  return null;
+}
+
+function SubmitForReviewDialog({ courseId }: { courseId: string }) {
+  const [open, setOpen] = useState(false);
+  const { course } = useInstructorApi();
+  const queryClient = useQueryClient();
+  const {
+    mutateAsync: submitForReview,
+    reset,
+    isPending,
+    isSuccess,
+    isError,
+    error,
+  } = useMutation(course.submitForReview.mutationOptions());
+
+  return (
+    <>
+      <AlertDialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (nextOpen) {
+            reset();
+          }
+        }}
+      >
+        <AlertDialogTrigger asChild>
+          <Button type="button">Submit for review</Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Submit for review</AlertDialogTitle>
+            <AlertDialogDescription>
+              An administrator checks your course before learners can see it.
+              You can keep editing while you wait.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {isError && (
+            <ErrorAlert type="error" header="Couldn't submit the course">
+              {apiErrorMessage(error)}
+            </ErrorAlert>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <PendingButton
+              type="button"
+              pending={isPending}
+              pendingLabel="Submitting…"
+              onClick={async () => {
+                try {
+                  await submitForReview({ courseId });
+                } catch {
+                  // Surfaced via the error above; keep the dialog open.
+                  return;
+                }
+                setOpen(false);
+                void queryClient.invalidateQueries({
+                  queryKey: course.view.queryKey({ courseId }),
+                });
+              }}
+            >
+              Submit for review
+            </PendingButton>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <StatusMessage message={isSuccess ? 'Submitted for review.' : null} />
+    </>
+  );
 }
 
 function PublishCourseDialog({

@@ -51,6 +51,9 @@ export interface CoursePlayer {
   retry: () => void;
   course: PlayerCourse | undefined;
   enrolment: IEnrolment | null | undefined;
+  // An administrator reading the course to review it (course.view's
+  // `viewer`): read-only, with none of a learner's own data.
+  reviewer: boolean;
   readOnly: boolean;
   lessons: CourseLesson[];
   completedItemIds: Set<string>;
@@ -173,9 +176,12 @@ const pollWhileRecalculating =
 export function useCoursePlayer(courseId: string): CoursePlayer {
   const trpc = useCoreApi();
   const courseQuery = useQuery(trpc.course.view.queryOptions({ courseId }));
+  // A reviewer has no enrolment, completions or progress, and each of these
+  // would throw for them, so they aren't asked for.
+  const reviewer = courseQuery.data?.viewer === 'reviewer';
   // Only for a course the caller may read: course.view answers FORBIDDEN or
   // NOT_FOUND for anyone else, and these would only say the same.
-  const enabled = courseQuery.isSuccess;
+  const enabled = courseQuery.isSuccess && !reviewer;
   const completionsQuery = useQuery(
     trpc.course.myItemCompletions.queryOptions({ courseId }, { enabled }),
   );
@@ -261,12 +267,13 @@ export function useCoursePlayer(courseId: string): CoursePlayer {
     },
     course,
     enrolment: enrolmentQuery.data,
-    // An archived course is read-only: its items can't be completed.
-    readOnly: course?.status === 'archived',
+    reviewer,
+    // An archived course is read-only: its items can't be completed. A
+    // reviewer's reading is never saved.
+    readOnly: reviewer || course?.status === 'archived',
     isPlaceReady:
       courseQuery.isSuccess &&
-      completionsQuery.isSuccess &&
-      progressQuery.isSuccess,
+      (reviewer || (completionsQuery.isSuccess && progressQuery.isSuccess)),
     ...derived,
   };
 }

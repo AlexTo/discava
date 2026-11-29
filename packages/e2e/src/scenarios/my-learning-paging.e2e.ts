@@ -6,6 +6,7 @@ import {
   accessTokenForClaims,
   apiClients,
   apiUser,
+  publishThroughReview,
   textBody,
 } from '../helpers/api.js';
 import { localSubFor } from '../helpers/notification.js';
@@ -41,7 +42,7 @@ const createOneLessonCourse = async (
     title: 'Only reading',
     body: textBody('Only reading'),
   });
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
   return { courseId, moduleId, lessonId, contentItemId };
 };
 

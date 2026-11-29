@@ -14,6 +14,8 @@ import { Route as CertificatesRouteImport } from './routes/certificates'
 import { Route as PaymentsRouteImport } from './routes/payments'
 import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as CategoriesIndexRouteImport } from './routes/categories/index'
+import { Route as CoursesIndexRouteImport } from './routes/courses/index'
+import { Route as CoursesCourseIdRouteImport } from './routes/courses/$courseId'
 import { Route as SettingsBrandingRouteImport } from './routes/settings/branding'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings/notifications'
 
@@ -42,6 +44,16 @@ const CategoriesIndexRoute = CategoriesIndexRouteImport.update({
   path: '/categories/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CoursesIndexRoute = CoursesIndexRouteImport.update({
+  id: '/courses/',
+  path: '/courses/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CoursesCourseIdRoute = CoursesCourseIdRouteImport.update({
+  id: '/courses/$courseId',
+  path: '/courses/$courseId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsBrandingRoute = SettingsBrandingRouteImport.update({
   id: '/settings/branding',
   path: '/settings/branding',
@@ -58,18 +70,22 @@ export interface FileRoutesByFullPath {
   '/certificates': typeof CertificatesRoute
   '/payments': typeof PaymentsRoute
   '/reviews': typeof ReviewsRoute
+  '/courses/$courseId': typeof CoursesCourseIdRoute
   '/settings/branding': typeof SettingsBrandingRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/categories/': typeof CategoriesIndexRoute
+  '/courses/': typeof CoursesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/certificates': typeof CertificatesRoute
   '/payments': typeof PaymentsRoute
   '/reviews': typeof ReviewsRoute
+  '/courses/$courseId': typeof CoursesCourseIdRoute
   '/settings/branding': typeof SettingsBrandingRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/categories': typeof CategoriesIndexRoute
+  '/courses': typeof CoursesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -77,9 +93,11 @@ export interface FileRoutesById {
   '/certificates': typeof CertificatesRoute
   '/payments': typeof PaymentsRoute
   '/reviews': typeof ReviewsRoute
+  '/courses/$courseId': typeof CoursesCourseIdRoute
   '/settings/branding': typeof SettingsBrandingRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/categories/': typeof CategoriesIndexRoute
+  '/courses/': typeof CoursesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -88,27 +106,33 @@ export interface FileRouteTypes {
     | '/certificates'
     | '/payments'
     | '/reviews'
+    | '/courses/$courseId'
     | '/settings/branding'
     | '/settings/notifications'
     | '/categories/'
+    | '/courses/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/certificates'
     | '/payments'
     | '/reviews'
+    | '/courses/$courseId'
     | '/settings/branding'
     | '/settings/notifications'
     | '/categories'
+    | '/courses'
   id:
     | '__root__'
     | '/'
     | '/certificates'
     | '/payments'
     | '/reviews'
+    | '/courses/$courseId'
     | '/settings/branding'
     | '/settings/notifications'
     | '/categories/'
+    | '/courses/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -116,9 +140,11 @@ export interface RootRouteChildren {
   CertificatesRoute: typeof CertificatesRoute
   PaymentsRoute: typeof PaymentsRoute
   ReviewsRoute: typeof ReviewsRoute
+  CoursesCourseIdRoute: typeof CoursesCourseIdRoute
   SettingsBrandingRoute: typeof SettingsBrandingRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   CategoriesIndexRoute: typeof CategoriesIndexRoute
+  CoursesIndexRoute: typeof CoursesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -158,6 +184,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategoriesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/courses/': {
+      id: '/courses/'
+      path: '/courses'
+      fullPath: '/courses/'
+      preLoaderRoute: typeof CoursesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/courses/$courseId': {
+      id: '/courses/$courseId'
+      path: '/courses/$courseId'
+      fullPath: '/courses/$courseId'
+      preLoaderRoute: typeof CoursesCourseIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/branding': {
       id: '/settings/branding'
       path: '/settings/branding'
@@ -180,9 +220,11 @@ const rootRouteChildren: RootRouteChildren = {
   CertificatesRoute: CertificatesRoute,
   PaymentsRoute: PaymentsRoute,
   ReviewsRoute: ReviewsRoute,
+  CoursesCourseIdRoute: CoursesCourseIdRoute,
   SettingsBrandingRoute: SettingsBrandingRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   CategoriesIndexRoute: CategoriesIndexRoute,
+  CoursesIndexRoute: CoursesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

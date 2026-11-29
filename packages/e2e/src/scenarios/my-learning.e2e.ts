@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { apiUser, textBody } from '../helpers/api.js';
+import { apiUser, publishThroughReview, textBody } from '../helpers/api.js';
 import { createPublishedCourse } from '../helpers/instructor-portal.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
@@ -137,7 +137,7 @@ test('a learner’s card follows the instructor’s changes to the course', asyn
     });
     readings[name] = contentItemId;
   }
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
 
   const complete = async (name: string) => {
     await student.goto(

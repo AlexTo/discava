@@ -7,6 +7,7 @@ import {
   type ApiUser,
   apiUser,
   createCaptionedVideoViaApi,
+  publishThroughReview,
 } from '../helpers/api.js';
 import { webVttOf } from '../helpers/captions.js';
 import { screenshot } from '../helpers/screenshots.js';
@@ -52,9 +53,7 @@ test('a learner reads a video’s transcript and jumps to a line', async ({
       uploadId: target.uploadId,
       language: 'en-US',
     });
-    await instructor.instructor.course.publish.mutate({
-      courseId: video.courseId,
-    });
+    await publishThroughReview(instructor, video.courseId);
   });
 
   await openCourse(page, title);
@@ -204,9 +203,7 @@ const publishCourseWithPhrase = async (
     uploadId: target.uploadId,
     language: 'en-US',
   });
-  await instructor.instructor.course.publish.mutate({
-    courseId: video.courseId,
-  });
+  await publishThroughReview(instructor, video.courseId);
   return video;
 };
 

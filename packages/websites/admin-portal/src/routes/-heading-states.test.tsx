@@ -75,6 +75,32 @@ const CASES: Case[] = [
     title: 'Reviews',
     loaded: { 'review.courses': () => ({ items: [] }) },
   },
+  {
+    path: '/courses',
+    title: 'Courses',
+    loaded: { 'course.list': () => ({ items: [], cursor: null }) },
+  },
+  {
+    path: '/courses/3f2b8c1e-5a47-4d0e-9b61-0c2d7e9a1f34',
+    title: 'Course',
+    loaded: {
+      'course.get': () => ({
+        courseId: '3f2b8c1e-5a47-4d0e-9b61-0c2d7e9a1f34',
+        title: 'Course',
+        state: 'draft',
+        takenDown: false,
+        instructorNames: [],
+        priceAmount: 0,
+        updatedAt: '2026-11-21T10:00:00.000Z',
+        description: '',
+        moduleCount: 0,
+        lessonCount: 0,
+        itemCount: 0,
+        teachesCourse: false,
+        history: [],
+      }),
+    },
+  },
   { path: '/settings/branding', title: 'Branding', loaded: {} },
   {
     path: '/settings/notifications',

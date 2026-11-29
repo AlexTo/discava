@@ -52,9 +52,16 @@ const RouteComponent = Route.options.component!;
 const course = (
   courseId: string,
   title: string,
-  status: 'draft' | 'published' | 'archived',
+  status: 'draft' | 'in_review' | 'published' | 'taken_down' | 'archived',
   imageKey?: string,
-) => ({ courseId, title, description: '', imageKey, status });
+) => ({
+  courseId,
+  title,
+  description: '',
+  imageKey,
+  status,
+  reviewState: status,
+});
 
 const emptyQueue = { 'gradingQueue.list': () => ({ total: 0, items: [] }) };
 
