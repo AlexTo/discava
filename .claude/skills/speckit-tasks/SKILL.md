@@ -202,6 +202,10 @@ Every task MUST strictly follow this format:
    - Foundational/blocking tasks → Foundational phase (Phase 2)
    - Story-specific setup → within that story's phase
 
+### UI rules task (REQUIRED for portal stories)
+
+A user story that changes a portal (`packages/websites/**`) or `packages/common/shadcn` MUST end its implementation tasks with: `- [ ] T<id> [US<n>] Check every changed screen against packages/websites/CLAUDE.md: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to phone-width.e2e.ts`. Before reporting completion, check each such story has it and add it where missing. A story that changes no screen omits it.
+
 ### Phase Structure
 
 - **Phase 1**: Setup (project initialization)
@@ -214,5 +218,6 @@ Every task MUST strictly follow this format:
 ## Done When
 
 - [ ] tasks.md generated with all phases, task IDs, and file paths
+- [ ] Every story that changes a portal or `packages/common/shadcn` has its UI rules task
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with task count, story breakdown, and MVP scope

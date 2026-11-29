@@ -9,7 +9,7 @@ description: "Task list template for feature implementation"
 
 **Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/
 
-**Tests**: The Discava constitution (principle IV) requires tests, so include them. Unit tests cover new business logic. A rule spanning records or writers needs a `core-table` helper, an invariant in `helpers/invariants/` and a test that breaks it. A change to a main user flow needs a `packages/e2e` scenario. Drop only the layers the feature doesn't touch.
+**Tests**: The Discava constitution (principle IV) requires tests, so include them. Unit tests cover new business logic. A rule spanning records or writers needs a `core-table` helper, an invariant in `helpers/invariants/` and a test that breaks it. A change to a main user flow needs a `packages/e2e` scenario. Drop only the layers the feature doesn't touch. A story that changes a portal or `packages/common/shadcn` also ends with a UI-rules task (see Notes).
 
 **Who runs what**: an automated agent implements these tasks without `pnpm dev` or Docker. It runs unit and component tests, lint, typecheck, `build` and `synth` locally. The e2e scenarios and concurrency tests are written by the agent but run on PR CI (`pr-checks.yml`'s `E2E tests` job); a CI failure is the feedback for those. Mark a task **(human)** when it needs a running local stack or people (manual checks, timing, screen readers); a reviewer does those before merge.
 
@@ -108,6 +108,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T015 [US1] Implement [endpoint/feature] in src/[location]/[file].py
 - [ ] T016 [US1] Add validation and error handling
 - [ ] T017 [US1] Add logging for user story 1 operations
+- [ ] T01D [US1] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -133,6 +134,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T021 [US2] Implement [Service] in src/services/[service].py
 - [ ] T022 [US2] Implement [endpoint/feature] in src/[location]/[file].py
 - [ ] T023 [US2] Integrate with User Story 1 components (if needed)
+- [ ] T02D [US2] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -157,6 +159,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] T026 [P] [US3] Create [Entity] model in src/models/[entity].py
 - [ ] T027 [US3] Implement [Service] in src/services/[service].py
 - [ ] T028 [US3] Implement [endpoint/feature] in src/[location]/[file].py
+- [ ] T03D [US3] (If it changes a portal or `packages/common/shadcn`) Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -266,6 +269,7 @@ With multiple developers:
 - [Story] label maps task to specific user story for traceability
 - Each user story should be independently completable and testable
 - Verify tests fail before implementing
+- A user story that changes a portal or `packages/common/shadcn` ends with the task "Check every changed screen against `packages/websites/CLAUDE.md`: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to `phone-width.e2e.ts`". Drop it only for a story that changes no screen
 - Do not edit existing tests to make them pass. If one looks wrong, stop and raise it. A task that changes an existing test must cite the spec change behind it (constitution principle IV)
 - Commit after each task or logical group
 - Stop at any checkpoint to validate story independently
