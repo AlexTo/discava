@@ -161,6 +161,12 @@ test('the instructor and an administrator revoke and restore a certificate from 
       name: new RegExp(learnerName),
     });
     await row.getByRole('button', { name: 'Revoke' }).click();
+    await instructorPage.getByLabel('Reason').selectOption('other');
+    await instructorPage
+      .getByRole('button', { name: 'Revoke certificate' })
+      .click();
+    await expect(instructorPage.getByLabel('Note')).toBeFocused();
+    await screenshot(instructorPage, 'certificate-revoke-note-required');
     await instructorPage.getByLabel('Reason').selectOption('issued-in-error');
     await screenshot(instructorPage, 'certificate-revoke-dialog');
     await instructorPage
