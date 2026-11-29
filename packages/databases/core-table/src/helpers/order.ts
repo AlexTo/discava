@@ -412,6 +412,11 @@ export const settleOrderPaid = async ({
       return { result: 'undeliverable', reason: 'unavailable' };
     }
     if (enrolment && enrolment.status !== 'dropped') {
+      // An enrolment naming this order is its own settlement, committed by a
+      // delivery that overlapped this one; it is not a second purchase.
+      if (enrolment.orderId === order.orderId) {
+        return { result: 'already-settled' };
+      }
       return { result: 'undeliverable', reason: 'duplicate' };
     }
 
@@ -520,9 +525,10 @@ export const expireOrder = async (
 };
 
 /**
- * `pending` to `refunded` for an order whose payment can't be delivered; the
- * caller has refunded in Stripe. Keeps `paidAt`, setting it from `now` if the
- * order never got one. Releases the order's coupon redemption, since the
+ * `pending` to `refunded` for an order whose payment can't be delivered. The
+ * caller records this first and refunds in Stripe only when it returns true;
+ * false means another writer moved the order first (so it may be settled).
+ * Keeps `paidAt`, setting it from `now` if the order never got one. Releases the order's coupon redemption, since the
  * student got the money back and no enrolment.
  */
 export const refundUndeliverable = async (
@@ -530,10 +536,10 @@ export const refundUndeliverable = async (
   order: Pick<OrderRecord, 'orderId'>,
   reason: Exclude<OrderRefundReason, 'requested'>,
   now: string,
-): Promise<void> => {
+): Promise<boolean> => {
   const current = await get(coreTable, order.orderId);
   if (!current) throw new NotFoundError();
-  await coreTable.transaction
+  const { canceled } = await coreTable.transaction
     .write((entities) => [
       entities.order
         .patch({ orderId: order.orderId })
@@ -555,6 +561,7 @@ export const refundUndeliverable = async (
         : []),
     ])
     .go();
+  return !canceled;
 };
 
 /**
