@@ -105,13 +105,15 @@ function RouteComponent() {
           <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             Certificate of completion
           </p>
-          <h1 className="text-balance text-3xl font-bold tracking-tight">
+          <h1 className="text-balance break-words text-3xl font-bold tracking-tight">
             {query.data.learnerName}
           </h1>
           <p className="text-sm text-muted-foreground">
             has completed the course
           </p>
-          <h2 className="text-xl font-semibold">{query.data.courseTitle}</h2>
+          <h2 className="break-words text-xl font-semibold">
+            {query.data.courseTitle}
+          </h2>
           <p className="text-sm">{query.data.completedOn}</p>
           <section
             aria-labelledby="certificate-statement"

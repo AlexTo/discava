@@ -113,7 +113,7 @@ export function TranscriptSearchResults({
                 <span className="block min-w-0 break-words text-xs text-muted-foreground">
                   {moment.moduleTitle} · Lesson: {moment.lessonTitle}
                 </span>
-                <span className="mt-1 block text-sm font-medium">
+                <span className="mt-1 block min-w-0 break-words text-sm font-medium">
                   {moment.itemTitle} ·{' '}
                   <span aria-hidden="true">
                     {formatTime(moment.startSeconds)}

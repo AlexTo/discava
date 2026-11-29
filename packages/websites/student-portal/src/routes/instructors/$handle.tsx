@@ -111,11 +111,11 @@ function RouteComponent() {
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 max-w-2xl">
-              <h1 className="text-balance text-3xl font-bold tracking-tight">
+              <h1 className="text-balance break-words text-3xl font-bold tracking-tight">
                 {profile.displayName}
               </h1>
               {profile.headline ? (
-                <p className="mt-2 text-lg text-muted-foreground">
+                <p className="mt-2 break-words text-lg text-muted-foreground">
                   {profile.headline}
                 </p>
               ) : null}

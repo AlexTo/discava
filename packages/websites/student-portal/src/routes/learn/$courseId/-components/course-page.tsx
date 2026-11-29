@@ -392,7 +392,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
                               {module.lessons.map((lesson) => (
                                 <li
                                   key={lesson.lessonId}
-                                  className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0 sm:px-5"
+                                  className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5 last:border-b-0 sm:px-5"
                                 >
                                   {lesson.kind === 'assignment' ? (
                                     <ClipboardList
@@ -410,7 +410,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
                                           courseId,
                                           lessonId: lesson.lessonId,
                                         }}
-                                        className="text-sm underline-offset-4 hover:underline"
+                                        className="min-w-0 basis-full break-words text-sm underline-offset-4 sm:basis-auto hover:underline"
                                       >
                                         {lesson.title}
                                       </Link>
