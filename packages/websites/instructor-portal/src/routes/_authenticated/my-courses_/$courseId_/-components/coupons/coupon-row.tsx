@@ -4,10 +4,11 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import {
   type CouponItem,
@@ -24,16 +25,37 @@ export function CouponRow({
   courseId,
   coupon,
   onChanged,
+  onListEmptied,
 }: {
   courseId: string;
   coupon: CouponItem;
   onChanged: (message: string) => void;
+  /** The last code is gone: the screen moves focus. */
+  onListEmptied: () => void;
 }) {
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
   const update = useMutation(trpc.coupon.update.mutationOptions());
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const rowRef = useRef<HTMLLIElement>(null);
+
+  // The row's own Delete button goes with the row, so focus moves to the
+  // neighbouring code's first button once the list has redrawn.
+  const afterDelete = async () => {
+    const neighbour =
+      rowRef.current?.nextElementSibling ??
+      rowRef.current?.previousElementSibling ??
+      null;
+    const target = neighbour?.querySelector<HTMLElement>('button') ?? null;
+    onChanged(`${coupon.code} deleted`);
+    await queryClient.invalidateQueries(trpc.coupon.list.pathFilter());
+    if (target?.isConnected) {
+      target.focus();
+    } else {
+      onListEmptied();
+    }
+  };
 
   const toggle = async () => {
     if (update.isPending) {
@@ -54,7 +76,7 @@ export function CouponRow({
   };
 
   return (
-    <li className="space-y-3 p-4">
+    <li ref={rowRef} className="space-y-3 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -72,16 +94,25 @@ export function CouponRow({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          <Button
+          <PendingButton
             type="button"
             variant="outline"
             size="sm"
-            aria-disabled={update.isPending || undefined}
-            aria-label={`${coupon.enabled ? 'Disable' : 'Enable'} ${coupon.code}`}
+            pending={update.isPending}
+            pendingLabel={coupon.enabled ? 'Disabling…' : 'Enabling…'}
+            aria-label={`${
+              update.isPending
+                ? coupon.enabled
+                  ? 'Disabling'
+                  : 'Enabling'
+                : coupon.enabled
+                  ? 'Disable'
+                  : 'Enable'
+            } ${coupon.code}`}
             onClick={() => void toggle()}
           >
             {coupon.enabled ? 'Disable' : 'Enable'}
-          </Button>
+          </PendingButton>
           <Button
             type="button"
             variant="outline"
@@ -115,6 +146,7 @@ export function CouponRow({
           coupon={coupon}
           open
           onOpenChange={setEditing}
+          onChanged={onChanged}
         />
       )}
       <DeleteCouponDialog
@@ -122,7 +154,7 @@ export function CouponRow({
         code={coupon.code}
         open={deleting}
         onOpenChange={setDeleting}
-        onDeleted={() => onChanged(`${coupon.code} deleted`)}
+        onDeleted={() => void afterDelete()}
       />
     </li>
   );

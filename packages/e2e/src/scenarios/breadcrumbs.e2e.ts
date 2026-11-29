@@ -16,7 +16,7 @@ import { PORTALS } from '../helpers/portals.js';
 import { coursePageUrl } from '../helpers/public-pages.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { enrolAndLand, expectAfterReloads } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // The student portal's pages put their breadcrumb in the same place (#806):

@@ -13,7 +13,7 @@ import { LESSON_MEDIA_BUCKET } from '../helpers/assignment.js';
 import { webVtt } from '../helpers/captions.js';
 import { SERVICES } from '../helpers/portals.js';
 import { waitForQueuesToDrain } from '../helpers/router.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Two instructors of one course attach a caption track for the same language

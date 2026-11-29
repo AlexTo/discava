@@ -111,6 +111,147 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "packages/websites/**",
+        "packages/common/shadcn/**",
+        "!**/*.{spec,test}.{ts,tsx}",
+        "!**/*.stories.{ts,tsx}",
+        "!packages/common/shadcn/src/components/video-question-card.tsx",
+        "!packages/websites/instructor-portal/src/components/image-crop-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/earnings/-components/course-lines.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/announcements/announcements-section.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/announcements/delete-announcement-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/attach-lesson-file-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/attach-lesson-video-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/edit-lesson-text-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/video-captions-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/archived-section.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/course-caption-languages-form.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/course-certificates-list.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/course-first-lesson-prompt-form.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/lesson/delete-lesson-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/lesson/free-preview-button.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/module/delete-module-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/visibility-buttons.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/-components/coupons/create-coupon-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/-components/coupons/delete-coupon-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/-components/coupons/edit-limits-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/-components/delete-response-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/-components/response-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/-components/reviews-screen.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/assignments/$contentItemId/submissions/-components/file-preview.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/assignments/$contentItemId/submissions/-components/grading-form.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/assignments/$contentItemId/submissions/-components/submissions-table.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/questions/-components/paged-list.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/questions/-components/reported-view.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/questions/-components/thread-dialog.tsx",
+        "!packages/websites/student-portal/src/components/catalogue-results.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/announcements.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/assignment-item.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/certificate-requirements.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/content-item.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/coupon-field.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/first-lesson-prompt.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/question-form.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/questions-section.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/thread-view.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/enrolment-actions.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/free-preview-item.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/review-form.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/reviews.tsx",
+        "!packages/websites/student-portal/src/routes/my-learning/index.tsx",
+        "!packages/websites/student-portal/src/routes/unsubscribe.tsx"
+      ],
+      "plugins": ["./biome-plugins/pending-button.grit"]
+    },
+    {
+      "includes": [
+        "packages/websites/**",
+        "packages/common/shadcn/**",
+        "!**/*.{spec,test}.{ts,tsx}",
+        "!**/*.stories.{ts,tsx}",
+        "!packages/common/shadcn/src/components/hls-video.tsx",
+        "!packages/common/shadcn/src/components/video-controls.tsx",
+        "!packages/common/shadcn/src/components/video-question-card.tsx",
+        "!packages/websites/admin-portal/src/routes/settings/-components/image-field.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/course-caption-languages-form.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/route.tsx"
+      ],
+      "plugins": ["./biome-plugins/conditional-live-region.grit"]
+    },
+    {
+      "includes": [
+        "packages/websites/**",
+        "packages/common/shadcn/**",
+        "!**/*.{spec,test}.{ts,tsx}",
+        "!**/*.stories.{ts,tsx}",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/announcements/announcement-form.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/course-catalogue-form.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/course-certificates-list.tsx",
+        "!packages/websites/student-portal/src/components/catalogue-results.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/first-lesson-prompt.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/question-form.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/thread-view.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/review-form.tsx"
+      ],
+      "plugins": ["./biome-plugins/counter-live-region.grit"]
+    },
+    {
+      "includes": [
+        "packages/websites/**",
+        "packages/common/shadcn/**",
+        "!**/*.{spec,test}.{ts,tsx}",
+        "!**/*.stories.{ts,tsx}",
+        "!packages/websites/instructor-portal/src/components/create-course-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/lesson/create-lesson-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/lesson/edit-lesson-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/module/create-module-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/module/edit-module-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/profile.tsx"
+      ],
+      "plugins": ["./biome-plugins/error-message.grit"]
+    },
+    {
+      "includes": [
+        "packages/websites/**",
+        "packages/common/shadcn/**",
+        "!**/*.{spec,test}.{ts,tsx}",
+        "!**/*.stories.{ts,tsx}"
+      ],
+      "plugins": ["./biome-plugins/hash-anchor.grit"]
+    },
+    {
+      "includes": [
+        "packages/websites/**",
+        "packages/common/shadcn/**",
+        "!**/*.{spec,test}.{ts,tsx}",
+        "!**/*.stories.{ts,tsx}",
+        "!packages/common/shadcn/src/components/notification-preferences.tsx",
+        "!packages/common/shadcn/src/components/quiz-card.tsx",
+        "!packages/common/shadcn/src/hooks/use-video-questions.tsx",
+        "!packages/websites/admin-portal/src/routes/-components/payments-screen.tsx",
+        "!packages/websites/admin-portal/src/routes/settings/-components/branding-form.tsx",
+        "!packages/websites/admin-portal/src/routes/settings/-components/image-field.tsx",
+        "!packages/websites/instructor-portal/src/components/image-crop-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/announcements/announcement-form.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/attach-lesson-file-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/attach-lesson-video-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/edit-lesson-text-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/video-captions-dialog.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/course-certificate-criteria.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/course-certificates-switch.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/course/preview-video-area.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/assignments/$contentItemId/submissions/-components/grading-form.tsx",
+        "!packages/websites/instructor-portal/src/routes/_authenticated/profile.tsx",
+        "!packages/websites/student-portal/src/components/certificate-actions.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/assignment-item.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/content-item.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/coupon-field.tsx",
+        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/free-preview-item.tsx"
+      ],
+      "plugins": ["./biome-plugins/setter-in-catch.grit"]
     }
   ]
 }

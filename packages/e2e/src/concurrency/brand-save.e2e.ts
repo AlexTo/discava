@@ -5,7 +5,7 @@
 
 import { apiUser } from '../helpers/api.js';
 import { currentBrand, restoreBrand } from '../helpers/branding.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // The brand is one record for the stack. Two administrators who loaded the

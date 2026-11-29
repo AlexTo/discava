@@ -403,6 +403,18 @@ export const createStripeStandIn = ({
     status: 'succeeded',
   });
 
+  const chargeIdOf = (intent: PaymentIntent) => `ch_${intent.id.slice(3)}`;
+  const chargeObject = (intent: PaymentIntent) => ({
+    id: chargeIdOf(intent),
+    object: 'charge',
+    payment_intent: intent.id,
+    amount: intent.amount,
+    amount_refunded: intent.refunded,
+    currency: intent.currency,
+    refunded: intent.refunded >= intent.amount,
+    metadata: intent.metadata,
+  });
+
   const notify = (session: Session, type: string) => {
     const event = newEvent(type, sessionObject(session));
     session.lastEvent = event;
@@ -444,16 +456,7 @@ export const createStripeStandIn = ({
     );
     intent.refunds.push({ id: refundId, amount: refunded - intent.refunded });
     intent.refunded = refunded;
-    const event = newEvent('charge.refunded', {
-      id: `ch_${intent.id.slice(3)}`,
-      object: 'charge',
-      payment_intent: intent.id,
-      amount: intent.amount,
-      amount_refunded: refunded,
-      currency: intent.currency,
-      refunded: refunded >= intent.amount,
-      metadata: intent.metadata,
-    });
+    const event = newEvent('charge.refunded', chargeObject(intent));
     await deliver(intent.accountId, event);
   };
 
@@ -529,6 +532,8 @@ export const createStripeStandIn = ({
       intent.accountId,
       newEvent('refund.failed', {
         ...refund,
+        payment_intent: intent.id,
+        charge: chargeIdOf(intent),
         status: 'failed',
         failure_reason: 'unknown',
       }),
@@ -621,7 +626,20 @@ export const createStripeStandIn = ({
         );
         return true;
       }
-      await refundIntent(intent, input.amount);
+      // An armed `fail-next-refund` or `hold-next-refund` applies to it too.
+      const outcome = intent.nextRefund;
+      intent.nextRefund = undefined;
+      const before = intent.refunded;
+      const refundId = id('re');
+      await refundIntent(intent, input.amount, refundId);
+      const refund = { id: refundId, amount: intent.refunded - before };
+      if (outcome === 'fail') {
+        setTimeout(
+          () => failRefund(intent, refund),
+          REFUND_FAILURE_DELAY_MS,
+        ).unref();
+      }
+      if (outcome === 'hold') intent.heldRefund = refund;
       send(response, 200, { amount_refunded: intent.refunded });
       return true;
     }
@@ -1212,6 +1230,25 @@ export const createStripeStandIn = ({
       return true;
     }
 
+    const chargeMatch = /^\/v1\/charges\/ch_([^/]+)$/.exec(path);
+    if (chargeMatch && request.method === 'GET') {
+      const intent = intents.get(
+        `pi_${decodeURIComponent(chargeMatch[1] as string)}`,
+      );
+      if (!intent || intent.accountId !== who.accountId) {
+        error(
+          response,
+          404,
+          'invalid_request_error',
+          `No such charge: 'ch_${chargeMatch[1]}'`,
+          'resource_missing',
+        );
+        return true;
+      }
+      send(response, 200, chargeObject(intent));
+      return true;
+    }
+
     if (path === '/v1/refunds' && request.method === 'POST') {
       const form = parseForm(await readBody(request));
       const intent =
@@ -1259,6 +1296,7 @@ export const createStripeStandIn = ({
         id: id('re'),
         object: 'refund',
         payment_intent: intent.id,
+        charge: chargeIdOf(intent),
         amount: amount ?? intent.amount - intent.refunded,
         currency: intent.currency,
         status: outcome ? 'pending' : 'succeeded',

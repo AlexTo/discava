@@ -5,7 +5,7 @@
 
 import { PORTALS, SERVICES } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { unsubscribePageUrl } from '../helpers/unsubscribe-link.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 

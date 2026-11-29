@@ -374,6 +374,7 @@ export const createLongTitledCourseViaApi = async (
 export const createCaptionedVideoViaApi = async (
   instructor: ApiUser,
   title: string,
+  itemTitle = 'Video',
 ) => {
   const api = instructor.instructor;
   const { courseId } = await api.course.create.mutate({ title });
@@ -402,7 +403,7 @@ export const createCaptionedVideoViaApi = async (
   const item = { ...lesson, contentItemId: target.contentItemId };
   await api.contentItem.createVideo.mutate({
     ...item,
-    title: 'Video',
+    title: itemTitle,
     objectKey: target.objectKey,
     mimeType: 'video/mp4',
   });

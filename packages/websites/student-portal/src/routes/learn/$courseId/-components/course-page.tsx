@@ -392,37 +392,39 @@ export function CoursePage({ courseId }: { courseId: string }) {
                               {module.lessons.map((lesson) => (
                                 <li
                                   key={lesson.lessonId}
-                                  className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0 sm:px-5"
+                                  className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5 last:border-b-0 sm:px-5"
                                 >
-                                  {lesson.kind === 'assignment' ? (
-                                    <ClipboardList
-                                      className="size-4 shrink-0 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <FileText className="size-4 shrink-0 text-muted-foreground" />
-                                  )}
-                                  {lesson.freePreview ? (
-                                    <>
+                                  <span className="flex min-w-0 basis-full items-start gap-3 sm:basis-auto">
+                                    {lesson.kind === 'assignment' ? (
+                                      <ClipboardList
+                                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                    ) : (
+                                      <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                                    )}
+                                    {lesson.freePreview ? (
                                       <Link
                                         to="/learn/$courseId/preview/$lessonId"
                                         params={{
                                           courseId,
                                           lessonId: lesson.lessonId,
                                         }}
-                                        className="text-sm underline-offset-4 hover:underline"
+                                        className="min-w-0 break-words text-sm underline-offset-4 hover:underline"
                                       >
                                         {lesson.title}
                                       </Link>
-                                      <Badge variant="secondary">
-                                        Free preview
-                                      </Badge>
-                                    </>
-                                  ) : (
-                                    <span className="text-sm">
-                                      {lesson.title}
-                                    </span>
-                                  )}
+                                    ) : (
+                                      <span className="min-w-0 break-words text-sm">
+                                        {lesson.title}
+                                      </span>
+                                    )}
+                                  </span>
+                                  {lesson.freePreview ? (
+                                    <Badge variant="secondary">
+                                      Free preview
+                                    </Badge>
+                                  ) : null}
                                   {lesson.kind === 'assignment' ? (
                                     <span className="text-xs text-muted-foreground">
                                       Assignment

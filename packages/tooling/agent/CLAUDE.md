@@ -4,7 +4,7 @@ Loaded when working in `packages/tooling/agent`. The repo-wide rules are in the 
 
 The tooling the agent and PR workflows in `.github/workflows/` run. Each is invoked by an Nx target; `project.json` lists them. The rules of each check are in its folder under `src/`:
 
-- `agent-issues`: `agent-issue` (picks the next issue), `validate-tasks`, `archive-specs`
+- `agent-issues`: `agent-issue` (picks the next issue), `validate-tasks`, `archive-specs`. `agent-issue` also links each issue it opens to the spec's parent issue as a sub-issue, and once no task is left for the agent closes the parent, or lists its unticked (human) tasks on it once (`parent.ts`); running Agent Issues by hand after ticking them closes it
 - `agent-ci`: `agent-ci-status`
 - `agent-review`: `agent-review-status`
 - `helpers/conversation-lock.ts` locks the issues the Agent Issues and Post-merge Verify workflows open

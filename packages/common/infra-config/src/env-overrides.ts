@@ -4,8 +4,15 @@
  */
 import type { StageComponents, StageConfig } from './stages.types.js';
 
-type FieldKind = 'boolean' | 'string' | 'string[]' | 'number' | 'logLevel';
+type FieldKind =
+  | 'boolean'
+  | 'string'
+  | 'string[]'
+  | 'number'
+  | 'logLevel'
+  | 'rateLimitMode';
 
+const RATE_LIMIT_MODES = ['count', 'block'];
 const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR'];
 
 /**
@@ -44,6 +51,9 @@ const COMPONENT_FIELDS: Record<
     publicThrottleBurstLimit: 'number',
     publicSuggestThrottleRateLimit: 'number',
     publicSuggestThrottleBurstLimit: 'number',
+    publicRateLimitPerIp: 'number',
+    publicSuggestRateLimitPerIp: 'number',
+    rateLimitMode: 'rateLimitMode',
   },
   instructorApi: {
     enableWaf: 'boolean',
@@ -213,6 +223,13 @@ function parseEnvValue(
       if (!LOG_LEVELS.includes(raw)) {
         throw new Error(
           `Invalid value for ${envKey}: expected one of ${LOG_LEVELS.join(', ')}, got "${raw}"`,
+        );
+      }
+      return raw;
+    case 'rateLimitMode':
+      if (!RATE_LIMIT_MODES.includes(raw)) {
+        throw new Error(
+          `Invalid value for ${envKey}: expected one of ${RATE_LIMIT_MODES.join(', ')}, got "${raw}"`,
         );
       }
       return raw;

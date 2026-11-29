@@ -25,7 +25,7 @@ import {
   openCourse,
   startFirstLesson,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // Changing a course after it's published: what an enrolled student sees, and

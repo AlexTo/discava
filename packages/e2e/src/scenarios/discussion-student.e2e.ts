@@ -15,7 +15,7 @@ import {
   openCourse,
   startFirstLesson,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // Questions on the lesson page (#280): a student asks a question and opens it.

@@ -16,9 +16,10 @@ import {
 } from '@discava/common-shadcn/components/ui/dialog';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
+import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { type CouponItem, expiresOnOf, todayUtc } from './coupon-format';
 
@@ -33,11 +34,13 @@ export function EditLimitsDialog({
   coupon,
   open,
   onOpenChange,
+  onChanged,
 }: {
   courseId: string;
   coupon: CouponItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onChanged: (message: string) => void;
 }) {
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
@@ -47,17 +50,24 @@ export function EditLimitsDialog({
     coupon.maxRedemptions === undefined ? '' : String(coupon.maxRedemptions),
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const limitRef = useRef<HTMLInputElement>(null);
+  const initialExpiresOn = expiresOnOf(coupon);
+  const initialLimit =
+    coupon.maxRedemptions === undefined ? '' : String(coupon.maxRedemptions);
   const { redeemedCount } = coupon;
 
   const close = () => {
-    setExpiresOn(expiresOnOf(coupon));
-    setLimit(
-      coupon.maxRedemptions === undefined ? '' : String(coupon.maxRedemptions),
-    );
+    setExpiresOn(initialExpiresOn);
+    setLimit(initialLimit);
     setProblem(null);
     update.reset();
     onOpenChange(false);
   };
+
+  const { contentProps, requestClose, confirmation } = useDiscardGuard({
+    dirty: expiresOn !== initialExpiresOn || limit !== initialLimit,
+    discard: close,
+  });
 
   const save = async () => {
     if (update.isPending) {
@@ -71,6 +81,7 @@ export function EditLimitsDialog({
         : Number.NaN;
       if (!(maxRedemptions >= 1)) {
         setProblem('The limit must be a whole number, at least 1');
+        limitRef.current?.focus();
         return;
       }
     }
@@ -86,15 +97,16 @@ export function EditLimitsDialog({
       return;
     }
     close();
+    onChanged(`Saved the limits for ${coupon.code}`);
     void queryClient.invalidateQueries(trpc.coupon.list.pathFilter());
   };
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+      onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" {...contentProps}>
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -110,9 +122,9 @@ export function EditLimitsDialog({
             </DialogDescription>
           </DialogHeader>
 
-          {(problem || update.isError) && (
+          {update.isError && (
             <ErrorAlert type="error" header="Couldn't save the limits">
-              {problem ?? apiErrorMessage(update.error)}
+              {apiErrorMessage(update.error)}
             </ErrorAlert>
           )}
 
@@ -123,7 +135,6 @@ export function EditLimitsDialog({
               type="date"
               min={todayUtc()}
               value={expiresOn}
-              disabled={update.isPending}
               aria-describedby={`edit-expires-help-${coupon.code}`}
               onChange={(event) => setExpiresOn(event.target.value)}
             />
@@ -141,13 +152,26 @@ export function EditLimitsDialog({
             </Label>
             <Input
               id={`edit-limit-${coupon.code}`}
+              ref={limitRef}
               inputMode="numeric"
               value={limit}
-              disabled={update.isPending}
               autoComplete="off"
-              aria-describedby={`edit-limit-help-${coupon.code}`}
+              aria-invalid={problem !== null || undefined}
+              aria-describedby={
+                problem !== null
+                  ? `edit-limit-error-${coupon.code} edit-limit-help-${coupon.code}`
+                  : `edit-limit-help-${coupon.code}`
+              }
               onChange={(event) => setLimit(event.target.value)}
             />
+            {problem !== null && (
+              <p
+                id={`edit-limit-error-${coupon.code}`}
+                className="text-sm text-destructive"
+              >
+                {problem}
+              </p>
+            )}
             <p
               id={`edit-limit-help-${coupon.code}`}
               className="text-xs text-muted-foreground"
@@ -157,12 +181,7 @@ export function EditLimitsDialog({
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={update.isPending}
-              onClick={close}
-            >
+            <Button type="button" variant="outline" onClick={close}>
               Cancel
             </Button>
             <PendingButton
@@ -174,6 +193,7 @@ export function EditLimitsDialog({
             </PendingButton>
           </DialogFooter>
         </form>
+        {confirmation}
       </DialogContent>
     </Dialog>
   );

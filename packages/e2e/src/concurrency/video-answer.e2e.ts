@@ -10,7 +10,7 @@ import {
   apiUser,
   createCaptionedVideoViaApi,
 } from '../helpers/api.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 import { setVideoQuestionsViaApi } from '../helpers/video-questions.js';
 

@@ -8,7 +8,8 @@ import { formatPrice } from '@discava/common-web-utils/price';
 import { formatWhen } from './format';
 
 // Students who bought a course again after a refund and whose first refund
-// then failed: they paid twice. Support refunds them by hand.
+// then failed. Some paid twice; some re-enrolled in a course that has since
+// become free and paid once. Support settles each by hand.
 export function RefundFailures({
   failures,
 }: {
@@ -20,9 +21,10 @@ export function RefundFailures({
   return (
     <section className="space-y-2">
       <ErrorAlert header="Refunds that failed">
-        These students bought a course again after a refund, then Stripe failed
-        the refund. They have paid twice and been told to contact support.
-        Refund them another way.
+        Stripe failed a refund for these students, who bought the course again
+        afterwards. Some have paid twice; others re-enrolled in a course that is
+        now free and paid once. Check each payment in Stripe, then refund what
+        they are owed another way.
       </ErrorAlert>
       <h2 id="refund-failures" className="text-lg font-semibold">
         Failed refunds
@@ -54,7 +56,7 @@ export function RefundFailures({
                   {formatPrice(failure.amount, failure.currency)}
                 </td>
                 <td className="break-all px-2 py-2">
-                  {failure.paymentIntentId ?? ''}
+                  {failure.paymentIntentId ?? 'Not recorded'}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 tabular-nums last:pr-0">
                   {formatWhen(failure.refundFailedAt)}

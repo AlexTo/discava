@@ -412,6 +412,11 @@ export const settleOrderPaid = async ({
       return { result: 'undeliverable', reason: 'unavailable' };
     }
     if (enrolment && enrolment.status !== 'dropped') {
+      // An enrolment naming this order is its own settlement, committed by a
+      // delivery that overlapped this one; it is not a second purchase.
+      if (enrolment.orderId === order.orderId) {
+        return { result: 'already-settled' };
+      }
       return { result: 'undeliverable', reason: 'duplicate' };
     }
 
@@ -520,20 +525,23 @@ export const expireOrder = async (
 };
 
 /**
- * `pending` to `refunded` for an order whose payment can't be delivered; the
- * caller has refunded in Stripe. Keeps `paidAt`, setting it from `now` if the
- * order never got one. Releases the order's coupon redemption, since the
- * student got the money back and no enrolment.
+ * `pending` to `refunded` for an order whose payment can't be delivered. The
+ * caller records this first and refunds in Stripe only when it returns true;
+ * false means another writer moved the order first (so it may be settled).
+ * A transaction cancelled for any other reason (a conflict on the shared
+ * coupon item, throttling) throws, so the delivery is retried. Keeps `paidAt`,
+ * setting it from `now` if the order never got one. Releases the order's
+ * coupon redemption, since the student got the money back and no enrolment.
  */
 export const refundUndeliverable = async (
   coreTable: CoreTable,
   order: Pick<OrderRecord, 'orderId'>,
   reason: Exclude<OrderRefundReason, 'requested'>,
   now: string,
-): Promise<void> => {
+): Promise<boolean> => {
   const current = await get(coreTable, order.orderId);
   if (!current) throw new NotFoundError();
-  await coreTable.transaction
+  const { canceled } = await coreTable.transaction
     .write((entities) => [
       entities.order
         .patch({ orderId: order.orderId })
@@ -555,6 +563,11 @@ export const refundUndeliverable = async (
         : []),
     ])
     .go();
+  if (!canceled) return true;
+  // Cancelled: lost the race only if the order is no longer `pending`.
+  const after = await get(coreTable, order.orderId);
+  if (after && after.status !== 'pending') return false;
+  throw new Error('Could not refund the undeliverable order; try again');
 };
 
 /**
@@ -990,6 +1003,47 @@ export const readRefundLimits = async ({
     new Set(completions.map(({ contentItemId }) => contentItemId)),
   );
   return { progressPercent, refundedBefore };
+};
+
+/**
+ * Sets a `paid` order's `refundedAmount` to the total Stripe says is refunded,
+ * after a refund failed and took part of it back. At 0 the attribute is
+ * removed. Setting the total, not subtracting the failed amount, makes a
+ * redelivered failure a no-op. Conditioned on `status = paid`; a failed
+ * condition is not an error (the order moved meanwhile). Returns whether it
+ * wrote anything.
+ */
+export const correctRefundedAmount = async ({
+  coreTable,
+  order: named,
+  refundedTotal,
+}: {
+  coreTable: CoreTable;
+  order: Pick<OrderRecord, 'orderId'>;
+  refundedTotal: number;
+}): Promise<boolean> => {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const order = await get(coreTable, named.orderId);
+    if (!order) throw new NotFoundError();
+    if (order.status !== 'paid') return false;
+    if ((order.refundedAmount ?? 0) === refundedTotal) return false;
+    const patch = coreTable.entities.order.patch({ orderId: order.orderId });
+    try {
+      await (refundedTotal > 0
+        ? patch.set({ refundedAmount: refundedTotal })
+        : patch.remove(['refundedAmount'])
+      )
+        .where(
+          (attr, op) =>
+            `${op.eq(attr.status, 'paid')} AND ${order.refundedAmount === undefined ? op.notExists(attr.refundedAmount) : op.eq(attr.refundedAmount, order.refundedAmount)}`,
+        )
+        .go();
+      return true;
+    } catch (error) {
+      if (!isConditionalFailure(error)) throw error;
+    }
+  }
+  throw new Error('Could not correct the refunded amount; try again');
 };
 
 /**

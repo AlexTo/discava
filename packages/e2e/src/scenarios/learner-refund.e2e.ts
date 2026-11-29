@@ -18,15 +18,18 @@ import {
   failHeldRefund,
   failNextRefund,
   holdNextRefund,
+  refundSession,
   sessionIdOf,
+  sessionRefunds,
 } from '../helpers/stripe-stand-in.js';
 import {
   markItemDone,
   openCourse,
   startFirstLesson,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, testUser, uniqueName } from '../helpers/users.js';
+import { expectNoSidewaysScroll, PHONE } from '../helpers/viewport.js';
 
 const TERMS =
   "14-day refund while you've completed less than half of the course. One refund per course.";
@@ -44,9 +47,9 @@ const buy = async (student: Page) => {
 // A student who bought a course asks for their money back from its page. The
 // request goes to Stripe; the enrolment ends when Stripe's signed notice
 // arrives, and the page moves to the ended state on its own.
-test('a student requests a refund and the enrolment ends', async ({
-  browser,
-}) => {
+test('a student requests a refund and the enrolment ends', {
+  annotation: { type: 'known-focus-loss', description: '#1310 Request refund' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E refundable course');
   await connectLocalStripe();
 
@@ -123,7 +126,9 @@ test('a student requests a refund and the enrolment ends', async ({
 
 // A refund is refused once half the course is done, and once a student has
 // been refunded for the course at their own request.
-test('refund limits: half the course, once per course', async ({ browser }) => {
+test('refund limits: half the course, once per course', {
+  annotation: { type: 'known-focus-loss', description: '#1310 Request refund' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E refund limits course');
   await connectLocalStripe();
 
@@ -221,9 +226,9 @@ test('refund limits: half the course, once per course', async ({ browser }) => {
 // Stripe sends `charge.refunded` as soon as a refund is created, and can report
 // later that it failed. Access ends, then comes back with the order paid, and
 // the page says the refund failed.
-test('a failed refund gives the access back and is shown to the student', async ({
-  browser,
-}) => {
+test('a failed refund gives the access back and is shown to the student', {
+  annotation: { type: 'known-focus-loss', description: '#1310 Request refund' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E failed refund course');
   await connectLocalStripe();
 
@@ -290,9 +295,9 @@ test('a failed refund gives the access back and is shown to the student', async 
 // The refund is still pending when the student buys the course again, and then
 // fails. The new order and enrolment stay as they are, the old order is marked
 // and listed for support, and the student is told to contact support.
-test('a failed refund for a course bought again is shown to the student and to an admin', async ({
-  browser,
-}) => {
+test('a failed refund for a course bought again is shown to the student and to an admin', {
+  annotation: { type: 'known-focus-loss', description: '#1310 Request refund' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E repurchase failed refund course');
   await connectLocalStripe();
 
@@ -378,15 +383,18 @@ test('a failed refund for a course bought again is shown to the student and to a
     ).toBeVisible();
     await expect(admin.getByText(title)).toBeVisible();
     await screenshot(admin, 'payments-failed-refunds-listed');
+    await admin.setViewportSize(PHONE);
+    await expectNoSidewaysScroll(admin);
+    await screenshot(admin, 'payments-failed-refunds-at-phone-width');
   });
 });
 
 // The refund is still pending when the course is made free and the student
 // enrols again, and then fails. The free enrolment stays as it is, the order is
 // marked and listed for support, and the table invariants still hold.
-test('a failed refund for a course the student now holds for free is shown to an admin', async ({
-  browser,
-}) => {
+test('a failed refund for a course the student now holds for free is shown to an admin', {
+  annotation: { type: 'known-focus-loss', description: '#1310 Request refund' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E free re-enrol failed refund course');
   await connectLocalStripe();
 
@@ -482,7 +490,9 @@ test('a failed refund for a course the student now holds for free is shown to an
 
 // A refund Stripe still has pending is announced with `charge.refunded`, so
 // access ends at once, as it does for a refund that has settled.
-test('a pending refund ends the enrolment', async ({ browser }) => {
+test('a pending refund ends the enrolment', {
+  annotation: { type: 'known-focus-loss', description: '#1310 Request refund' },
+}, async ({ browser }) => {
   const title = uniqueName('E2E pending refund course');
   await connectLocalStripe();
 
@@ -535,5 +545,75 @@ test('a pending refund ends the enrolment', async ({ browser }) => {
       timeout: 30_000,
     });
     await screenshot(student, 'refund-pending-enrolment-ended');
+  });
+});
+
+// An operator refunds part of the order from the Stripe dashboard and Stripe
+// fails it. The order must not keep that amount, or the student's own refund
+// would come back short and could not be asked for again (#1283).
+test("a failed partial refund does not shorten the student's own refund", {
+  annotation: { type: 'known-focus-loss', description: '#1310 Request refund' },
+}, async ({ browser }) => {
+  const title = uniqueName('E2E failed partial refund course');
+  await connectLocalStripe();
+
+  await test.step('an instructor publishes a course priced at 19.99', async () => {
+    const instructor = await browser.newPage();
+    await instructor.goto(`${PORTALS.instructor}/my-courses`);
+    await signIn(instructor, newUser('Rae', ['instructor']));
+    await createCourse(instructor, {
+      title,
+      summary: 'A course whose partial refund fails.',
+    });
+    await instructor.getByLabel('Price', { exact: true }).fill('19.99');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+    await addModule(instructor, 'Module one');
+    await addLesson(instructor, 'Lesson one');
+    await addTextItem(instructor, { title: 'Reading one', body: 'Refund.' });
+    await publishCourse(instructor);
+  });
+
+  const student = await browser.newPage();
+  let sessionId = '';
+  await test.step('a student buys the course', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Sign in to buy' }).click();
+    await student
+      .getByRole('dialog', { name: 'Sign in to buy' })
+      .getByRole('link', { name: 'Continue to sign in' })
+      .click();
+    await signIn(student, newUser('Hal', ['student']));
+    await student.getByRole('button', { name: 'Buy now' }).click();
+    await student.waitForURL(/\/stripe\/pay\//);
+    sessionId = sessionIdOf(student.url());
+    await student.getByRole('button', { name: 'Pay', exact: true }).click();
+    await student.waitForURL(
+      /\/learn\/[0-9a-f-]+\/(lesson\/[0-9a-f-]+|home)$/,
+      { timeout: 30_000 },
+    );
+  });
+
+  await test.step("an operator's partial refund of 5.00 fails", async () => {
+    await failNextRefund(sessionId);
+    await refundSession(sessionId, 500);
+    await expect
+      .poll(() => sessionRefunds(sessionId), { timeout: 30_000 })
+      .toEqual([]);
+  });
+
+  await test.step('the student asks for a refund and gets the whole 19.99 back', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Request a refund' }).click();
+    await student
+      .getByRole('dialog', { name: 'Request a refund' })
+      .getByRole('button', { name: 'Request refund' })
+      .click();
+    await expect(student.getByText(/Your enrolment has ended\./)).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(
+      (await sessionRefunds(sessionId)).map(({ amount }) => amount),
+    ).toEqual([1999]);
   });
 });

@@ -8,7 +8,7 @@ import {
   apiUser,
   createPublishedCourseViaApi,
 } from '../helpers/api.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Revoking or restoring one certificate from several requests at once (#594)

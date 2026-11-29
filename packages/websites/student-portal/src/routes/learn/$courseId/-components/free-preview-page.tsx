@@ -161,17 +161,17 @@ export function FreePreviewPage({
           <Link
             to="/learn/$courseId"
             params={{ courseId }}
-            className="font-medium text-muted-foreground [overflow-wrap:anywhere] underline-offset-4 hover:underline"
+            className="min-w-0 break-words font-medium text-muted-foreground [overflow-wrap:anywhere] underline-offset-4 hover:underline"
           >
             {course.title}
           </Link>
           <Badge variant="secondary">Free preview</Badge>
         </p>
-        <h1 className="text-balance mt-2 text-3xl font-bold tracking-tight [overflow-wrap:anywhere]">
+        <h1 className="text-balance mt-2 break-words text-3xl font-bold tracking-tight [overflow-wrap:anywhere]">
           {lesson.title}
         </h1>
         {lesson.description ? (
-          <p className="mt-2 text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="mt-2 break-words text-muted-foreground [overflow-wrap:anywhere]">
             {lesson.description}
           </p>
         ) : null}

@@ -55,6 +55,8 @@ const addLessonWithItems = async (
   instructor: ApiUser,
   module: { courseId: string; moduleId: string },
   title: string,
+  fileName = 'worksheet.pdf',
+  itemPrefix = title,
 ) => {
   const api = instructor.instructor;
   const { lessonId } = await api.lesson.create.mutate({ ...module, title });
@@ -75,7 +77,7 @@ const addLessonWithItems = async (
   const video = { ...lesson, contentItemId: target.contentItemId };
   await api.contentItem.createVideo.mutate({
     ...video,
-    title: `${title} video`,
+    title: `${itemPrefix} video`,
     objectKey: target.objectKey,
     mimeType: 'video/mp4',
   });
@@ -83,7 +85,7 @@ const addLessonWithItems = async (
   const pdf = await readFile(WORKSHEET_PDF);
   const fileTarget = await api.contentItem.createFileUploadUrl.mutate({
     ...lesson,
-    fileName: 'worksheet.pdf',
+    fileName,
     fileSize: pdf.byteLength,
   });
   const filePut = await fetch(fileTarget.uploadUrl, {
@@ -97,25 +99,25 @@ const addLessonWithItems = async (
   const file = { ...lesson, contentItemId: fileTarget.contentItemId };
   await api.contentItem.createFile.mutate({
     ...file,
-    title: `${title} worksheet`,
+    title: `${itemPrefix} worksheet`,
     objectKey: fileTarget.objectKey,
-    fileName: 'worksheet.pdf',
+    fileName,
   });
 
   const { contentItemId: textId } = await api.contentItem.createText.mutate({
     ...lesson,
-    title: `${title} reading`,
-    body: textBody(`${title} text body`),
+    title: `${itemPrefix} reading`,
+    body: textBody(`${itemPrefix} text body`),
   });
   const { contentItemId: hiddenId } = await api.contentItem.createText.mutate({
     ...lesson,
-    title: `${title} hidden reading`,
+    title: `${itemPrefix} hidden reading`,
     body: textBody('Hidden text'),
   });
   await api.contentItem.hide.mutate({ ...lesson, contentItemId: hiddenId });
   const { contentItemId: quizId } = await api.contentItem.createQuiz.mutate({
     ...lesson,
-    title: `${title} quiz`,
+    title: `${itemPrefix} quiz`,
     questions: [
       {
         questionId: 'q1',
@@ -164,7 +166,11 @@ const addLessonWithItems = async (
 export const createFreePreviewCourseViaApi = async (
   instructor: ApiUser,
   title: string,
-  { long = false }: { long?: boolean } = {},
+  {
+    long = false,
+    openTitle = long ? longName('Open') : 'Open',
+    fileName = 'worksheet.pdf',
+  }: { long?: boolean; openTitle?: string; fileName?: string } = {},
 ) => {
   const api = instructor.instructor;
   // Phone-width scenarios pass `long` so every title is a long one.
@@ -175,8 +181,13 @@ export const createFreePreviewCourseViaApi = async (
     title: name('Module 1'),
   });
   const module = { courseId, moduleId };
-  const openTitle = name('Open');
-  const open = await addLessonWithItems(instructor, module, openTitle);
+  const open = await addLessonWithItems(
+    instructor,
+    module,
+    openTitle,
+    fileName,
+    long ? openTitle : 'Open',
+  );
   const locked = await addLessonWithItems(instructor, module, name('Locked'));
   await api.lesson.setFreePreview.mutate({
     courseId,

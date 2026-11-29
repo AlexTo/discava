@@ -17,7 +17,7 @@ import {
   replayEvent,
   sessionRefunds,
 } from '../helpers/stripe-stand-in.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Stripe delivers an event more than once, and two tabs can open two checkouts
@@ -50,6 +50,46 @@ test('replaying the confirmation many times at once enrols once', async () => {
   expect(delivered.every((status) => status === 200)).toBe(true);
   const orders = await ordersFor(student.sub, course.courseId);
   expect(orders.map(({ status }) => status)).toEqual(['paid']);
+  const enrolment = await student.core.course.myEnrolment.query({
+    courseId: course.courseId,
+  });
+  expect(enrolment?.status).not.toBe('dropped');
+  expect(await sessionRefunds(sessionId)).toEqual([]);
+
+  await instructor.instructor.course.archive.mutate({
+    courseId: course.courseId,
+  });
+});
+
+test('replaying the confirmation while it is first settled never refunds the purchase', async () => {
+  const instructor = await apiUser('Ines', ['instructor']);
+  const course = await createPricedCourseViaApi(
+    instructor,
+    uniqueName('First settlement race'),
+  );
+  const student = await apiStudent('Sam');
+  const { sessionId } = await startCheckout(
+    student.accessToken,
+    course.courseId,
+  );
+
+  // The replays overlap the stand-in's own delivery, not a settled order.
+  const [, { delivered }] = await Promise.all([
+    pay(sessionId),
+    replayEvent(sessionId, RACERS),
+  ]);
+  await waitForEnrolment(student, course.courseId);
+
+  expect(delivered.every((status) => status === 200)).toBe(true);
+  await expect
+    .poll(
+      async () =>
+        (await ordersFor(student.sub, course.courseId)).map(
+          ({ status }) => status,
+        ),
+      { timeout: 30_000 },
+    )
+    .toEqual(['paid']);
   const enrolment = await student.core.course.myEnrolment.query({
     courseId: course.courseId,
   });

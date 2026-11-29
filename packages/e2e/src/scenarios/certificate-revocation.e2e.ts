@@ -15,7 +15,7 @@ import {
 import { certificateCourseIdOf, localSubFor } from '../helpers/notification.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // Revoking a certificate (#594): the instructor revokes it, and the public
@@ -161,6 +161,12 @@ test('the instructor and an administrator revoke and restore a certificate from 
       name: new RegExp(learnerName),
     });
     await row.getByRole('button', { name: 'Revoke' }).click();
+    await instructorPage.getByLabel('Reason').selectOption('other');
+    await instructorPage
+      .getByRole('button', { name: 'Revoke certificate' })
+      .click();
+    await expect(instructorPage.getByLabel('Note')).toBeFocused();
+    await screenshot(instructorPage, 'certificate-revoke-note-required');
     await instructorPage.getByLabel('Reason').selectOption('issued-in-error');
     await screenshot(instructorPage, 'certificate-revoke-dialog');
     await instructorPage

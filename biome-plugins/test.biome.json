@@ -1,0 +1,12 @@
+{
+  "root": true,
+  "plugins": [
+    "./pending-button.grit",
+    "./conditional-live-region.grit",
+    "./counter-live-region.grit",
+    "./error-message.grit",
+    "./hash-anchor.grit",
+    "./setter-in-catch.grit"
+  ],
+  "linter": { "enabled": true, "rules": { "preset": "none" } }
+}

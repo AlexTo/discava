@@ -6,7 +6,7 @@
 import { apiUser, createPublishedCourseViaApi } from '../helpers/api.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // The admin home page lists every area, and an address with no page says so

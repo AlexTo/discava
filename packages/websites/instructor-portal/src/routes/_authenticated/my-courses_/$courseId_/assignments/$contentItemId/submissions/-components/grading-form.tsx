@@ -84,9 +84,9 @@ export function GradingForm({
   const [pointsError, setPointsError] = useState<string>();
   const [status, setStatus] = useState<string | null>(null);
   // Where focus goes once the form or the summary it is in has rendered.
-  const focusNext = useRef<'summary' | 'points' | 'edit' | undefined>(
-    undefined,
-  );
+  const focusNext = useRef<
+    'summary' | 'points' | 'edit' | 'heading' | undefined
+  >(undefined);
   const summaryRef = useRef<HTMLParagraphElement>(null);
   const pointsRef = useRef<HTMLInputElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
@@ -121,8 +121,14 @@ export function GradingForm({
       summary: returned && !editing ? summaryRef.current : null,
       edit: returned && !editing ? editRef.current : null,
       points: editing ? pointsRef.current : null,
+      // A resubmission request leaves no form or summary to focus: the page's
+      // own heading is the start of what replaced them.
+      heading: document.querySelector<HTMLElement>('h1'),
     }[focusNext.current ?? 'summary'];
     if (focusNext.current && target) {
+      if (focusNext.current === 'heading') {
+        target.tabIndex = -1;
+      }
       focusNext.current = undefined;
       target.focus();
     }
@@ -136,7 +142,10 @@ export function GradingForm({
       ),
     ]);
 
-  const send = async (action: () => Promise<unknown>) => {
+  const send = async (
+    action: () => Promise<unknown>,
+    next: 'summary' | 'heading' = 'summary',
+  ) => {
     setError(undefined);
     try {
       await action();
@@ -147,7 +156,7 @@ export function GradingForm({
       setEditorKey((key) => key + 1);
       setEditing(false);
       setPointsError(undefined);
-      focusNext.current = 'summary';
+      focusNext.current = next;
       setStatus('Grade returned');
       await refetch();
     } catch (failure) {
@@ -195,13 +204,15 @@ export function GradingForm({
     if (feedback === undefined || !hasText(feedback)) {
       return;
     }
-    void send(() =>
-      requestResubmission.mutateAsync({
-        ...ref,
-        version,
-        reviewRevision,
-        feedback,
-      }),
+    void send(
+      () =>
+        requestResubmission.mutateAsync({
+          ...ref,
+          version,
+          reviewRevision,
+          feedback,
+        }),
+      'heading',
     );
   };
 
@@ -307,10 +318,21 @@ export function GradingForm({
               disabled={
                 returnWork.isPending || amend.isPending || !hasText(feedback)
               }
+              aria-describedby={
+                hasText(feedback) ? undefined : 'grading-resubmission-help'
+              }
               onClick={onRequestResubmission}
             >
               Request resubmission
             </PendingButton>
+          ) : null}
+          {submission.state === 'submitted' && !hasText(feedback) ? (
+            <p
+              id="grading-resubmission-help"
+              className="basis-full text-xs text-muted-foreground"
+            >
+              Write feedback to request a resubmission.
+            </p>
           ) : null}
           {returned ? (
             <Button

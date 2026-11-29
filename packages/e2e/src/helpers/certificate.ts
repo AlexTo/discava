@@ -175,13 +175,17 @@ export const revokedCertificateText = (label: string) =>
 // name completes it. An administrator then revokes the certificate and
 // restores it twice, with 500-character notes ending in a 70-character word,
 // so its history has long entries.
-export const createRevokableCertificateViaApi = async (label: string) => {
+export const createRevokableCertificateViaApi = async (
+  label: string,
+  // The course's instructor, when the test signs in as them.
+  owner?: Awaited<ReturnType<typeof apiUser>>,
+) => {
   const word = 'c'.repeat(70);
   const courseTitle = `${uniqueName(label)} ${word}`.slice(-80);
   const longWord = 'x'.repeat(70);
   const note = `${'Long note '.repeat(43)}${longWord}`.slice(-500);
 
-  const instructor = await apiUser('Ivy', ['instructor']);
+  const instructor = owner ?? (await apiUser('Ivy', ['instructor']));
   const api = instructor.instructor;
   const { courseId } = await api.course.create.mutate({ title: courseTitle });
   const { moduleId } = await api.module.create.mutate({

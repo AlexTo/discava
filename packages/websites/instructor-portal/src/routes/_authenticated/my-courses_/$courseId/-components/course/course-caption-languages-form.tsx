@@ -6,7 +6,6 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { StatusMessage } from '@discava/common-shadcn/components/status-message';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Checkbox } from '@discava/common-shadcn/components/ui/checkbox';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
@@ -174,20 +173,22 @@ export function CourseCaptionLanguagesForm({
       )}
       {!readOnly && enabled && savedLanguages.length > 0 && (
         <div className="flex items-center gap-3">
-          <Button
+          <PendingButton
             type="button"
             variant="outline"
-            disabled={retry.isPending}
+            pending={retry.isPending}
+            pendingLabel="Asking…"
             onClick={() => retry.mutate({ courseId })}
           >
-            {retry.isPending ? 'Asking…' : 'Translate missing captions again'}
-          </Button>
-          {retry.data && (
-            <span role="status" className="text-sm text-muted-foreground">
-              Asked {retry.data.requested}{' '}
-              {retry.data.requested === 1 ? 'video' : 'videos'}
-            </span>
-          )}
+            Translate missing captions again
+          </PendingButton>
+          <StatusMessage
+            message={
+              retry.data
+                ? `Asked ${retry.data.requested} ${retry.data.requested === 1 ? 'video' : 'videos'}`
+                : null
+            }
+          />
         </div>
       )}
     </form>

@@ -5,6 +5,7 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { HlsVideo } from '@discava/common-shadcn/components/hls-video';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -21,7 +22,7 @@ import { cn } from '@discava/common-shadcn/lib/utils';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import type { ICoursePreviewSummary } from '@discava/instructor-api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useInstructorApi } from '../../../../../../api';
 import { putFileWithProgress } from '../../../../../../lib/put-file-with-progress';
@@ -159,6 +160,10 @@ export function PreviewVideoArea({
     accept: ACCEPTED_VIDEO_TYPES,
   });
 
+  // Removing takes the Remove button with it, so the dialog hands focus to
+  // the section's heading instead of a control that is gone.
+  const removed = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const remove = async () => {
     try {
       await removePreview({
@@ -170,6 +175,7 @@ export function PreviewVideoArea({
       await refresh();
       return;
     }
+    removed.current = true;
     setConfirmRemove(false);
     await refresh();
   };
@@ -181,7 +187,12 @@ export function PreviewVideoArea({
       className="space-y-3"
     >
       <div>
-        <h3 id="preview-video-heading" className="text-sm font-medium">
+        <h3
+          id="preview-video-heading"
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-sm font-medium outline-none"
+        >
           Preview video
         </h3>
         <p className="text-sm text-muted-foreground">
@@ -303,7 +314,16 @@ export function PreviewVideoArea({
           }
         }}
       >
-        <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogContent
+          className="sm:max-w-md"
+          onCloseAutoFocus={(event) => {
+            if (removed.current) {
+              removed.current = false;
+              event.preventDefault();
+              headingRef.current?.focus();
+            }
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Remove the preview video</AlertDialogTitle>
             <AlertDialogDescription>
@@ -318,14 +338,15 @@ export function PreviewVideoArea({
           )}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button
+            <PendingButton
               type="button"
               variant="destructive"
-              disabled={isRemoving}
+              pending={isRemoving}
+              pendingLabel="Removing…"
               onClick={() => void remove()}
             >
-              {isRemoving ? 'Removing…' : 'Remove video'}
-            </Button>
+              Remove video
+            </PendingButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

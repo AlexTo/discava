@@ -4,7 +4,7 @@
  */
 
 import { apiUser } from '../helpers/api.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 
 // Two new instructors claiming the same handle at the same moment: the claim
 // record is created with a "not exists" condition, so exactly one wins and the

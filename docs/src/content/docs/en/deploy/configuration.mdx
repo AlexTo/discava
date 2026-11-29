@@ -38,11 +38,20 @@ Common settings:
 | `min…CapacityInOcu`, `max…CapacityInOcu` | Search capacity. A minimum of 0 scales to zero when idle |
 | `timeoutSeconds`, `logLevel`, `enableTracing` | An API's request timeout, lowest log level (`DEBUG`, `INFO`, `WARN`, `ERROR`) and X-Ray tracing |
 | `publicThrottle…`, `publicSuggestThrottle…` | The core API's separate limits for calls that need no sign-in, and for search suggestions |
+| `publicRateLimitPerIp`, `publicSuggestRateLimitPerIp`, `rateLimitMode` | The core API's per-visitor limit on the same calls (see below) |
 | `enableSelfSignUp`, `enableMfa` | Whether anyone can create an account, and whether MFA is required |
 | `studentPortal.allowSearchEngineIndexing` | Let search engines index the public pages. Off unless set; `discava-production` turns it on |
 | `studentPortal.linkedInOrganizationId` | Your LinkedIn organisation page ID, named on certificates that students add to LinkedIn |
 
 `packages/common/infra-config/src/stages.types.ts` documents every setting and its default.
+
+### Per-visitor limit on public calls
+
+API Gateway's throttle is shared by every caller, so one script could use a public operation's whole limit. With `enableWaf` on, two WAF rate-based rules also count requests per client IP over 5 minutes: `publicRateLimitPerIp` for the public operations and the unsubscribe route, and `publicSuggestRateLimitPerIp` for search suggestions. Both are set on the stage's `coreApi` in `packages/common/infra-config/src/stages.config.ts`, or with a `DISCAVA_<STAGE>_INFRA_CORE_API_PUBLIC_RATE_LIMIT_PER_IP` variable. WAF's minimum is 10, and it acts a few seconds late, so it stops sustained scraping rather than one-second bursts.
+
+- **What a visitor sees:** over the limit, the request gets a 429 with a tRPC-shaped body and `Retry-After: 60`. WAF answers before the Lambda runs, so the response carries a fixed `Access-Control-Allow-Origin` for the student portal (`CoreApi.allowRateLimitResponseFrom`); that is what lets the browser hand the 429 to the page. The student portal then shows "Too many requests. Wait a moment and try again." and retries. A public call from another portal's origin would get the 429 but the browser would hide it behind a network error. Other IPs are unaffected.
+- **`rateLimitMode`:** `count` only records what would be blocked, in the web ACL's metrics and logs; `block` answers 429. `discava-production` starts on `count`: many learners can share a campus or office IP, so check the per-IP peaks for a week or two, adjust the numbers, then switch to `block`. After that, consider raising `publicThrottleRateLimit`, since the throttle no longer has to stop single abusers.
+- **Development** has WAF off, so these rules do not exist there. A WAF rule and its request charge cost about $1 a month each in production, which already pays for the web ACL.
 
 With WAF off, the throttles, concurrency and throughput limits are what bound the cost of a flood of requests. Raise them as real usage grows.
 

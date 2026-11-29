@@ -11,7 +11,7 @@ import {
 } from '../helpers/api.js';
 import { fireCertificateReminder } from '../helpers/notification.js';
 import { waitForQueuesToDrain } from '../helpers/router.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // A certificate is issued once however many progress recalculations run for

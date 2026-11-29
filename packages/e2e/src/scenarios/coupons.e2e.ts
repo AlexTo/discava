@@ -7,7 +7,7 @@ import { connectLocalPayments } from '../helpers/api.js';
 import { createCourse } from '../helpers/instructor-portal.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // An instructor makes discount codes for a paid course on its Coupons screen,
@@ -67,6 +67,19 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     await expect(instructor.getByText(/0 of 10 used/)).toBeVisible();
     await expect(instructor.getByText('Active', { exact: true })).toBeVisible();
     await screenshot(instructor, 'coupons-list');
+  });
+
+  await test.step('a bad percentage is refused on the Percent field', async () => {
+    await instructor.getByRole('button', { name: 'Create code' }).click();
+    const dialog = instructor.getByRole('dialog');
+    await dialog.getByLabel('Percent', { exact: true }).fill('0');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(dialog.getByLabel('Percent', { exact: true })).toBeFocused();
+    await expect(
+      dialog.getByText('Enter a whole percentage from 1 to 100'),
+    ).toBeVisible();
+    await screenshot(instructor, 'coupons-percent-refused');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
   });
 
   await test.step('the same code is refused on the Code field', async () => {

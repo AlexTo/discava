@@ -19,7 +19,7 @@ import {
 import { PAGE_RENDERER, PORTALS } from '../helpers/portals.js';
 import { coursePageUrl } from '../helpers/public-pages.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 import { expectNoSidewaysScroll, PHONE } from '../helpers/viewport.js';
 
@@ -514,6 +514,8 @@ test('Save waits while a logo is still uploading', async ({ browser }) => {
     release();
     await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
     await expect(page.getByText('Uploading…')).toHaveCount(0);
+    // The file input stays enabled, so focus is not dropped to the page.
+    await expect(page.getByLabel('Upload logo')).toBeEnabled();
     await screenshot(page, 'save available after the upload', {
       fullPage: true,
     });
