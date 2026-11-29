@@ -381,6 +381,104 @@ test('a failed refund for a course bought again is shown to the student and to a
   });
 });
 
+// The refund is still pending when the course is made free and the student
+// enrols again, and then fails. The free enrolment stays as it is, the order is
+// marked and listed for support, and the table invariants still hold.
+test('a failed refund for a course the student now holds for free is shown to an admin', async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E free re-enrol failed refund course');
+  await connectLocalStripe();
+
+  const instructor = await browser.newPage();
+  await test.step('an instructor publishes a course priced at 19.99', async () => {
+    await instructor.goto(`${PORTALS.instructor}/my-courses`);
+    await signIn(instructor, newUser('Rae', ['instructor']));
+    await createCourse(instructor, {
+      title,
+      summary: 'A course made free after a refund that then fails.',
+    });
+    await instructor.getByLabel('Price', { exact: true }).fill('19.99');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+    await addModule(instructor, 'Module one');
+    await addLesson(instructor, 'Lesson one');
+    await addTextItem(instructor, { title: 'Reading one', body: 'Refund.' });
+    await publishCourse(instructor);
+  });
+
+  const student = await browser.newPage();
+  let sessionId = '';
+  await test.step('a student buys the course and asks for a refund that stays pending', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Sign in to buy' }).click();
+    await student
+      .getByRole('dialog', { name: 'Sign in to buy' })
+      .getByRole('link', { name: 'Continue to sign in' })
+      .click();
+    await signIn(student, newUser('Fay', ['student']));
+    await student.getByRole('button', { name: 'Buy now' }).click();
+    await student.waitForURL(/\/stripe\/pay\//);
+    sessionId = sessionIdOf(student.url());
+    await student.getByRole('button', { name: 'Pay', exact: true }).click();
+    await student.waitForURL(
+      /\/learn\/[0-9a-f-]+\/(lesson\/[0-9a-f-]+|home)$/,
+      { timeout: 30_000 },
+    );
+    await holdNextRefund(sessionId);
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Request a refund' }).click();
+    await student
+      .getByRole('dialog', { name: 'Request a refund' })
+      .getByRole('button', { name: 'Request refund' })
+      .click();
+    await expect(student.getByText(/Your enrolment has ended\./)).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  await test.step('the instructor makes the course free and the student enrols again', async () => {
+    await instructor.reload();
+    await instructor.getByLabel('Price', { exact: true }).fill('0');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Enrol now' }).click();
+    await expect(
+      student.getByRole('heading', { name: "You're enrolled" }),
+    ).toBeVisible({ timeout: 30_000 });
+  });
+
+  await test.step('Stripe fails the refund, and the free enrolment keeps its access', async () => {
+    await failHeldRefund(sessionId);
+    await student.goto(`${PORTALS.student}/my-learning`);
+    await student
+      .getByRole('button', { name: /^Notifications/ })
+      .click({ timeout: 30_000 });
+    await expect(
+      student.getByRole('button', {
+        name: new RegExp(
+          `Unread: Your refund for your earlier purchase of ${title} failed`,
+        ),
+      }),
+    ).toBeVisible({ timeout: 30_000 });
+    await openCourse(student, title);
+    await expect(student.getByText(/Your enrolment has ended\./)).toHaveCount(
+      0,
+    );
+  });
+
+  await test.step('an admin sees the order on the Payments page', async () => {
+    const admin = await browser.newPage();
+    await admin.goto(`${PORTALS.admin}/payments`);
+    await signIn(admin, testUser('Carol'));
+    await expect(
+      admin.getByRole('heading', { name: 'Failed refunds' }),
+    ).toBeVisible();
+    await expect(admin.getByText(title)).toBeVisible();
+  });
+});
+
 // A refund Stripe still has pending is announced with `charge.refunded`, so
 // access ends at once, as it does for a refund that has settled.
 test('a pending refund ends the enrolment', async ({ browser }) => {

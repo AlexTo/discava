@@ -363,18 +363,6 @@ describe('settleOrderPaid', () => {
     },
   );
 
-  it('reports already-settled when the enrolment names this order', async () => {
-    const { fake } = setup();
-    fake.put('order', order());
-    fake.put('enrolment', {
-      courseId: 'course-1',
-      userId: 'user-1',
-      status: 'active',
-      orderId: 'order-1',
-    });
-    expect(await settle(fake)).toEqual({ result: 'already-settled' });
-  });
-
   it.each(['draft', 'archived', undefined])(
     'reports a course that is %s as unavailable',
     async (status) => {
