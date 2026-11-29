@@ -147,15 +147,6 @@ export function PaymentsScreen() {
         </ErrorAlert>
       )}
 
-      {failuresQuery.isError && (
-        <ErrorAlert
-          type="error"
-          header="Couldn't load the failed refunds"
-          onRetry={() => failuresQuery.refetch()}
-        >
-          {apiErrorMessage(failuresQuery.error)}
-        </ErrorAlert>
-      )}
       {error && (
         <ErrorAlert type="error" header="Couldn't save the change">
           {apiErrorMessage(error)}
@@ -245,6 +236,15 @@ export function PaymentsScreen() {
       {/* After the status controls, so a late answer can't move them. */}
       {failuresQuery.data && (
         <RefundFailures failures={failuresQuery.data.failures} />
+      )}
+      {failuresQuery.isError && (
+        <ErrorAlert
+          type="error"
+          header="Couldn't load the failed refunds"
+          onRetry={() => failuresQuery.refetch()}
+        >
+          {apiErrorMessage(failuresQuery.error)}
+        </ErrorAlert>
       )}
 
       <Dialog
