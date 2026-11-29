@@ -54,6 +54,7 @@ const addLessonWithItems = async (
   instructor: ApiUser,
   module: { courseId: string; moduleId: string },
   title: string,
+  fileName = 'worksheet.pdf',
 ) => {
   const api = instructor.instructor;
   const { lessonId } = await api.lesson.create.mutate({ ...module, title });
@@ -82,7 +83,7 @@ const addLessonWithItems = async (
   const pdf = await readFile(WORKSHEET_PDF);
   const fileTarget = await api.contentItem.createFileUploadUrl.mutate({
     ...lesson,
-    fileName: 'worksheet.pdf',
+    fileName,
     fileSize: pdf.byteLength,
   });
   const filePut = await fetch(fileTarget.uploadUrl, {
@@ -98,7 +99,7 @@ const addLessonWithItems = async (
     ...file,
     title: `${title} worksheet`,
     objectKey: fileTarget.objectKey,
-    fileName: 'worksheet.pdf',
+    fileName,
   });
 
   const { contentItemId: textId } = await api.contentItem.createText.mutate({
@@ -163,6 +164,7 @@ const addLessonWithItems = async (
 export const createFreePreviewCourseViaApi = async (
   instructor: ApiUser,
   title: string,
+  { openTitle = 'Open', fileName = 'worksheet.pdf' } = {},
 ) => {
   const api = instructor.instructor;
   const { courseId } = await api.course.create.mutate({ title });
@@ -171,7 +173,12 @@ export const createFreePreviewCourseViaApi = async (
     title: 'Module 1',
   });
   const module = { courseId, moduleId };
-  const open = await addLessonWithItems(instructor, module, 'Open');
+  const open = await addLessonWithItems(
+    instructor,
+    module,
+    openTitle,
+    fileName,
+  );
   const locked = await addLessonWithItems(instructor, module, 'Locked');
   await api.lesson.setFreePreview.mutate({
     courseId,

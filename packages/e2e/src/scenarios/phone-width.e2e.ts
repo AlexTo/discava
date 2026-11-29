@@ -470,6 +470,42 @@ test('a free preview lesson fits a phone and has its own title', async ({
   });
 });
 
+test('the free preview outline row and file fit a phone with long names', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const openTitle = `Open ${'w'.repeat(70)}`;
+  const { courseId, open } = await createFreePreviewCourseViaApi(
+    instructor,
+    uniqueName('E2E phone free preview long'),
+    { openTitle, fileName: `${'f'.repeat(70)}.pdf` },
+  );
+
+  await test.step('the outline row wraps its title and badge', async () => {
+    await page.goto(`${PORTALS.student}/learn/${courseId}`);
+    const row = page.getByRole('listitem').filter({ hasText: openTitle });
+    await expect(row.getByRole('link', { name: openTitle })).toBeVisible();
+    await expect(row.getByText('Free preview', { exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'outline free preview row with a long title');
+  });
+
+  await test.step('the preview and its file name fit', async () => {
+    await page.goto(
+      `${PORTALS.student}/learn/${courseId}/preview/${open.lessonId}`,
+    );
+    await expect(
+      page.getByRole('heading', { level: 1, name: openTitle }),
+    ).toBeVisible();
+    await expect(page.getByText(`${'f'.repeat(70)}.pdf`)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'free preview with a long file name', {
+      fullPage: true,
+    });
+  });
+});
+
 test('the grading queue on the instructor home page fits a phone with long names', async ({
   page,
 }) => {
