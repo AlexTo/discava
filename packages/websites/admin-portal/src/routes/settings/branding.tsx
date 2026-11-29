@@ -49,8 +49,10 @@ function BrandingSettings() {
       )}
       {query.data && (
         <BrandingForm
-          // A reload starts the form again from what is saved.
-          key={`${query.data.revision}-${query.dataUpdatedAt}`}
+          // A new revision (a save, or a reload after a conflict) starts the
+          // form again from what is saved. A background refetch with the same
+          // revision keeps what was typed.
+          key={query.data.revision}
           saved={query.data}
           onReload={() => query.refetch()}
           onSaved={onSaved}

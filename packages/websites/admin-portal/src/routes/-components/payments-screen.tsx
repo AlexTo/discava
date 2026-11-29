@@ -156,10 +156,6 @@ export function PaymentsScreen() {
           {apiErrorMessage(failuresQuery.error)}
         </ErrorAlert>
       )}
-      {failuresQuery.data && (
-        <RefundFailures failures={failuresQuery.data.failures} />
-      )}
-
       {error && (
         <ErrorAlert type="error" header="Couldn't save the change">
           {apiErrorMessage(error)}
@@ -181,8 +177,8 @@ export function PaymentsScreen() {
 
           {status.eventsChanged && (
             <ErrorAlert header="Payment events out of date">
-              Stripe isn't set to send every event Discava handles. Save the key
-              again to update it.
+              Stripe isn't set to send every event Discava handles. Choose
+              Replace key, then save the key again to update it.
             </ErrorAlert>
           )}
 
@@ -244,6 +240,11 @@ export function PaymentsScreen() {
 
           <ChangesTable changes={status.changes} />
         </>
+      )}
+
+      {/* After the status controls, so a late answer can't move them. */}
+      {failuresQuery.data && (
+        <RefundFailures failures={failuresQuery.data.failures} />
       )}
 
       <Dialog
