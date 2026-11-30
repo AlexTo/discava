@@ -29,6 +29,6 @@ createServer(async (req, res) => {
   const response = await render(event);
   res.writeHead(response.statusCode, response.headers);
   res.end(response.body);
-}).listen(PORT, () => {
+}).listen(PORT, '127.0.0.1', () => {
   console.log(`Local page renderer listening on port ${PORT}`);
 });

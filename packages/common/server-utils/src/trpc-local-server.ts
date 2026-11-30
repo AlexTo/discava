@@ -57,7 +57,7 @@ export const startLocalServer = ({
       ctx?.responseCookies?.length
         ? { headers: { 'set-cookie': ctx.responseCookies } }
         : {},
-  }).listen(port);
+  }).listen(port, '127.0.0.1');
 
   console.log(`Local TRPC server listening on port ${port}`);
   return server;
