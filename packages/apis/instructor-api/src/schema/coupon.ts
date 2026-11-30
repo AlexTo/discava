@@ -40,7 +40,7 @@ const MaxRedemptionsSchema = z
   .min(1, 'maxRedemptions must be at least 1');
 
 export const CreateCouponInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
   code: z.string().optional(),
   type: z.enum(['percent', 'fixed']),
   value: z.number(),
@@ -53,7 +53,7 @@ export type ICreateCouponInput = z.output<typeof CreateCouponInputSchema>;
 export const CreateCouponOutputSchema = CouponSchema;
 
 export const ListCouponsInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
 });
 
 export type IListCouponsInput = z.output<typeof ListCouponsInputSchema>;
@@ -68,7 +68,7 @@ export type IListCouponsOutput = z.output<typeof ListCouponsOutputSchema>;
 // code never changes) is refused rather than silently ignored.
 export const UpdateCouponInputSchema = z
   .object({
-    courseId: z.string().min(1),
+    courseId: z.string().min(1).max(128),
     code: z.string().min(1),
     enabled: z.boolean().optional(),
     expiresOn: ExpiresOnSchema.nullable().optional(),
@@ -81,7 +81,7 @@ export type IUpdateCouponInput = z.output<typeof UpdateCouponInputSchema>;
 export const UpdateCouponOutputSchema = CouponSchema;
 
 export const DeleteCouponInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
   code: z.string().min(1),
 });
 

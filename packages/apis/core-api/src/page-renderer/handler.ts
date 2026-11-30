@@ -319,7 +319,9 @@ export const createPageRenderer = (deps: PageRendererDeps) => {
             renderCoursePage(context, { course, summary, reviews }),
           );
         } catch (error) {
-          if (isNotFound(error)) return await notFound();
+          // An over-long ID fails the procedures' input check, like a
+          // certificate's: it can't exist, so it is a 404, not a retry.
+          if (isNotFound(error) || isBadRequest(error)) return await notFound();
           throw error;
         }
       }
@@ -353,7 +355,7 @@ export const createPageRenderer = (deps: PageRendererDeps) => {
           });
           return await render((context) => renderProfilePage(context, profile));
         } catch (error) {
-          if (isNotFound(error)) return await notFound();
+          if (isNotFound(error) || isBadRequest(error)) return await notFound();
           throw error;
         }
       }

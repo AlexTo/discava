@@ -14,11 +14,13 @@ export const ViewVideoQuestionsOutputSchema = z.object({
   quizVersion: z.number(),
   questions: z.array(
     z.object({
-      questionId: z.string(),
+      questionId: z.string().max(128),
       kind: z.enum(['single', 'multiple']),
       // Tiptap JSON.
       prompt: z.string(),
-      options: z.array(z.object({ optionId: z.string(), text: z.string() })),
+      options: z.array(
+        z.object({ optionId: z.string().max(128), text: z.string() }),
+      ),
       atSeconds: z.number().int().min(0).nullable(),
       contentHash: z.string(),
     }),
@@ -42,7 +44,7 @@ export type IViewVideoQuestionsOutput = z.output<
 >;
 
 export const AnswerVideoQuestionInputSchema = ContentItemRefSchema.extend({
-  questionId: z.string().min(1),
+  questionId: z.string().min(1).max(128),
   optionIds: z.array(z.string().min(1)).min(1).max(10),
   // The contentHash of the question as the player showed it.
   contentHash: z.string().min(1),

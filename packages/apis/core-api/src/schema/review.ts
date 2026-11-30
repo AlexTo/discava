@@ -50,7 +50,7 @@ export const OwnReviewSchema = z.object({
 export type IOwnReview = z.output<typeof OwnReviewSchema>;
 
 export const ReviewSummaryInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export const ReviewSummaryOutputSchema = z.object({
@@ -69,7 +69,7 @@ export const ReviewSummaryOutputSchema = z.object({
 export type IReviewSummaryOutput = z.output<typeof ReviewSummaryOutputSchema>;
 
 export const ReviewListInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   cursor: z.string().optional(),
   limit: z.number().int().min(1).max(20).optional().default(10),
 });
@@ -78,26 +78,26 @@ export const ReviewListOutputSchema =
   createPaginatedQueryOutputSchema(PublicReviewSchema);
 
 export const MyReviewInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export const MyReviewOutputSchema = OwnReviewSchema.nullable();
 
 export const PostReviewInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   rating: RatingSchema,
   text: ReviewTextSchema,
 });
 
 export const EditReviewInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   rating: RatingSchema,
   text: ReviewTextSchema,
   version: z.number().int().positive(),
 });
 
 export const DeleteReviewInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   version: z.number().int().positive(),
 });
 

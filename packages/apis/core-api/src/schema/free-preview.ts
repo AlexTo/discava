@@ -11,9 +11,9 @@ import { VideoUrlOutputSchema } from './content-item.js';
 // may read of it. Every object is strict, so a field added to a record never
 // reaches visitors unless it is added here on purpose.
 export const FreePreviewLessonInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
 });
 
 export type IFreePreviewLessonInput = z.output<
@@ -21,7 +21,7 @@ export type IFreePreviewLessonInput = z.output<
 >;
 
 const base = {
-  contentItemId: z.string(),
+  contentItemId: z.string().max(128),
   title: z.string(),
   description: z.string().optional(),
 };
@@ -58,11 +58,13 @@ export type IFreePreviewItem = z.output<typeof FreePreviewItemSchema>;
 
 export const FreePreviewLessonOutputSchema = z
   .object({
-    course: z.object({ courseId: z.string(), title: z.string() }).strict(),
+    course: z
+      .object({ courseId: z.string().max(128), title: z.string() })
+      .strict(),
     lesson: z
       .object({
-        lessonId: z.string(),
-        moduleId: z.string(),
+        lessonId: z.string().max(128),
+        moduleId: z.string().max(128),
         title: z.string(),
         description: z.string().optional(),
       })

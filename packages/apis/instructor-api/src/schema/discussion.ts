@@ -9,8 +9,8 @@ import { z } from 'zod';
 // (a deleted post has none) and `reportCount`, never the reporters.
 
 export const DiscussionPostSchema = z.object({
-  postId: z.string(),
-  threadId: z.string(),
+  postId: z.string().max(128),
+  threadId: z.string().max(128),
   kind: z.enum(['question', 'reply']),
   state: z.enum(['shown', 'hidden', 'deleted']),
   authorName: z.string(),
@@ -30,15 +30,15 @@ export type IDiscussionPost = z.output<typeof DiscussionPostSchema>;
 
 // The queue's rows carry their lesson's ids, which the moderation calls need.
 export const QueuePostSchema = DiscussionPostSchema.extend({
-  moduleId: z.string(),
-  lessonId: z.string(),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
   lessonTitle: z.string(),
 });
 
 export type IQueuePost = z.output<typeof QueuePostSchema>;
 
 export const QueueInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
   cursor: z.string().min(1).optional(),
 });
 
@@ -48,11 +48,11 @@ export const QueueOutputSchema = z.object({
 });
 
 export const ModerateInputSchema = z.object({
-  courseId: z.string().min(1),
-  moduleId: z.string().min(1),
-  lessonId: z.string().min(1),
-  threadId: z.string().min(1),
-  postId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
+  moduleId: z.string().min(1).max(128),
+  lessonId: z.string().min(1).max(128),
+  threadId: z.string().min(1).max(128),
+  postId: z.string().min(1).max(128),
 });
 
 export const HidePostInputSchema = ModerateInputSchema;
