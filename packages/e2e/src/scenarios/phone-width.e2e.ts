@@ -516,9 +516,9 @@ test('the course home and the Up next lines fit a phone with long names', async 
     ] as const) {
       await page.goto(`${PORTALS.student}${path}`);
       await expectAfterReloads(page, async () => {
-        await expect(page.getByText(/Up next · Module 1/).first()).toBeVisible(
-          { timeout: 2_000 },
-        );
+        await expect(page.getByText(/Up next · Module 1/).first()).toBeVisible({
+          timeout: 2_000,
+        });
       });
       await expectNoSidewaysScroll(page);
       await screenshot(page, name);
