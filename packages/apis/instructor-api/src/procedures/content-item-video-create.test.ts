@@ -147,6 +147,25 @@ describe('createContentItemVideo', () => {
     expect(submitTranscodeJob).not.toHaveBeenCalled();
   });
 
+  it('returns the item for a retry after the transcode finished and removed the raw upload', async () => {
+    contentItemGet.mockImplementation(() => ({
+      go: vi.fn().mockResolvedValue({
+        data: {
+          ...contentItem,
+          status: 'ready',
+          s3Key: `${OBJECT_KEY_PREFIX}${CONTENT_ITEM_ID}/nonce-1/master.m3u8`,
+        },
+      }),
+    }));
+    getVideoUploadETag.mockResolvedValue(undefined);
+
+    await expect(
+      callAs().createContentItemVideo(validInput),
+    ).resolves.toMatchObject({ contentItemId: CONTENT_ITEM_ID });
+    expect(contentItemCreate).not.toHaveBeenCalled();
+    expect(submitTranscodeJob).not.toHaveBeenCalled();
+  });
+
   it.each(['/', 'c', 'content-items', 'content-item'])(
     'rejects the substring id %j of the objectKey',
     async (id) => {

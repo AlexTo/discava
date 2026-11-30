@@ -213,12 +213,15 @@ export const createContentItemVideo = courseProcedure
     }
 
     // A retry (client timeout, double submit) of a create that already went
-    // through returns that item. Checked before the upload: once the
-    // transcode removes the raw object, the upload check would answer 400.
+    // through returns that item. The key's id segment is issued per upload,
+    // so an existing video item with this id is that create. It is matched on
+    // the item, not its s3Key: once the transcode finishes, s3Key is the
+    // manifest and the raw upload is gone, so neither would match the
+    // objectKey. Checked before the upload check for the same reason.
     const { data: existing } = await coreTable.entities.contentItem
       .get({ courseId, moduleId, lessonId, contentItemId })
       .go();
-    if (existing?.type === 'video' && existing.s3Key === objectKey) {
+    if (existing?.type === 'video') {
       return asContentItemOutput<ICreateContentItemVideoOutput>(existing);
     }
 
