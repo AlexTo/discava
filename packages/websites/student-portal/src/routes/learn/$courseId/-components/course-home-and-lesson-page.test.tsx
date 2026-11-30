@@ -335,6 +335,25 @@ describe('the course outline panel', () => {
 });
 
 describe('CourseHome', () => {
+  it('wraps long unbroken titles and descriptions anywhere', async () => {
+    const long = (word: string) => word.repeat(70);
+    const base = course();
+    base.description = long('d');
+    base.modules[0].title = long('m');
+    base.modules[0].lessons[0].title = long('l');
+    renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: handlers({ 'course.view': () => base }),
+    });
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: long('l') }),
+    ).toHaveClass('[overflow-wrap:anywhere]');
+    expect(screen.getByText(/^Start here · Module 1: m+$/)).toHaveClass(
+      '[overflow-wrap:anywhere]',
+    );
+    expect(screen.getByText(long('d'))).toHaveClass('[overflow-wrap:anywhere]');
+  });
+
   it('lists the outline and starts at the first lesson', async () => {
     renderWithCoreApi(<CourseHome courseId="course-1" />, {
       handlers: handlers(),

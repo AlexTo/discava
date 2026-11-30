@@ -346,7 +346,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
             <h2 id="about-heading" className="text-xl font-semibold">
               About this course
             </h2>
-            <p className="mt-3 max-w-3xl leading-7 text-muted-foreground">
+            <p className="mt-3 max-w-3xl leading-7 text-muted-foreground [overflow-wrap:anywhere]">
               {course.description ||
                 "The instructor hasn't described this course yet."}
             </p>
@@ -402,8 +402,8 @@ export function CoursePage({ courseId }: { courseId: string }) {
                           type="button"
                           className="flex w-full items-center gap-3 px-4 py-4 text-left hover:bg-muted/40 sm:px-5"
                         >
-                          <span className="flex flex-col">
-                            <span className="font-semibold">
+                          <span className="flex min-w-0 flex-col">
+                            <span className="font-semibold [overflow-wrap:anywhere]">
                               {module.title}
                             </span>
                             <span className="text-sm text-muted-foreground">

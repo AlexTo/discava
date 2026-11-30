@@ -97,7 +97,7 @@ export function UpNext({ course }: { course: IMyEnrolment }) {
   }
   const { moduleIndex, moduleTitle, title } = course.nextLesson;
   return (
-    <p className="text-sm">
+    <p className="text-sm [overflow-wrap:anywhere]">
       <span className="text-muted-foreground">
         Up next · Module {moduleIndex + 1}: {moduleTitle} ·{' '}
       </span>

@@ -240,6 +240,23 @@ describe('CoursePage', () => {
     expect(links[0].parentElement).toHaveClass('overflow-x-auto');
   });
 
+  it('wraps a long unbroken description and module title anywhere', async () => {
+    const long = (word: string) => word.repeat(70);
+    renderPage(() => ({
+      ...course,
+      description: `About ${long('d')}`,
+      modules: [{ ...course.modules[0], title: long('m') }],
+    }));
+
+    expect(await screen.findByText(`About ${long('d')}`)).toHaveClass(
+      '[overflow-wrap:anywhere]',
+    );
+    const module = screen.getByText(long('m'));
+    expect(module).toHaveClass('[overflow-wrap:anywhere]');
+    // The title's column shrinks below its longest word, beside the chevron.
+    expect(module.parentElement).toHaveClass('min-w-0');
+  });
+
   it('places the course under Home', async () => {
     renderPage();
 
