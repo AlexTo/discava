@@ -30,7 +30,6 @@ import {
 import { couponPreview } from './procedures/coupon.js';
 import {
   listCoursesByInstructor,
-  listInstructorsForCourse,
   previewVideoUrl,
   publicListCourses,
   publicViewCourse,
@@ -112,7 +111,6 @@ export const appRouter = router({
     myEnrolments,
     myLessonProgress,
     listByInstructor: listCoursesByInstructor,
-    listInstructors: listInstructorsForCourse,
     publicList: publicListCourses,
     publicSearch: publicSearchCourses,
     publicSuggest: publicSuggestCourses,

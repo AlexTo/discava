@@ -20,6 +20,10 @@ import {
 } from './quiz.js';
 import { CurriculumVisibilitySchema } from './visibility.js';
 
+// Tiptap JSON for a text item or assignment instructions: well under
+// DynamoDB's 400 KB item limit, which would otherwise answer 500.
+export const MAX_TEXT_BODY_LENGTH = 200_000;
+
 export const ContentItemStatusSchema = z.enum(['pending', 'ready', 'failed']);
 
 export const CaptionsStatusSchema = z.enum(['pending', 'ready', 'failed']);
@@ -52,10 +56,10 @@ const withCaptionSummary = <S extends z.ZodType>(schema: S) =>
   }, schema);
 
 const ContentItemBaseSchema = {
-  contentItemId: z.string(),
-  lessonId: z.string(),
-  moduleId: z.string(),
-  courseId: z.string(),
+  contentItemId: z.string().max(128),
+  lessonId: z.string().max(128),
+  moduleId: z.string().max(128),
+  courseId: z.string().max(128),
   status: ContentItemStatusSchema,
   title: z.string(),
   description: z.string().optional(),
@@ -146,13 +150,13 @@ export const ContentItemSchema = withCaptionSummary(ContentItemUnionSchema);
 export type IContentItem = z.output<typeof ContentItemSchema>;
 
 export const CreateContentItemVideoUploadUrlInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
   fileName: z.string().min(1),
   // Set when replacing an existing video's file, so the object key's id
   // segment names the content item being updated rather than a fresh id.
-  contentItemId: z.string().optional(),
+  contentItemId: z.string().max(128).optional(),
 });
 
 export type ICreateContentItemVideoUploadUrlInput = z.output<
@@ -160,7 +164,7 @@ export type ICreateContentItemVideoUploadUrlInput = z.output<
 >;
 
 export const CreateContentItemVideoUploadUrlOutputSchema = z.object({
-  contentItemId: z.string(),
+  contentItemId: z.string().max(128),
   uploadUrl: z.string(),
   objectKey: z.string(),
 });
@@ -170,12 +174,12 @@ export type ICreateContentItemVideoUploadUrlOutput = z.output<
 >;
 
 export const CreateContentItemVideoInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
   title: z.string().trim().min(1).max(200),
-  description: z.string().optional(),
+  description: z.string().max(2000).optional(),
   objectKey: z.string(),
   mimeType: z.string(),
   durationSeconds: z.number().optional(),
@@ -194,14 +198,15 @@ export type ICreateContentItemVideoOutput = z.output<
 >;
 
 export const CreateContentItemTextInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
   title: z.string().trim().min(1).max(200),
-  description: z.string().optional(),
+  description: z.string().max(2000).optional(),
   body: z
     .string()
     .min(1)
+    .max(MAX_TEXT_BODY_LENGTH)
     .refine(isValidTiptapDocument, 'body must be a valid Tiptap JSON document'),
 });
 
@@ -216,12 +221,12 @@ export type ICreateContentItemTextOutput = z.output<
 >;
 
 export const UpdateContentItemVideoInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
   title: z.string().trim().min(1).max(200).optional(),
-  description: z.string().optional(),
+  description: z.string().max(2000).optional(),
   objectKey: z.string().optional(),
   mimeType: z.string().optional(),
   durationSeconds: z.number().optional(),
@@ -240,15 +245,16 @@ export type IUpdateContentItemVideoOutput = z.output<
 >;
 
 export const UpdateContentItemTextInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
   title: z.string().trim().min(1).max(200).optional(),
-  description: z.string().optional(),
+  description: z.string().max(2000).optional(),
   body: z
     .string()
     .min(1)
+    .max(MAX_TEXT_BODY_LENGTH)
     .refine(isValidTiptapDocument, 'body must be a valid Tiptap JSON document')
     .optional(),
 });
@@ -265,11 +271,11 @@ export type IUpdateContentItemTextOutput = z.output<
 
 export const CreateContentItemQuizInputSchema = z
   .object({
-    courseId: z.string(),
-    moduleId: z.string(),
-    lessonId: z.string(),
+    courseId: z.string().max(128),
+    moduleId: z.string().max(128),
+    lessonId: z.string().max(128),
     title: z.string().trim().min(1).max(200),
-    description: z.string().optional(),
+    description: z.string().max(2000).optional(),
     ...quizDefinitionShape,
   })
   .superRefine(refineQuizDefinition);
@@ -290,15 +296,15 @@ export type ICreateContentItemQuizOutput = z.output<
 // conditioned on, so a stale editor can't overwrite a newer save.
 export const UpdateContentItemQuizInputSchema = z
   .object({
-    courseId: z.string(),
-    moduleId: z.string(),
-    lessonId: z.string(),
-    contentItemId: z.string(),
+    courseId: z.string().max(128),
+    moduleId: z.string().max(128),
+    lessonId: z.string().max(128),
+    contentItemId: z.string().max(128),
     // The version of the quiz the editor loaded. The save is refused with
     // CONFLICT if the quiz has moved on since.
     quizVersion: z.number().int().min(1),
     title: z.string().trim().min(1).max(200).optional(),
-    description: z.string().optional(),
+    description: z.string().max(2000).optional(),
     ...quizDefinitionShape,
   })
   .superRefine(refineQuizDefinition);
@@ -316,10 +322,10 @@ export type IUpdateContentItemQuizOutput = z.output<
 // A video's questions are saved as one document, like a quiz's.
 export const UpdateVideoQuestionsInputSchema = z
   .object({
-    courseId: z.string(),
-    moduleId: z.string(),
-    lessonId: z.string(),
-    contentItemId: z.string(),
+    courseId: z.string().max(128),
+    moduleId: z.string().max(128),
+    lessonId: z.string().max(128),
+    contentItemId: z.string().max(128),
     // The version the editor loaded; 0 for a video that has never had
     // questions. The save is refused with CONFLICT if it has moved on.
     quizVersion: z.number().int().min(0),
@@ -341,10 +347,10 @@ export type IUpdateVideoQuestionsOutput = z.output<
 >;
 
 export const CreateContentItemVideoUrlInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
 });
 
 export type ICreateContentItemVideoUrlInput = z.output<
@@ -376,14 +382,14 @@ export const CreateContentItemVideoUrlOutputSchema = z.object({
   // unsigned and refuses credentialed cross-origin requests (#137).
   withCredentials: z.boolean(),
   // The played manifest's nonce: the version the tracks belong to.
-  versionId: z.string(),
+  versionId: z.string().max(128),
   // The automatic captioning's status; absent before the video's first
   // captioning starts. A pending one older than two hours reads as failed.
   captionsStatus: CaptionsStatusSchema.optional(),
   // The tracks of this version, default first.
   captions: z.array(
     z.object({
-      trackId: z.string(),
+      trackId: z.string().max(128),
       language: z.string(),
       label: z.string(),
       isDefault: z.boolean(),
@@ -406,14 +412,14 @@ export type ICreateContentItemVideoUrlOutput = z.output<
 >;
 
 const CaptionItemRefSchema = {
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
 };
 
 export const CaptionTrackOutputSchema = z.object({
-  trackId: z.string(),
+  trackId: z.string().max(128),
   language: z.string(),
   label: z.string(),
   isDefault: z.boolean(),
@@ -430,7 +436,7 @@ export type ICaptionTracksOutput = z.output<typeof CaptionTracksOutputSchema>;
 export const CaptionUploadUrlInputSchema = z.object(CaptionItemRefSchema);
 
 export const CaptionUploadUrlOutputSchema = z.object({
-  uploadId: z.string(),
+  uploadId: z.string().max(128),
   url: z.string(),
   headers: z.record(z.string(), z.string()),
 });
@@ -447,17 +453,17 @@ export type IAttachCaptionInput = z.output<typeof AttachCaptionInputSchema>;
 
 export const RemoveCaptionInputSchema = z.object({
   ...CaptionItemRefSchema,
-  trackId: z.string(),
+  trackId: z.string().max(128),
 });
 
 export const RetryCaptionTranslationInputSchema =
   z.object(CaptionItemRefSchema);
 
 export const DeleteContentItemInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
 });
 
 export type IDeleteContentItemInput = z.output<
@@ -471,10 +477,10 @@ export type IDeleteContentItemOutput = z.output<
 >;
 
 const ContentItemKeySchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
 });
 
 export const PublishContentItemInputSchema = ContentItemKeySchema;
@@ -528,9 +534,9 @@ export type IDeleteContentItemPermanentlyOutput = z.output<
 // editor is one atomic write and a client that doesn't know about an item that
 // was added or archived in the meantime is told so, not left to guess.
 export const ReorderContentItemsInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
   contentItemIds: z.array(z.string()).min(1),
 });
 
@@ -548,14 +554,14 @@ export type IReorderContentItemsOutput = z.output<
 const FileNameSchema = z.string().trim().min(1).max(255);
 
 export const CreateContentItemFileUploadUrlInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
   fileName: FileNameSchema,
   // Signed into the upload URL, so the upload has to be exactly this size.
   fileSize: z.number().int().positive().max(LESSON_FILE_MAX_BYTES),
   // Set when replacing an existing file item's file.
-  contentItemId: z.string().optional(),
+  contentItemId: z.string().max(128).optional(),
 });
 
 export type ICreateContentItemFileUploadUrlInput = z.output<
@@ -563,7 +569,7 @@ export type ICreateContentItemFileUploadUrlInput = z.output<
 >;
 
 export const CreateContentItemFileUploadUrlOutputSchema = z.object({
-  contentItemId: z.string(),
+  contentItemId: z.string().max(128),
   uploadUrl: z.string(),
   // The headers the upload must be sent with (they're signed).
   headers: z.record(z.string(), z.string()),
@@ -575,12 +581,12 @@ export type ICreateContentItemFileUploadUrlOutput = z.output<
 >;
 
 export const CreateContentItemFileInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
   title: z.string().trim().min(1).max(200),
-  description: z.string().optional(),
+  description: z.string().max(2000).optional(),
   objectKey: z.string(),
   fileName: FileNameSchema,
 });
@@ -597,12 +603,12 @@ export type ICreateContentItemFileOutput = z.output<
 
 export const UpdateContentItemFileInputSchema = z
   .object({
-    courseId: z.string(),
-    moduleId: z.string(),
-    lessonId: z.string(),
-    contentItemId: z.string(),
+    courseId: z.string().max(128),
+    moduleId: z.string().max(128),
+    lessonId: z.string().max(128),
+    contentItemId: z.string().max(128),
     title: z.string().trim().min(1).max(200).optional(),
-    description: z.string().optional(),
+    description: z.string().max(2000).optional(),
     // A new file, uploaded with createFileUploadUrl; both or neither.
     objectKey: z.string().optional(),
     fileName: FileNameSchema.optional(),
@@ -624,10 +630,10 @@ export type IUpdateContentItemFileOutput = z.output<
 >;
 
 export const CreateContentItemFileUrlInputSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
 });
 
 export type ICreateContentItemFileUrlInput = z.output<

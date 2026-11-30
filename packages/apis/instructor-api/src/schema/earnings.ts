@@ -47,7 +47,7 @@ export const EarningsFiguresSchema = z.object({
 export type IEarningsFigures = z.output<typeof EarningsFiguresSchema>;
 
 export const EarningsCourseRowSchema = EarningsFiguresSchema.extend({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   courseTitle: z.string(),
 });
 
@@ -66,16 +66,16 @@ export const EarningsReportOutputSchema = z.object({
 export type IEarningsReportOutput = z.output<typeof EarningsReportOutputSchema>;
 
 export const EarningsLinesInputSchema = EarningsPeriodInputSchema.extend({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
   cursor: z.string().min(1).optional(),
 });
 
 export type IEarningsLinesInput = z.output<typeof EarningsLinesInputSchema>;
 
 export const EarningsLineSchema = z.object({
-  entryId: z.string(),
+  entryId: z.string().max(128),
   kind: z.enum(['sale', 'refund']),
-  orderId: z.string(),
+  orderId: z.string().max(128),
   occurredAt: z.string(),
   currency: z.string(),
   grossMinor: z.number(),

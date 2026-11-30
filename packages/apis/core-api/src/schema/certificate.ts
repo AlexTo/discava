@@ -18,7 +18,7 @@ export type IVerifyCertificateInput = z.output<
 export const VerifyCertificateOutputSchema = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('valid'),
-    certificateId: z.string(),
+    certificateId: z.string().max(100),
     learnerName: z.string(),
     courseTitle: z.string(),
     completedAt: z.string(),
@@ -30,7 +30,7 @@ export const VerifyCertificateOutputSchema = z.discriminatedUnion('status', [
   // Nothing identifies the learner or the course, and no reason is given.
   z.object({
     status: z.literal('revoked'),
-    certificateId: z.string(),
+    certificateId: z.string().max(100),
     revokedAt: z.string(),
     // `revokedAt` formatted like `completedOn`.
     revokedOn: z.string(),
@@ -74,8 +74,8 @@ export type IRevocationReason = z.output<typeof RevocationReasonSchema>;
 export const MyCertificatesInputSchema = z.void();
 
 export const MyCertificateSchema = z.object({
-  certificateId: z.string(),
-  courseId: z.string(),
+  certificateId: z.string().max(100),
+  courseId: z.string().max(128),
   courseTitle: z.string(),
   learnerName: z.string(),
   completedAt: z.string(),
@@ -89,7 +89,7 @@ export type IMyCertificate = z.output<typeof MyCertificateSchema>;
 export const MyCertificatesOutputSchema = z.array(MyCertificateSchema);
 
 export const CertificatePdfInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export type ICertificatePdfInput = z.output<typeof CertificatePdfInputSchema>;
@@ -102,7 +102,7 @@ export const CertificatePdfOutputSchema = z.object({
 export type ICertificatePdfOutput = z.output<typeof CertificatePdfOutputSchema>;
 
 export const CertificateRequirementsInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export type ICertificateRequirementsInput = z.output<
@@ -110,15 +110,15 @@ export type ICertificateRequirementsInput = z.output<
 >;
 
 export const QuizRequirementItemSchema = z.object({
-  contentItemId: z.string(),
-  lessonId: z.string(),
+  contentItemId: z.string().max(128),
+  lessonId: z.string().max(128),
   title: z.string(),
   state: z.enum(['passed', 'not-attempted', 'not-passed', 'no-attempts-left']),
 });
 
 export const UploadRequirementItemSchema = z.object({
-  contentItemId: z.string(),
-  lessonId: z.string(),
+  contentItemId: z.string().max(128),
+  lessonId: z.string().max(128),
   title: z.string(),
   state: z.enum(['met', 'not-submitted', 'awaiting-grade', 'below-score']),
   // The caller's returned score, once there is one.
@@ -137,7 +137,7 @@ export const CertificateRequirementsOutputSchema = z.object({
   certificatesEnabled: z.boolean(),
   certificate: z
     .object({
-      certificateId: z.string(),
+      certificateId: z.string().max(100),
       status: CertificateStatusSchema,
       revokedAt: z.string().optional(),
       revocationReason: RevocationReasonSchema.optional(),

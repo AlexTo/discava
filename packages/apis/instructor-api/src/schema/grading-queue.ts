@@ -15,11 +15,11 @@ export const GradingQueueInputSchema = z.object({
 export type IGradingQueueInput = z.input<typeof GradingQueueInputSchema>;
 
 export const GradingQueueItemSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   courseTitle: z.string(),
-  contentItemId: z.string(),
+  contentItemId: z.string().max(128),
   assignmentTitle: z.string(),
-  userId: z.string(),
+  userId: z.string().max(128),
   displayName: z.string(),
   submittedAt: z.string(),
   late: z.boolean(),

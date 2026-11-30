@@ -21,12 +21,12 @@ const StoredRevocationReasonSchema = z.enum([
 export const CertificateNoteSchema = z.string().max(500);
 
 export const ListCertificatesInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   cursor: z.string().min(1).optional(),
 });
 
 export const CourseCertificateSchema = z.object({
-  certificateId: z.string(),
+  certificateId: z.string().max(100),
   learnerName: z.string(),
   completedAt: z.string(),
   issuedAt: z.string(),
@@ -46,7 +46,7 @@ export const ListCertificatesOutputSchema = z.object({
 });
 
 export const CertificateHistoryInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   certificateId: z.string().max(100),
 });
 
@@ -63,7 +63,7 @@ export const CertificateHistoryOutputSchema = z.array(
 );
 
 export const RevokeCertificateInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   certificateId: z.string().max(100),
   reason: InstructorRevocationReasonSchema,
   // Required for `other`.
@@ -71,7 +71,7 @@ export const RevokeCertificateInputSchema = z.object({
 });
 
 export const RestoreCertificateInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   certificateId: z.string().max(100),
   note: CertificateNoteSchema.optional(),
 });

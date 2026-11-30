@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { withCursor } from '@discava/common-server-utils/cursor';
 import {
   approveCourse,
   type CoreTable,
@@ -34,30 +35,6 @@ type StoredCourse = NonNullable<
 
 const NO_CONTENT_MESSAGE =
   'Add at least one visible content item before publishing the course';
-
-const invalidCursor = () =>
-  new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
-
-// A cursor the table can't read (not one it handed out) is the caller's
-// mistake, not a server error.
-const isCursorError = (error: unknown) =>
-  typeof error === 'object' &&
-  error !== null &&
-  (('isElectroError' in error && error.isElectroError === true) ||
-    ('name' in error && error.name === 'ValidationException'));
-
-const withCursor = async <T>(
-  cursor: string | undefined,
-  read: () => Promise<T>,
-) => {
-  try {
-    return await read();
-  } catch (error) {
-    throw cursor !== undefined && isCursorError(error)
-      ? invalidCursor()
-      : error;
-  }
-};
 
 // Names of each course's instructors, in the order their records were added.
 // An instructor without a profile is left out.

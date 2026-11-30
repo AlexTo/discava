@@ -149,6 +149,26 @@ describe('course.publicSearch', () => {
     expect(options.maxRetries).toBe(0);
   });
 
+  it('shrinks the request timeout to the Lambda time left', async () => {
+    searchMock.mockResolvedValue(esResponse([]));
+    const withTimeLeft = (ms: number) =>
+      caller({
+        event: { requestContext: {} } as unknown as APIGatewayProxyEvent,
+        context: { getRemainingTimeInMillis: () => ms } as any,
+        info: {} as any,
+      });
+
+    await withTimeLeft(8_400).publicSearch({ q: 'dynamodb' });
+    await withTimeLeft(20_000).publicSearch({ q: 'dynamodb' });
+    await withTimeLeft(2_500).publicSuggest({ q: 'dyn' });
+
+    expect(searchMock.mock.calls[0][1].requestTimeout).toBe(7_400);
+    expect(searchMock.mock.calls[1][1].requestTimeout).toBe(8_000);
+    expect(searchMock.mock.calls[2][1].requestTimeout).toBe(1_500);
+    // A retry would run past the Lambda's time left.
+    expect(searchMock.mock.calls[2][1].maxRetries).toBe(0);
+  });
+
   it('turns a cold-start timeout into a clear, retriable error', async () => {
     searchMock.mockRejectedValue(
       new openSearchErrors.TimeoutError('Request timed out', {} as never),
@@ -183,10 +203,26 @@ describe('course.publicSearch', () => {
     },
   );
 
-  it('does not hide other OpenSearch failures', async () => {
+  it('answers 400 for input OpenSearch rejects', async () => {
     searchMock.mockRejectedValue(
       new openSearchErrors.ResponseError({
         statusCode: 400,
+        body: 'size cannot be negative',
+        headers: {},
+        meta: {} as never,
+        warnings: [],
+      }),
+    );
+
+    await expect(
+      callAnonymously().publicSearch({ q: 'dynamodb' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('does not hide other OpenSearch failures', async () => {
+    searchMock.mockRejectedValue(
+      new openSearchErrors.ResponseError({
+        statusCode: 500,
         body: 'bad',
         headers: {},
         meta: {} as never,

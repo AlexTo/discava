@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 export const MyLessonProgressInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export type IMyLessonProgressInput = z.output<
@@ -13,7 +13,7 @@ export type IMyLessonProgressInput = z.output<
 >;
 
 export const LessonProgressSchema = z.object({
-  lessonId: z.string(),
+  lessonId: z.string().max(128),
   status: z.enum(['not_started', 'in_progress', 'completed']),
   completedAt: z.string().optional(),
 });

@@ -33,7 +33,7 @@ export const CourseReviewEventSchema = z.object({
 });
 
 export const AdminCourseSummarySchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   title: z.string(),
   state: CourseReviewStateSchema,
   // True for taken_down, and for in_review after a takedown.

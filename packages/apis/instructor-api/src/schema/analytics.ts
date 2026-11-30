@@ -11,11 +11,11 @@ import { CourseReviewStateSchema, CourseStatusSchema } from './course.js';
 
 /** Input of every procedure scoped to one course. */
 export const AnalyticsCourseInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
 });
 
 export const CourseSummarySchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   title: z.string(),
   status: CourseStatusSchema,
   /** Where the course is in review: the state only, never feedback or a reason. */
@@ -77,8 +77,8 @@ export const CourseDaySchema = z.object({
 });
 
 export const LessonDropOffSchema = z.object({
-  lessonId: z.string(),
-  moduleId: z.string(),
+  lessonId: z.string().max(128),
+  moduleId: z.string().max(128),
   title: z.string(),
   /** Students in progress or completed. */
   started: CountSchema,
@@ -90,8 +90,8 @@ export const LessonDropOffSchema = z.object({
 export type ILessonDropOff = z.output<typeof LessonDropOffSchema>;
 
 export const QuizListingSchema = z.object({
-  contentItemId: z.string(),
-  lessonId: z.string(),
+  contentItemId: z.string().max(128),
+  lessonId: z.string().max(128),
   title: z.string(),
   /** Students with a best score. */
   students: CountSchema,
@@ -100,8 +100,8 @@ export const QuizListingSchema = z.object({
 export type IQuizListing = z.output<typeof QuizListingSchema>;
 
 export const VideoQuestionListingSchema = z.object({
-  contentItemId: z.string(),
-  lessonId: z.string(),
+  contentItemId: z.string().max(128),
+  lessonId: z.string().max(128),
   title: z.string(),
   /** How many questions the video has now. */
   questions: z.number().int().positive(),
@@ -121,7 +121,7 @@ export const CourseAnalyticsOutputSchema = z.object({
   videoQuestions: z.array(VideoQuestionListingSchema),
   /** Modules shown to students with video and no questions, in course order. */
   modulesWithoutQuestions: z.array(
-    z.object({ moduleId: z.string(), title: z.string() }),
+    z.object({ moduleId: z.string().max(128), title: z.string() }),
   ),
 });
 
@@ -130,11 +130,11 @@ export type ICourseAnalyticsOutput = z.output<
 >;
 
 export const QuizAnalyticsInputSchema = z.object({
-  contentItemId: z.string().min(1),
+  contentItemId: z.string().min(1).max(128),
 });
 
 export const QuizQuestionFiguresSchema = z.object({
-  questionId: z.string(),
+  questionId: z.string().max(128),
   /** The question's prompt as plain text. */
   text: z.string(),
   attempts: CountSchema,
@@ -163,7 +163,7 @@ export const QuizAnalyticsOutputSchema = z.object({
 export type IQuizAnalyticsOutput = z.output<typeof QuizAnalyticsOutputSchema>;
 
 export const VideoQuestionsAnalyticsInputSchema = z.object({
-  contentItemId: z.string().min(1),
+  contentItemId: z.string().min(1).max(128),
 });
 
 export const VideoQuestionsAnalyticsOutputSchema = z.object({
