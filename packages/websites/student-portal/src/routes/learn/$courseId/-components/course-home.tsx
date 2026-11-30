@@ -61,7 +61,7 @@ function NextUp({
           </p>
         ) : null}
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground [overflow-wrap:anywhere]">
             {hasNew
               ? 'New content'
               : allDone
@@ -71,9 +71,11 @@ function NextUp({
                   : 'Start here'}{' '}
             · Module {moduleIndex + 1}: {module.title}
           </p>
-          <h2 className="mt-1 text-xl font-semibold">{lesson.title}</h2>
+          <h2 className="mt-1 text-xl font-semibold [overflow-wrap:anywhere]">
+            {lesson.title}
+          </h2>
           {lesson.description ? (
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
               {lesson.description}
             </p>
           ) : null}
@@ -121,7 +123,7 @@ export function CourseHome({ courseId }: { courseId: string }) {
           {player.course?.description ? (
             <div>
               <h2 className="text-sm font-semibold">About this course</h2>
-              <p className="mt-1.5 leading-7 text-muted-foreground">
+              <p className="mt-1.5 leading-7 text-muted-foreground [overflow-wrap:anywhere]">
                 {player.course.description}
               </p>
             </div>
