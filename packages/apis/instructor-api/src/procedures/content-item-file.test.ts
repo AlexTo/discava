@@ -538,6 +538,41 @@ describe('createContentItemFile', () => {
   });
 });
 
+describe('createContentItemFile repeated', () => {
+  const request = {
+    ...itemKey,
+    title: 'Week 2 notes',
+    objectKey: OLD_KEY,
+    fileName: 'worksheet.pdf',
+  };
+
+  // Invariant: a repeated or retried save never removes the file an item
+  // points at.
+  it('returns the existing item without touching its file', async () => {
+    const item = await callAs().createContentItemFile(request);
+
+    expect(item).toMatchObject({ contentItemId: CONTENT_ITEM_ID });
+    expect(s3Send).not.toHaveBeenCalled();
+    expect(transactionWrite).not.toHaveBeenCalled();
+  });
+
+  it('keeps the file an item points at when the save loses a race', async () => {
+    contentItemGet
+      .mockReturnValueOnce({ go: vi.fn().mockResolvedValue({ data: null }) })
+      .mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: fileItem }),
+      });
+    moduleCheck.mockReturnValue({
+      where: () => ({
+        go: vi.fn().mockRejectedValue(conditionalCheckFailedError()),
+      }),
+    });
+
+    await expect(callAs().createContentItemFile(request)).rejects.toBeDefined();
+    expect(sentCommands('DeleteObject')).toEqual([]);
+  });
+});
+
 describe('updateContentItemFile', () => {
   it('renames the item without touching its file', async () => {
     await callAs().updateContentItemFile({ ...itemKey, title: 'Renamed' });

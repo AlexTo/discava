@@ -86,24 +86,6 @@ const getEditableFileItem = async (coreTable: CoreTable, key: ItemKey) => {
   return existing;
 };
 
-// Whether the item's file is `s3Key`, read consistently. An unreadable item
-// counts as pointing at it: leaving a stray copy is safer than deleting a
-// live file.
-const itemPointsAt = async (
-  coreTable: CoreTable,
-  key: ItemKey,
-  s3Key: string,
-) => {
-  try {
-    const { data } = await coreTable.entities.contentItem
-      .get(key)
-      .go({ consistent: true });
-    return data?.s3Key === s3Key;
-  } catch {
-    return true;
-  }
-};
-
 // Checks an upload is one createContentItemFileUploadUrl issued for this item
 // and file name, and that it's there with the type and size the upload URL
 // held it to, then copies it into the lesson media bucket. Returns what the
@@ -144,6 +126,31 @@ const takeUpload = async (
     fileSize: upload.contentLength,
     mimeType,
   };
+};
+
+// Deletes the lesson media copy of a failed save, unless the item already
+// points at it: a retry of the same save copies over the same key, and the
+// item the first call made must keep its file. An unreadable item counts as
+// pointing at it: leaving a stray copy is safer than deleting a live file.
+const deleteUnreferencedCopy = async (
+  ctx: {
+    coreTable: CoreTable;
+    logger?: Parameters<typeof bestEffortDeleteLessonFileCopy>[0];
+  },
+  key: ItemKey,
+  s3Key: string,
+) => {
+  try {
+    const { data: item } = await ctx.coreTable.entities.contentItem
+      .get(key)
+      .go({ consistent: true });
+    if (item?.s3Key === s3Key) {
+      return;
+    }
+  } catch {
+    return;
+  }
+  await bestEffortDeleteLessonFileCopy(ctx.logger, s3Key);
 };
 
 export const createContentItemFileUploadUrl = courseInstructorProcedure(
@@ -198,6 +205,15 @@ export const createContentItemFile = courseInstructorProcedure(
     await requireActiveLesson(coreTable, { courseId, moduleId, lessonId });
     const course = await getCourseOrThrow(coreTable, courseId);
 
+    // A repeat of a save that already succeeded returns the item it made,
+    // without copying the upload over the item's file again.
+    const { data: existing } = await coreTable.entities.contentItem
+      .get(key)
+      .go();
+    if (existing?.type === 'file' && existing.s3Key === objectKey) {
+      return asContentItemOutput<ICreateContentItemFileOutput>(existing);
+    }
+
     const file = await takeUpload(key, objectKey, fileName);
 
     // Appended to the end of the lesson, as other content is.
@@ -216,7 +232,7 @@ export const createContentItemFile = courseInstructorProcedure(
           .commit(),
       ]);
     } catch (error) {
-      await bestEffortDeleteLessonFileCopy(ctx.logger, file.s3Key);
+      await deleteUnreferencedCopy(ctx, key, file.s3Key);
       throw error;
     }
 
@@ -292,12 +308,8 @@ export const updateContentItemFile = courseInstructorProcedure(
       // only when this request's own write condition failed and the item,
       // read now, does not hold it; on any other failure, such as a
       // transaction conflict with a winner still in flight, leave it.
-      if (
-        file &&
-        writeConditionFailed &&
-        !(await itemPointsAt(coreTable, key, file.s3Key))
-      ) {
-        await bestEffortDeleteLessonFileCopy(ctx.logger, file.s3Key);
+      if (file && writeConditionFailed) {
+        await deleteUnreferencedCopy(ctx, key, file.s3Key);
       }
       throw error;
     }
