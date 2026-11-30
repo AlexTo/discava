@@ -12,6 +12,7 @@ import {
   contentItem,
   contentItemCreate,
   contentItemDelete,
+  contentItemGet,
   contentItemPatch,
   contentItemPatchSet,
   contentItemQueryPrimary,
@@ -117,9 +118,44 @@ describe('createContentItemVideo', () => {
     lessonId: LESSON_ID,
     contentItemId: CONTENT_ITEM_ID,
     title: 'Intro video',
-    objectKey: `${OBJECT_KEY_PREFIX}${CONTENT_ITEM_ID}.mp4`,
+    objectKey: `${OBJECT_KEY_PREFIX}${CONTENT_ITEM_ID}/upload-1.mp4`,
     mimeType: 'video/mp4',
   };
+
+  // Nothing exists before the create (the first read) unless a test says so.
+  beforeEach(() => {
+    let reads = 0;
+    contentItemGet.mockImplementation(() => ({
+      go: vi
+        .fn()
+        .mockResolvedValue({ data: reads++ === 0 ? undefined : contentItem }),
+    }));
+  });
+
+  it('returns the existing item for a retried create, without a second transcode', async () => {
+    contentItemGet.mockImplementation(() => ({
+      go: vi.fn().mockResolvedValue({
+        data: { ...contentItem, s3Key: validInput.objectKey },
+      }),
+    }));
+    getVideoUploadETag.mockResolvedValue(undefined);
+
+    await expect(
+      callAs().createContentItemVideo(validInput),
+    ).resolves.toMatchObject({ contentItemId: CONTENT_ITEM_ID });
+    expect(contentItemCreate).not.toHaveBeenCalled();
+    expect(submitTranscodeJob).not.toHaveBeenCalled();
+  });
+
+  it.each(['/', 'c', 'content-items', 'content-item'])(
+    'rejects the substring id %j of the objectKey',
+    async (id) => {
+      await expect(
+        callAs().createContentItemVideo({ ...validInput, contentItemId: id }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      expect(contentItemCreate).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects callers who are not in the instructor group before checking course membership', async () => {
     await expect(

@@ -79,8 +79,8 @@ export const VideoContentItemSchema = z.object({
   // The version students keep playing while a replacement transcodes, or
   // after it failed (#209).
   previousS3Key: z.string().optional(),
-  mimeType: z.string(),
-  durationSeconds: z.number().optional(),
+  mimeType: z.string().max(255),
+  durationSeconds: z.number().min(0).optional(),
   // For the row's caption badge: the automatic captioning's status (a
   // pending one older than two hours is reported failed) and how many tracks
   // there are (both absent on a video never captioned). The tracks, with
@@ -177,12 +177,15 @@ export const CreateContentItemVideoInputSchema = z.object({
   courseId: z.string().max(128),
   moduleId: z.string().max(128),
   lessonId: z.string().max(128),
-  contentItemId: z.string().max(128),
+  contentItemId: z
+    .string()
+    .max(128)
+    .regex(/^[A-Za-z0-9_-]+$/, 'contentItemId must be a valid id'),
   title: z.string().trim().min(1).max(200),
   description: z.string().max(2000).optional(),
   objectKey: z.string(),
-  mimeType: z.string(),
-  durationSeconds: z.number().optional(),
+  mimeType: z.string().max(255),
+  durationSeconds: z.number().min(0).optional(),
 });
 
 export type ICreateContentItemVideoInput = z.output<
@@ -228,8 +231,8 @@ export const UpdateContentItemVideoInputSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(2000).optional(),
   objectKey: z.string().optional(),
-  mimeType: z.string().optional(),
-  durationSeconds: z.number().optional(),
+  mimeType: z.string().max(255).optional(),
+  durationSeconds: z.number().min(0).optional(),
 });
 
 export type IUpdateContentItemVideoInput = z.output<
