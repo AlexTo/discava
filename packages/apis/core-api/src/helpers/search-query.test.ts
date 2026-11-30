@@ -37,14 +37,19 @@ describe('buildSearchRequest', () => {
     const [wholeWords, prefix] =
       body.query.bool.must.function_score.query.bool.should;
 
-    expect(prefix.bool.must.multi_match).toMatchObject({
+    const { query, functions, boost_mode } = prefix.function_score;
+    expect(query.bool.must.multi_match).toMatchObject({
       query: 'linea',
       fields: ['title', 'description'],
       type: 'bool_prefix',
     });
-    // Only courses the whole-word clause misses, at a lower boost.
-    expect(prefix.bool.must_not).toEqual(wholeWords);
-    expect(prefix.bool.boost).toBeLessThan(1);
+    // Only courses the whole-word clause misses.
+    expect(query.bool.must_not).toEqual(wholeWords);
+    // A fixed score far below a whole-word match's, not a boost on its own.
+    expect(boost_mode).toBe('replace');
+    expect(functions).toEqual([{ weight: expect.any(Number) }]);
+    expect(functions[0].weight).toBeGreaterThan(0);
+    expect(functions[0].weight).toBeLessThan(1e-6);
   });
 
   it('keeps prefix matching with the rating and newest sorts', () => {
