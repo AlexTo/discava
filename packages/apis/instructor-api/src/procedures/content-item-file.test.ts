@@ -597,6 +597,30 @@ describe('updateContentItemFile', () => {
     expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
   });
 
+  it('keeps the copy when a duplicate request is cancelled by a transaction conflict', async () => {
+    transactionWrite.mockReturnValueOnce({
+      go: async () => ({
+        canceled: true,
+        data: [
+          { code: 'None' },
+          { code: 'None' },
+          { code: 'None' },
+          { code: 'TransactionConflict' },
+        ],
+      }),
+    });
+
+    await expect(
+      callAs().updateContentItemFile({
+        ...itemKey,
+        objectKey: NEW_KEY,
+        fileName: 'Week 2 notes.pdf',
+      }),
+    ).rejects.toThrow();
+    expect(sentCommands('DeleteObject')).toEqual([]);
+    expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
+  });
+
   it('keeps the file when an identical request won the race for the same key', async () => {
     contentItemPatchWhere.mockReturnValue({
       go: vi.fn().mockRejectedValue(conditionalCheckFailedError()),

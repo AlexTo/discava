@@ -251,6 +251,9 @@ export const updateContentItemFile = courseInstructorProcedure(
         ? await takeUpload(key, objectKey, fileName)
         : undefined;
 
+    // Set when this request's own write condition failed: only then is it
+    // known that nothing of this request was written.
+    let writeConditionFailed = false;
     try {
       // Conditioned on the item still not archived and, for a new file, still
       // having the file read above: two replacements racing can't both win,
@@ -274,6 +277,7 @@ export const updateContentItemFile = courseInstructorProcedure(
             .commit(),
         ],
         async () => {
+          writeConditionFailed = true;
           await getEditableFileItem(coreTable, key);
           throw new TRPCError({
             code: 'CONFLICT',
@@ -283,9 +287,16 @@ export const updateContentItemFile = courseInstructorProcedure(
         },
       );
     } catch (error) {
-      // A duplicate of a request that won (a double-click, a retry) lost the
-      // race for the same key: that copy is now the item's live file.
-      if (file && !(await itemPointsAt(coreTable, key, file.s3Key))) {
+      // A duplicate of a request (a double-click, a retry) copies to the same
+      // key, so that copy may be the live file of the one that won. Delete it
+      // only when this request's own write condition failed and the item,
+      // read now, does not hold it; on any other failure, such as a
+      // transaction conflict with a winner still in flight, leave it.
+      if (
+        file &&
+        writeConditionFailed &&
+        !(await itemPointsAt(coreTable, key, file.s3Key))
+      ) {
         await bestEffortDeleteLessonFileCopy(ctx.logger, file.s3Key);
       }
       throw error;
