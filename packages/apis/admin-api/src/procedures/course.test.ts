@@ -252,11 +252,12 @@ describe('course.list', () => {
     'refuses a malformed cursor on the %s as BAD_REQUEST',
     async (_, state) => {
       const failing = {
-        go: vi
-          .fn()
-          .mockRejectedValue(
-            Object.assign(new Error('bad'), { isElectroError: true }),
-          ),
+        go: vi.fn().mockRejectedValue(
+          Object.assign(new Error('Unknown error'), {
+            isElectroError: true,
+            cause: new Error('Unable to parse cursor'),
+          }),
+        ),
       };
       queueQueryPrimary.mockReturnValue(failing);
       courseQueryByStatus.mockReturnValue({ where: () => failing });
