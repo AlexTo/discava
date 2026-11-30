@@ -2,6 +2,8 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+
+import type { Route } from '@playwright/test';
 import {
   type ApiUser,
   anonymousCoreClient,
@@ -154,9 +156,21 @@ test.describe('a visitor watches a free preview', () => {
       await screenshot(visitor, 'preview-page', { fullPage: true });
     });
 
-    await test.step('Play starts the video', async () => {
+    await test.step('Play says it is loading, then focus moves to the player', async () => {
+      // Hold the video's address back long enough to see the pending button.
+      const hold = async (route: Route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        await route.continue();
+      };
+      await visitor.route('**/freePreview.videoUrl*', hold);
       await visitor.getByRole('button', { name: 'Play' }).click();
+      await expect(
+        visitor.getByRole('button', { name: 'Loading video…' }),
+      ).toHaveAttribute('aria-disabled', 'true');
+      await screenshot(visitor, 'preview-video-loading');
       await expect(lessonVideo(visitor, 'Open video')).toBeAttached();
+      await expect(visitor.locator(':focus').locator('video')).toBeAttached();
+      await visitor.unroute('**/freePreview.videoUrl*', hold);
       await screenshot(visitor, 'preview-video-playing');
     });
 
@@ -263,6 +277,36 @@ test.describe('a visitor watches a free preview', () => {
       });
     });
   });
+});
+
+// A preview video that fails to load says so and offers Try again, which asks
+// again without reloading the page.
+test('a preview video that fails to load can be tried again', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const { courseId, open } = await createFreePreviewCourseViaApi(
+    instructor,
+    uniqueName('E2E free preview retry'),
+  );
+  const fail = (route: Route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+
+  await page.goto(previewUrl(courseId, open.lessonId));
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Open' }),
+  ).toBeVisible();
+  await page.route('**/freePreview.videoUrl*', fail);
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    "Couldn't load this video",
+  );
+  await screenshot(page, 'preview-video-failed');
+
+  await page.unroute('**/freePreview.videoUrl*', fail);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(lessonVideo(page, 'Open video')).toBeAttached();
 });
 
 // From a preview to enrolling: the preview records nothing, offers the

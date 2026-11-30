@@ -157,6 +157,17 @@ test('an instructor requires every quiz to be passed for a certificate', async (
     await expect(certificateControl(first)).toHaveCount(0);
   });
 
+  await test.step('the Completed tab is in the address and survives Back', async () => {
+    await expect(first).toHaveURL(/\/my-learning\?tab=completed$/);
+    await first.getByRole('link', { name: `Review: ${title}` }).click();
+    await expect(first).toHaveURL(/\/learn\//);
+    await first.goBack();
+    await expect(
+      first.getByRole('tab', { name: /^Completed/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await screenshot(first, 'my-learning-completed-tab-after-back');
+  });
+
   await test.step('once the quiz allows another attempt, passing it gets the certificate', async () => {
     await setQuizAttempts(instructor, 'Quiz one', 2);
     await first.goto(lessonUrl);
