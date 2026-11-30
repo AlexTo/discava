@@ -152,6 +152,29 @@ export const transcodeCleanup = async (event: unknown): Promise<void> => {
     }
   }
 
+  if (
+    !isPreview &&
+    contentItemId !== undefined &&
+    keepIfCurrentFor === undefined
+  ) {
+    // A file item's folder is kept while the item still points at it, read
+    // consistently, whatever scheduled the cleanup.
+    coreTablePromise ??= createCoreTableService();
+    const { entities } = await coreTablePromise;
+    const { data: item } = await entities.contentItem
+      .get({
+        courseId,
+        moduleId: moduleId!,
+        lessonId: lessonId!,
+        contentItemId,
+      })
+      .go({ consistent: true });
+    if (item?.type === 'file' && item.submissionNonce === submissionNonce) {
+      logger.info('Keeping a file item folder still in use', { prefix });
+      return;
+    }
+  }
+
   const keys: string[] = [];
   let continuationToken: string | undefined;
   do {
