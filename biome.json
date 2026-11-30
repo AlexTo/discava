@@ -252,6 +252,16 @@
         "!packages/websites/student-portal/src/routes/learn/$courseId/-components/free-preview-item.tsx"
       ],
       "plugins": ["./biome-plugins/setter-in-catch.grit"]
+    },
+    {
+      "includes": [
+        "packages/apis/**",
+        "packages/databases/**",
+        "packages/events/**",
+        "packages/common/server-utils/**",
+        "!**/*.{spec,test}.{ts,tsx}"
+      ],
+      "plugins": ["./biome-plugins/opensearch-retries.grit"]
     }
   ]
 }

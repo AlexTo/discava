@@ -1,0 +1,41 @@
+name: Agent Conflict Status
+
+# Sends the implementing agent back to an agent pull request that conflicts
+# with `main`.
+#
+# GitHub runs no `pull_request` workflow for a pull request it can't merge, so
+# PR Checks never runs, never fails, and agent-ci.yml never sends the agent
+# back. The reviewer was the first to notice, and spent a whole review saying
+# "rebase". A push to `main` can leave any open agent pull request
+# conflicting, and a push to an agent branch can still conflict, so both are
+# checked. A conflict posts the same `software-factory/review` failure a
+# failed run does, out of the same five attempts (labels `ci-fix-1` to
+# `ci-fix-5`).
+# The rules are in packages/tooling/agent/src/agent-conflicts/.
+
+on:
+  push:
+    branches: [main, "openhands/**"]
+
+concurrency:
+  # One run at a time per branch, so two runs can't each count an attempt for
+  # the same pull request at once. A push to `main` checks every agent pull
+  # request, so runs for `main` queue rather than cancel.
+  group: agent-conflicts-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  statuses: write
+  # Labels and comments on a pull request go through the issues API, which
+  # refuses the workflow's token for a pull request unless it can write pull
+  # requests too.
+  issues: write
+  pull-requests: write
+
+jobs:
+  conflict-status:
+    name: Send the agent back to a conflicting pull request
+    uses: ./.github/workflows/agent-status.yml
+    with:
+      target: agent-conflict-status

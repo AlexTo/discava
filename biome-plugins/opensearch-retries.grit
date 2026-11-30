@@ -1,0 +1,11 @@
+language js(typescript, jsx)
+
+// The OpenSearch client retries a request that timed out (three more times by
+// default), so a `requestTimeout` alone doesn't bound the call: a cold
+// collection waits several timeouts, past the Lambda's, and the caller gets a
+// 502 instead of the TIMEOUT it maps. Seen in #1212 and #1367.
+`{ $props }` as $options where {
+  $props <: contains `requestTimeout: $_`,
+  $props <: not contains `maxRetries: $_`,
+  register_diagnostic(span=$options, message="An OpenSearch request with a `requestTimeout` also sets `maxRetries: 0`: the client retries a timed-out request, so without it the call outlasts the timeout and the Lambda.")
+}
