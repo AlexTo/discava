@@ -139,7 +139,9 @@ const deleteUnreferencedCopy = async (
   key: ItemKey,
   s3Key: string,
 ) => {
-  const { data: item } = await ctx.coreTable.entities.contentItem.get(key).go();
+  const { data: item } = await ctx.coreTable.entities.contentItem
+    .get(key)
+    .go({ consistent: true });
   if (item?.s3Key === s3Key) {
     return;
   }
