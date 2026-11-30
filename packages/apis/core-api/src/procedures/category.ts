@@ -12,7 +12,7 @@ import {
   CategoryBySlugOutputSchema,
   ListCategoriesOutputSchema,
 } from '../schema/index.js';
-import { mapSearchError, SEARCH_REQUEST_TIMEOUT_MS } from './search.js';
+import { mapSearchError, searchRequestTimeout } from './search.js';
 
 // The taxonomy is bounded at 500 categories; the terms aggregation's default
 // of 10 buckets would drop the rest.
@@ -49,7 +49,7 @@ export const listCategories = publicSearchProcedure
             },
             // As course.publicSearch: stop waiting on a collection that is
             // waking up before the Lambda's own timeout turns it into a 502.
-            { requestTimeout: SEARCH_REQUEST_TIMEOUT_MS, maxRetries: 0 },
+            { requestTimeout: searchRequestTimeout(ctx), maxRetries: 0 },
           )
           .catch(mapSearchError),
       ),
