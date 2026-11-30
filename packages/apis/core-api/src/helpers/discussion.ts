@@ -130,25 +130,6 @@ export const viewerOf = (user: Caller, access: DiscussionAccess) => ({
   isInstructor: access.isInstructor,
 });
 
-// A cursor is ElectroDB's last key as base64url JSON, so one for another
-// course is refused before it reaches the table.
-export const checkCursor = (courseId: string, cursor: string | undefined) => {
-  if (cursor === undefined) {
-    return;
-  }
-  try {
-    const { pk } = JSON.parse(
-      Buffer.from(cursor, 'base64url').toString('utf8'),
-    ) as { pk?: unknown };
-    if (typeof pk === 'string' && pk.includes(courseId)) {
-      return;
-    }
-  } catch {
-    // falls through
-  }
-  throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
-};
-
 // Writes need the course published and the module and lesson shown; an
 // instructor can reach a lesson that is neither.
 export const assertOpen = ({ course, module, lesson }: DiscussionAccess) => {

@@ -43,3 +43,58 @@ export const withCursor = async <T>(
       : error;
   }
 };
+
+interface QueryParams {
+  KeyConditionExpression?: string;
+  ExpressionAttributeNames?: Record<string, string>;
+  ExpressionAttributeValues?: Record<string, unknown>;
+  IndexName?: string;
+}
+
+/**
+ * Refuses a cursor that the query it is handed to can't have produced: it
+ * must decode to base64url JSON and carry the key the query reads, the exact
+ * partition and a sort key inside the range, as `query.params()` states them.
+ * A read through an index also carries the table's own `pk` and `sk`.
+ */
+export const checkQueryCursor = (
+  cursor: string | undefined,
+  query: { params: () => unknown },
+) => {
+  if (cursor === undefined) {
+    return;
+  }
+  let key: Record<string, unknown>;
+  try {
+    key = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+  } catch {
+    throw invalidCursor();
+  }
+  if (typeof key !== 'object' || key === null) {
+    throw invalidCursor();
+  }
+  const {
+    KeyConditionExpression: condition = '',
+    ExpressionAttributeNames: names = {},
+    ExpressionAttributeValues: values = {},
+    IndexName: index,
+  } = query.params() as QueryParams;
+  const { [names['#pk'] ?? 'pk']: pk, [names['#sk1'] ?? 'sk']: sk } = key;
+  const [low, high] = [values[':sk1'], values[':sk2']];
+  const inRange =
+    typeof sk === 'string' &&
+    (typeof low !== 'string' ||
+      (typeof high === 'string'
+        ? sk >= low && sk <= high
+        : condition.includes('begins_with')
+          ? sk.startsWith(low)
+          : sk === low));
+  if (
+    pk !== values[':pk'] ||
+    !inRange ||
+    (index !== undefined &&
+      (typeof key.pk !== 'string' || typeof key.sk !== 'string'))
+  ) {
+    throw invalidCursor();
+  }
+};
