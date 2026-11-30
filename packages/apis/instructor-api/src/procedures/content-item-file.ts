@@ -128,6 +128,31 @@ const takeUpload = async (
   };
 };
 
+// Deletes the lesson media copy of a failed save, unless the item already
+// points at it: a retry of the same save copies over the same key, and the
+// item the first call made must keep its file. An unreadable item counts as
+// pointing at it: leaving a stray copy is safer than deleting a live file.
+const deleteUnreferencedCopy = async (
+  ctx: {
+    coreTable: CoreTable;
+    logger?: Parameters<typeof bestEffortDeleteLessonFileCopy>[0];
+  },
+  key: ItemKey,
+  s3Key: string,
+) => {
+  try {
+    const { data: item } = await ctx.coreTable.entities.contentItem
+      .get(key)
+      .go({ consistent: true });
+    if (item?.s3Key === s3Key) {
+      return;
+    }
+  } catch {
+    return;
+  }
+  await bestEffortDeleteLessonFileCopy(ctx.logger, s3Key);
+};
+
 export const createContentItemFileUploadUrl = courseInstructorProcedure(
   CreateContentItemFileUploadUrlInputSchema,
 )
@@ -180,6 +205,15 @@ export const createContentItemFile = courseInstructorProcedure(
     await requireActiveLesson(coreTable, { courseId, moduleId, lessonId });
     const course = await getCourseOrThrow(coreTable, courseId);
 
+    // A repeat of a save that already succeeded returns the item it made,
+    // without copying the upload over the item's file again.
+    const { data: existing } = await coreTable.entities.contentItem
+      .get(key)
+      .go();
+    if (existing?.type === 'file' && existing.s3Key === objectKey) {
+      return asContentItemOutput<ICreateContentItemFileOutput>(existing);
+    }
+
     const file = await takeUpload(key, objectKey, fileName);
 
     // Appended to the end of the lesson, as other content is.
@@ -198,7 +232,7 @@ export const createContentItemFile = courseInstructorProcedure(
           .commit(),
       ]);
     } catch (error) {
-      await bestEffortDeleteLessonFileCopy(ctx.logger, file.s3Key);
+      await deleteUnreferencedCopy(ctx, key, file.s3Key);
       throw error;
     }
 
@@ -224,11 +258,18 @@ export const updateContentItemFile = courseInstructorProcedure(
       lessonId,
     });
 
+    // Saving the file the item already has is no replacement: the copy and the
+    // retirement below would otherwise delete the live file.
     const file =
-      objectKey !== undefined && fileName !== undefined
+      objectKey !== undefined &&
+      fileName !== undefined &&
+      objectKey !== existing.s3Key
         ? await takeUpload(key, objectKey, fileName)
         : undefined;
 
+    // Set when this request's own write condition failed: only then is it
+    // known that nothing of this request was written.
+    let writeConditionFailed = false;
     try {
       // Conditioned on the item still not archived and, for a new file, still
       // having the file read above: two replacements racing can't both win,
@@ -252,6 +293,7 @@ export const updateContentItemFile = courseInstructorProcedure(
             .commit(),
         ],
         async () => {
+          writeConditionFailed = true;
           await getEditableFileItem(coreTable, key);
           throw new TRPCError({
             code: 'CONFLICT',
@@ -261,15 +303,24 @@ export const updateContentItemFile = courseInstructorProcedure(
         },
       );
     } catch (error) {
-      if (file) {
-        await bestEffortDeleteLessonFileCopy(ctx.logger, file.s3Key);
+      // A duplicate of a request (a double-click, a retry) copies to the same
+      // key, so that copy may be the live file of the one that won. Delete it
+      // only when this request's own write condition failed and the item,
+      // read now, does not hold it; on any other failure, such as a
+      // transaction conflict with a winner still in flight, leave it.
+      if (file && writeConditionFailed) {
+        await deleteUnreferencedCopy(ctx, key, file.s3Key);
       }
       throw error;
     }
 
     // The old file is retired the way a replaced video's version is, after a
     // delay, so a download link just handed out still works.
-    if (file && existing.submissionNonce) {
+    if (
+      file &&
+      existing.submissionNonce &&
+      existing.submissionNonce !== file.submissionNonce
+    ) {
       await scheduleTranscodeCleanup(ctx.logger, {
         ...key,
         submissionNonce: existing.submissionNonce,

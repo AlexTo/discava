@@ -13,7 +13,12 @@ const { s3Send, previewGet } = vi.hoisted(() => ({
 
 vi.mock('@discava/core-table', () => ({
   createCoreTableService: vi.fn(async () => ({
-    entities: { coursePreview: { get: previewGet } },
+    entities: {
+      coursePreview: { get: previewGet },
+      contentItem: {
+        get: () => ({ go: async () => ({ data: undefined }) }),
+      },
+    },
   })),
 }));
 
