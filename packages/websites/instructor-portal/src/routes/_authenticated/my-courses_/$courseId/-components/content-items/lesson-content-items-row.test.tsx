@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
@@ -531,6 +532,70 @@ describe('LessonContentItemsRow', () => {
       expect(
         screen.queryByRole('button', { name: 'Captions for Lecture' }),
       ).toBeNull();
+    });
+  });
+
+  describe('removing an item', () => {
+    // A lesson whose items the test replaces, as the reloaded course view
+    // would once the removal is saved.
+    const renderLesson = (initial: ReturnType<typeof item>[]) => {
+      const lesson = { show: (_items: ReturnType<typeof item>[]) => {} };
+      function Lesson() {
+        const [shown, setShown] = useState(initial);
+        lesson.show = setShown;
+        return <LessonContentItemsRow {...keys} contentItems={shown} archive />;
+      }
+      const rendered = renderWithInstructorApi(<Lesson />, {
+        handlers: { 'contentItem.delete': () => undefined },
+      });
+      return { ...rendered, lesson };
+    };
+    const archiveItem = async (
+      user: ReturnType<typeof renderLesson>['user'],
+      title: string,
+    ) => {
+      await user.click(screen.getByRole('button', { name: `Remove ${title}` }));
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Archive text',
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+    };
+    const focusedRow = () =>
+      document.activeElement?.closest('[data-content-row]');
+
+    it('focuses the next item, and keeps it there once the list reloads', async () => {
+      const { user, lesson } = renderLesson(items);
+
+      await archiveItem(user, 'Item A');
+      act(() => lesson.show([items[1], items[2]]));
+
+      await waitFor(() => expect(focusedRow()).toHaveTextContent('Item B'));
+    });
+
+    // With one item left the list stops being sortable and draws that row
+    // again, without its drag handle.
+    it('focuses the one item left after the list redraws it, not its old drag handle', async () => {
+      const { user, lesson } = renderLesson([items[0], items[1]]);
+
+      await archiveItem(user, 'Item A');
+      act(() => lesson.show([items[1]]));
+
+      await waitFor(() => expect(focusedRow()).toHaveTextContent('Item B'));
+      expect(document.activeElement).not.toHaveAttribute('data-drag-handle');
+      expect(document.activeElement).toHaveAccessibleName(/Item B$/);
+    });
+
+    it('focuses the item before when the last one is removed', async () => {
+      const { user, lesson } = renderLesson([items[0], items[1]]);
+
+      await archiveItem(user, 'Item B');
+      act(() => lesson.show([items[0]]));
+
+      await waitFor(() => expect(focusedRow()).toHaveTextContent('Item A'));
     });
   });
 

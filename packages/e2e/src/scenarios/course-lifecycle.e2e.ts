@@ -16,6 +16,7 @@ import {
   restoreItem,
 } from '../helpers/instructor-portal.js';
 import { PORTALS } from '../helpers/portals.js';
+import { screenshot } from '../helpers/screenshots.js';
 import {
   enrol,
   expectAfterReloads,
@@ -100,6 +101,12 @@ test('an instructor reworks a published course while a student is taking it', as
 
   await test.step('archiving it removes it; restoring brings it back', async () => {
     await archiveItem(instructor, 'text', 'Reading B');
+    // Reading A, the one left, is drawn again without its drag handle; focus
+    // goes to its first control, not the add buttons or <body>.
+    await expect(
+      instructor.getByRole('button', { name: 'Hide text Reading A' }),
+    ).toBeFocused();
+    await screenshot(instructor, 'focus on the reading left after archiving');
     await expectAfterReloads(student, async () => {
       await expect(lessonItem(student, 'Reading B')).toHaveCount(0);
     });
