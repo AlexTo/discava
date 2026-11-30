@@ -46,6 +46,7 @@ import {
   searchTranscripts,
 } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/test.js';
+import { unsubscribePageUrl } from '../helpers/unsubscribe-link.js';
 import {
   longGivenName,
   longName,
