@@ -42,8 +42,8 @@ function ResumeHero({
   return (
     <section className="rounded-2xl bg-gradient-to-br from-primary via-primary to-primary/80 px-6 py-6 text-primary-foreground shadow-sm sm:px-8">
       <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
-        <div>
-          <h1 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
+        <div className="min-w-0">
+          <h1 className="text-balance text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
             {course ? `Welcome back, ${firstName}` : `Welcome, ${firstName}`}
           </h1>
           <p className="mt-2 max-w-xl text-sm text-primary-foreground/80">

@@ -303,8 +303,14 @@ export const createPublishedCourseViaApi = async (
   instructor: ApiUser,
   title: string,
   description?: string,
+  options: { long?: boolean } = {},
 ) => {
-  const course = await createDraftCourseViaApi(instructor, title, description);
+  const course = await createDraftCourseViaApi(
+    instructor,
+    title,
+    description,
+    options,
+  );
   await publishThroughReview(instructor, course.courseId);
   return course;
 };
