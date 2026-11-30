@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import { CreateContentItemVideoUrlOutputSchema } from './content-item.js';
 
@@ -26,7 +27,7 @@ export const CoursePreviewSummarySchema = z.object({
 export type ICoursePreviewSummary = z.output<typeof CoursePreviewSummarySchema>;
 
 export const CreateCoursePreviewUploadUrlInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   fileName: z.string().min(1),
 });
 
@@ -36,7 +37,7 @@ export const CreateCoursePreviewUploadUrlOutputSchema = z.object({
 });
 
 export const CreateCoursePreviewInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   rawKey: z.string(),
   // The duration the browser read from the file; replaced by the transcoded one.
   durationSeconds: z.number().min(1),
@@ -50,7 +51,7 @@ export const ReplaceCoursePreviewInputSchema =
 export const CoursePreviewOutputSchema = CoursePreviewSummarySchema;
 
 export const RemoveCoursePreviewInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   expectedSubmissionNonce: z.string(),
 });
 
@@ -59,7 +60,7 @@ export const RemoveCoursePreviewOutputSchema = z.object({
 });
 
 export const CreateCoursePreviewVideoUrlInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export const CreateCoursePreviewVideoUrlOutputSchema =

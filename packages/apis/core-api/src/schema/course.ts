@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import {
   createPaginatedQueryOutputSchema,
@@ -11,7 +12,7 @@ import {
 export const CourseStatusSchema = z.enum(['draft', 'published', 'archived']);
 
 export const CourseSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   description: z.string().optional(),
   status: CourseStatusSchema,
@@ -74,16 +75,16 @@ export const PublicListCoursesOutputSchema = createPaginatedQueryOutputSchema(
 );
 
 export const ViewCourseInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IViewCourseInput = z.output<typeof ViewCourseInputSchema>;
 
 const ContentItemBaseSchema = {
-  contentItemId: z.string().max(128),
-  lessonId: z.string().max(128),
-  moduleId: z.string().max(128),
-  courseId: z.string().max(128),
+  contentItemId: entityId().max(128),
+  lessonId: entityId().max(128),
+  moduleId: entityId().max(128),
+  courseId: entityId().max(128),
   status: z.enum(['pending', 'ready', 'failed']),
   title: z.string(),
   description: z.string().optional(),
@@ -136,9 +137,9 @@ export const ContentItemSchema = z.discriminatedUnion('type', [
 export type IContentItem = z.output<typeof ContentItemSchema>;
 
 export const LessonSchema = z.object({
-  lessonId: z.string().max(128),
-  moduleId: z.string().max(128),
-  courseId: z.string().max(128),
+  lessonId: entityId().max(128),
+  moduleId: entityId().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   description: z.string().optional(),
   // An assignment lesson holds one item: a quiz or an upload assignment.
@@ -152,8 +153,8 @@ export const LessonSchema = z.object({
 export type ILesson = z.output<typeof LessonSchema>;
 
 export const ModuleSchema = z.object({
-  moduleId: z.string().max(128),
-  courseId: z.string().max(128),
+  moduleId: entityId().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   description: z.string().optional(),
   order: z.number(),

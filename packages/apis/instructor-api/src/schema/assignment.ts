@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { isValidTiptapDocument } from '@discava/common-tiptap';
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import {
   AssignmentContentItemSchema,
-  MAX_TEXT_BODY_LENGTH,
+  withinTextBodyBytes,
 } from './content-item.js';
 import { LessonSchema } from './lesson.js';
 import { quizDefinitionShape, refineQuizDefinition } from './quiz.js';
@@ -19,8 +20,8 @@ import { quizDefinitionShape, refineQuizDefinition } from './quiz.js';
 export const MAX_ASSIGNMENT_POINTS = 1000;
 
 const AssignmentTargetShape = {
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
   // The assignment's title, shown in the outline.
   title: z.string().trim().min(1).max(200),
   description: z.string().max(2000).optional(),
@@ -29,7 +30,7 @@ const AssignmentTargetShape = {
 const InstructionsSchema = z
   .string()
   .min(1)
-  .max(MAX_TEXT_BODY_LENGTH)
+  .refine(withinTextBodyBytes, 'body is too large')
   .refine(isValidTiptapDocument, 'body must be a valid Tiptap JSON document');
 
 const MaxPointsSchema = z.number().int().min(1).max(MAX_ASSIGNMENT_POINTS);
@@ -61,10 +62,10 @@ export const CreateUploadAssignmentOutputSchema = LessonSchema;
 
 // `dueAt: null` removes the due date.
 export const UpdateContentItemAssignmentInputSchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
-  lessonId: z.string().max(128),
-  contentItemId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
+  lessonId: entityId().max(128),
+  contentItemId: entityId().max(128),
   body: InstructionsSchema.optional(),
   dueAt: DueAtSchema.nullable().optional(),
   maxPoints: MaxPointsSchema.optional(),

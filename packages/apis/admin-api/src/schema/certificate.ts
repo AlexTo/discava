@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 export const RevocationReasonSchema = z.enum([
@@ -19,7 +20,7 @@ export const GetCertificateInputSchema = z.object({
 export const CertificateRecordSchema = z.object({
   certificateId: z.string().max(100),
   learnerName: z.string(),
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   courseTitle: z.string(),
   completedAt: z.string(),
   issuedAt: z.string(),

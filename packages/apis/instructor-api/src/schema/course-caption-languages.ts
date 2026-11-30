@@ -4,14 +4,15 @@
  */
 import { MAX_CAPTION_LANGUAGES } from '@discava/common-server-utils/caption-translation-settings';
 import { isCaptionLanguage } from '@discava/common-web-utils/caption-languages';
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 export const CourseCaptionLanguagesInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export const UpdateCourseCaptionLanguagesInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   languages: z
     .array(z.string().refine(isCaptionLanguage, 'Choose a listed language'))
     .max(MAX_CAPTION_LANGUAGES)
@@ -40,7 +41,7 @@ export type ICourseCaptionLanguagesOutput = z.output<
 >;
 
 export const RetryCourseCaptionTranslationsInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export const RetryCourseCaptionTranslationsOutputSchema = z.object({

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { DISCUSSION_BODY_MAX, DISCUSSION_TITLE_MAX } from '@discava/core-table';
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // specs/_archive/20261116-013334-lesson-discussions/contracts/core-api-discussion.md.
@@ -10,21 +11,21 @@ import { z } from 'zod';
 // field in its error; the limits here only stop absurdly large payloads.
 
 export const LessonRefSchema = z.object({
-  courseId: z.string().min(1).max(128),
-  moduleId: z.string().min(1).max(128),
-  lessonId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
+  moduleId: entityId().min(1).max(128),
+  lessonId: entityId().min(1).max(128),
 });
 
 export type ILessonRef = z.output<typeof LessonRefSchema>;
 
 const PostRefSchema = LessonRefSchema.extend({
-  threadId: z.string().min(1).max(128),
-  postId: z.string().min(1).max(128),
+  threadId: entityId().min(1).max(128),
+  postId: entityId().min(1).max(128),
 });
 
 export const DiscussionPostSchema = z.object({
-  postId: z.string().max(128),
-  threadId: z.string().max(128),
+  postId: entityId().max(128),
+  threadId: entityId().max(128),
   kind: z.enum(['question', 'reply']),
   state: z.enum(['shown', 'hidden', 'deleted']),
   // Present only when the caller may see the post's content.
@@ -57,7 +58,7 @@ export const ListQuestionsOutputSchema = z.object({
 });
 
 export const ThreadInputSchema = LessonRefSchema.extend({
-  threadId: z.string().min(1).max(128),
+  threadId: entityId().min(1).max(128),
   cursor: z.string().min(1).optional(),
 });
 
@@ -69,13 +70,13 @@ export const ThreadOutputSchema = z.object({
 });
 
 export const AskInputSchema = LessonRefSchema.extend({
-  postId: z.string().min(1).max(128),
+  postId: entityId().min(1).max(128),
   title: z.string().max(DISCUSSION_TITLE_MAX * 4),
   body: z.string().max(DISCUSSION_BODY_MAX * 4),
 });
 
 export const AnswerPromptInputSchema = LessonRefSchema.extend({
-  postId: z.string().min(1).max(128),
+  postId: entityId().min(1).max(128),
   body: z.string().max(DISCUSSION_BODY_MAX * 4),
 });
 
@@ -91,8 +92,8 @@ export const VoteOutputSchema = z.object({
 });
 
 export const AcceptInputSchema = LessonRefSchema.extend({
-  threadId: z.string().min(1).max(128),
-  postId: z.string().min(1).max(128).nullable(),
+  threadId: entityId().min(1).max(128),
+  postId: entityId().min(1).max(128).nullable(),
 });
 
 export const ReportInputSchema = PostRefSchema;

@@ -1,6 +1,7 @@
 name: Agent CI Status
 
-# Sends the implementing agent back to fix a pull request whose CI failed.
+# Sends the implementing agent back to fix a pull request whose CI failed
+# (PR Checks, or PR Scope, its own workflow so a description edit re-runs it).
 #
 # The Issue-to-PR automation revises a pull request, in the conversation that
 # opened it, when the pull request's latest commit has a commit status named
@@ -18,7 +19,7 @@ name: Agent CI Status
 
 on:
   workflow_run:
-    workflows: ["PR Checks"]
+    workflows: ["PR Checks", "PR Scope"]
     types: [completed]
   check_run:
     types: [completed]

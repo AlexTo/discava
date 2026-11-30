@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // Instructor responses to course reviews (specs/_archive/20261116-013307-course-reviews/
@@ -31,7 +32,7 @@ export const InstructorReviewSchema = z.object({
 export type IInstructorReview = z.output<typeof InstructorReviewSchema>;
 
 export const ListReviewsInputSchema = z.object({
-  courseId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
   cursor: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
@@ -46,7 +47,7 @@ export const ListReviewsOutputSchema = z.object({
 export type IListReviewsOutput = z.output<typeof ListReviewsOutputSchema>;
 
 export const RespondToReviewInputSchema = z.object({
-  courseId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
   reviewerId: z.string().min(1).max(128),
   text: z.string().trim().min(1).max(RESPONSE_MAX),
 });
@@ -56,7 +57,7 @@ export type IRespondToReviewInput = z.output<typeof RespondToReviewInputSchema>;
 export const RespondToReviewOutputSchema = InstructorReviewSchema;
 
 export const DeleteReviewResponseInputSchema = z.object({
-  courseId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
   reviewerId: z.string().min(1).max(128),
 });
 

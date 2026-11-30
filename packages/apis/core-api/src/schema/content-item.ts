@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import { ContentItemRefSchema } from './completion.js';
 
@@ -48,7 +49,9 @@ export const VideoUrlOutputSchema = z.object({
 
 export type IVideoUrlOutput = z.output<typeof VideoUrlOutputSchema>;
 
-export const PreviewVideoUrlInputSchema = z.object({ courseId: z.string() });
+export const PreviewVideoUrlInputSchema = z.object({
+  courseId: entityId().max(128),
+});
 
 // As a lesson video's URL, without a saved position: a preview has none.
 export const PreviewVideoUrlOutputSchema = VideoUrlOutputSchema.omit({

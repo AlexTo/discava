@@ -4,6 +4,10 @@
  */
 
 import {
+  checkQueryCursor,
+  withCursor,
+} from '@discava/common-server-utils/cursor';
+import {
   checkPostId,
   DISCUSSION_MAX_REPORTERS,
   DISCUSSION_MAX_VISIBLE_REPLIES,
@@ -17,7 +21,6 @@ import {
   asNotificationPost,
   assertOpen,
   authorOf,
-  checkCursor,
   getPost,
   getVote,
   idTaken,
@@ -64,15 +67,16 @@ export const listQuestions = courseProcedure
     const access = await requireDiscussionAccess(coreTable, ctx.user, ref, {
       mode: 'read',
     });
-    checkCursor(ref.courseId, cursor);
 
-    const { data, cursor: next } = await coreTable.entities.discussionPost.query
-      .primary({
-        courseId: ref.courseId,
-        kind: 'question',
-        lessonId: ref.lessonId,
-      })
-      .go({ order: 'desc', limit: QUESTIONS_PAGE, cursor });
+    const questions = coreTable.entities.discussionPost.query.primary({
+      courseId: ref.courseId,
+      kind: 'question',
+      lessonId: ref.lessonId,
+    });
+    checkQueryCursor(cursor, questions);
+    const { data, cursor: next } = await withCursor(cursor, () =>
+      questions.go({ order: 'desc', limit: QUESTIONS_PAGE, cursor }),
+    );
 
     // One batch of keyed gets for the page's questions.
     const upvoted = new Set<string>();
@@ -111,7 +115,14 @@ export const thread = courseProcedure
     const access = await requireDiscussionAccess(coreTable, ctx.user, ref, {
       mode: 'read',
     });
-    checkCursor(ref.courseId, cursor);
+
+    const repliesQuery = coreTable.entities.discussionPost.query.primary({
+      courseId: ref.courseId,
+      kind: 'reply',
+      lessonId: ref.lessonId,
+      threadId,
+    });
+    checkQueryCursor(cursor, repliesQuery);
 
     const question = await getPost(
       coreTable,
@@ -130,14 +141,9 @@ export const thread = courseProcedure
 
     const [{ data: replies, cursor: next }, { data: votes }, acceptedReply] =
       await Promise.all([
-        coreTable.entities.discussionPost.query
-          .primary({
-            courseId: ref.courseId,
-            kind: 'reply',
-            lessonId: ref.lessonId,
-            threadId,
-          })
-          .go({ order: 'asc', limit: REPLIES_PAGE, cursor }),
+        withCursor(cursor, () =>
+          repliesQuery.go({ order: 'asc', limit: REPLIES_PAGE, cursor }),
+        ),
         coreTable.entities.discussionVote.query
           .primary({ courseId: ref.courseId, userId: ctx.user.sub })
           .begins({ lessonId: ref.lessonId, threadId })

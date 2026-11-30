@@ -6,6 +6,7 @@ import {
   isValidTiptapDocument,
   plainTextExcerpt,
 } from '@discava/common-tiptap';
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // Grading uploaded work (specs/20261120-230057-assignment-grading/contracts/
@@ -34,8 +35,8 @@ export const SubmissionStateSchema = z.enum([
 export type ISubmissionState = z.output<typeof SubmissionStateSchema>;
 
 const AssignmentRefSchema = z.object({
-  courseId: z.string().min(1).max(128),
-  contentItemId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
+  contentItemId: entityId().min(1).max(128),
 });
 
 const StudentRefSchema = AssignmentRefSchema.extend({

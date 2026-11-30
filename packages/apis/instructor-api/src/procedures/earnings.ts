@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { withCursor } from '@discava/common-server-utils/cursor';
 import {
   type EarningDayRecord,
   queryEarningDays,
@@ -124,15 +125,17 @@ export const lines = courseProcedure
     requireValidPeriod(input.from, input.to);
     // The query stays inside the caller's own partition, so a course they
     // have no entries for returns an empty page.
-    const page = await queryEarningLines({
-      coreTable: ctx.coreTable,
-      instructorId: ctx.user.sub,
-      courseId: input.courseId,
-      from: input.from,
-      to: input.to,
-      cursor: input.cursor,
-      limit: LINES_PAGE_SIZE,
-    });
+    const page = await withCursor(input.cursor, () =>
+      queryEarningLines({
+        coreTable: ctx.coreTable,
+        instructorId: ctx.user.sub,
+        courseId: input.courseId,
+        from: input.from,
+        to: input.to,
+        cursor: input.cursor,
+        limit: LINES_PAGE_SIZE,
+      }),
+    );
     // Built key by key, so nothing else on the record can reach the caller.
     const items: IEarningsLine[] = page.lines.map((line) => ({
       entryId: line.entryId,

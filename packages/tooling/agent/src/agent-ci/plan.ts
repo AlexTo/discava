@@ -58,18 +58,26 @@ export const attemptsUsed = (labels: string[]): number =>
     }),
   );
 
-const describeFailure = (attempt: number, failedJobs: string[]): string => {
+const describeFailure = (
+  attempt: number,
+  failedJobs: string[],
+  headline: string,
+): string => {
   const jobs = failedJobs.length > 0 ? failedJobs.join(', ') : 'see the run';
-  const text = `CI failed (fix attempt ${attempt} of ${MAX_CI_FIX_ATTEMPTS}): ${jobs}`;
+  const text = `${headline} (fix attempt ${attempt} of ${MAX_CI_FIX_ATTEMPTS}): ${jobs}`;
   return text.length <= MAX_DESCRIPTION
     ? text
     : `${text.slice(0, MAX_DESCRIPTION - 1)}…`;
 };
 
+// `headline` leads the status description. A merge conflict with `main`
+// (agent-conflicts) is sent back through here too, so it uses up the same
+// attempts as a failed run.
 export const planCi = (
   run: CiRun,
   pr: PullRequestState,
   failedJobs: string[],
+  headline = 'CI failed',
 ): CiPlan => {
   if (!AGENT_BRANCH.test(run.headBranch)) {
     return { action: 'ignore', reason: 'not an agent branch' };
@@ -129,6 +137,6 @@ export const planCi = (
     action: 'send-back',
     attempt,
     label: `${ATTEMPT_LABEL_PREFIX}${attempt}`,
-    description: describeFailure(attempt, failedJobs),
+    description: describeFailure(attempt, failedJobs, headline),
   };
 };

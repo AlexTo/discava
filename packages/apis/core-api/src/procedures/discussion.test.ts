@@ -57,6 +57,17 @@ const table = () => ({
         resolves(() => state.posts.get(postKey(key)) ?? null),
       query: {
         primary: (key: any) => ({
+          // The key condition ElectroDB builds for this query.
+          params: () => ({
+            KeyConditionExpression: '#pk = :pk and begins_with(#sk1, :sk1)',
+            ExpressionAttributeNames: { '#pk': 'pk', '#sk1': 'sk' },
+            ExpressionAttributeValues: {
+              ':pk': `$coretable#courseid_${key.courseId}`,
+              ':sk1': `$discussionpost_1#kind_${key.kind}#lessonid_${key.lessonId}#threadid_${
+                key.kind === 'reply' ? `${key.threadId}#postid_` : ''
+              }`,
+            },
+          }),
           go: async (options: unknown) => {
             state.queries.push([key, options]);
             return {
@@ -280,24 +291,44 @@ describe('listQuestions', () => {
     expect(result.items.map((i) => i.postId)).toEqual(['q2', 'q1']);
   });
 
+  const cursorOf = (key: object) =>
+    Buffer.from(JSON.stringify(key)).toString('base64url');
+  const questionKey = {
+    pk: '$coretable#courseid_c1',
+    sk: '$discussionpost_1#kind_question#lessonid_l1#threadid_q1#postid_q1',
+  };
+
   it('passes the cursor on to the table', async () => {
-    const cursor = Buffer.from(
-      JSON.stringify({ pk: '$x#courseid_c1' }),
-    ).toString('base64url');
+    const cursor = cursorOf(questionKey);
     await as(ME).listQuestions({ ...ref, cursor });
     expect(state.queries[0][1]).toMatchObject({ cursor });
   });
 
-  it('refuses a cursor that is not of this course', async () => {
-    const cursor = Buffer.from(
-      JSON.stringify({ pk: '$x#courseid_c2' }),
-    ).toString('base64url');
+  it.each([
+    ['not a cursor', 'not a cursor'],
+    ['not JSON', cursorOf('x').slice(0, 2)],
+    ['a crafted partition key', cursorOf({ pk: 'x$coretable#courseid_c1' })],
+    ['a missing sort key', cursorOf({ pk: questionKey.pk })],
+    [
+      'another course',
+      cursorOf({ ...questionKey, pk: '$coretable#courseid_c2' }),
+    ],
+    [
+      'another lesson',
+      cursorOf({ ...questionKey, sk: questionKey.sk.replace('l1', 'l2') }),
+    ],
+    [
+      'a reply',
+      cursorOf({
+        ...questionKey,
+        sk: questionKey.sk.replace('question', 'reply'),
+      }),
+    ],
+  ])('refuses a cursor that is %s', async (_, cursor) => {
     await expect(
       as(ME).listQuestions({ ...ref, cursor }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-    await expect(
-      as(ME).listQuestions({ ...ref, cursor: 'not a cursor' }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
+    expect(state.queries).toEqual([]);
   });
 
   it("marks what the caller upvoted and owns, asking for the caller's own votes", async () => {
@@ -431,14 +462,34 @@ describe('thread', () => {
     expect(result.replies[0].body).toBe('Because');
   });
 
-  it("refuses another course's cursor", async () => {
+  it.each([
+    ['another course', { pk: '$coretable#courseid_c2' }],
+    ['a crafted partition key', { pk: 'x$coretable#courseid_c1' }],
+    [
+      'a question cursor',
+      {
+        pk: '$coretable#courseid_c1',
+        sk: '$discussionpost_1#kind_question#lessonid_l1#threadid_q1#postid_q1',
+      },
+    ],
+  ])('refuses a cursor that is %s', async (_, key) => {
     put(question());
-    const cursor = Buffer.from(JSON.stringify({ pk: 'c2' })).toString(
-      'base64url',
-    );
+    const cursor = Buffer.from(JSON.stringify(key)).toString('base64url');
     await expect(
       as(ME).thread({ ...ref, threadId: 'q1', cursor }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
+  });
+
+  it('passes a reply cursor of the thread on to the table', async () => {
+    put(question());
+    const cursor = Buffer.from(
+      JSON.stringify({
+        pk: '$coretable#courseid_c1',
+        sk: '$discussionpost_1#kind_reply#lessonid_l1#threadid_q1#postid_r1',
+      }),
+    ).toString('base64url');
+    await as(ME).thread({ ...ref, threadId: 'q1', cursor });
+    expect(state.queries[0][1]).toMatchObject({ cursor });
   });
 });
 

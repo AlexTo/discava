@@ -54,6 +54,12 @@ describe('normaliseCategoryName', () => {
     );
     expect(normaliseCategoryName('a'.repeat(60))).toHaveLength(60);
   });
+
+  it('refuses a name with no letter or digit', () => {
+    for (const name of ['!!!', '—', '🙂🙂']) {
+      expect(() => normaliseCategoryName(name)).toThrow(InvalidRequestError);
+    }
+  });
 });
 
 describe('categorySlug', () => {

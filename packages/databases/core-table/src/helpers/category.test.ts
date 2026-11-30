@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCoreTable } from '../test-support/core-table.js';
 import { categoryWrites } from './category.js';
 import {
+  InvalidRequestError,
   NameConflictError,
   NotFoundError,
   SlugUnavailableError,
@@ -271,6 +272,18 @@ describe('categoryWrites.rename', () => {
     await expect(
       categoryWrites.rename(service, { categoryId: 'c1', name: 'Analytics' }),
     ).rejects.toThrow(NameConflictError);
+  });
+
+  it('refuses a name with no letter or digit, storing nothing', async () => {
+    stubGet(current);
+    const patch = vi.spyOn(service.entities.category, 'patch');
+
+    await expect(
+      categoryWrites.rename(service, { categoryId: 'c1', name: '!!!' }),
+    ).rejects.toThrow(InvalidRequestError);
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(transactions).toHaveLength(0);
   });
 
   it('refuses an unknown category', async () => {

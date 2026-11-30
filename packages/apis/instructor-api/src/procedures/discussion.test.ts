@@ -61,6 +61,28 @@ const resolves = (data: unknown, cursor?: string) => ({
   go: vi.fn().mockResolvedValue({ data, cursor }),
 });
 
+// A queue's query, with the key condition ElectroDB builds for the index.
+const queue = (
+  data: unknown,
+  index: 'unanswered' | 'reported',
+  cursor?: string,
+) => {
+  const [n, since] =
+    index === 'unanswered' ? [2, 'unansweredsince'] : [1, 'reportedsince'];
+  return {
+    ...resolves(data, cursor),
+    params: () => ({
+      KeyConditionExpression: '#pk = :pk and begins_with(#sk1, :sk1)',
+      ExpressionAttributeNames: { '#pk': `gsi${n}pk`, '#sk1': `gsi${n}sk` },
+      ExpressionAttributeValues: {
+        ':pk': `$discussionpost_${index}#${COURSE_ID}`,
+        ':sk1': `$discussionpost_1#${since}_`,
+      },
+      IndexName: `gsi${n}pk-gsi${n}sk-index`,
+    }),
+  };
+};
+
 const stored = (overrides: Record<string, unknown> = {}) => ({
   courseId: COURSE_ID,
   moduleId: 'm1',
@@ -192,7 +214,7 @@ describe('access', () => {
 
 describe('unanswered and reported', () => {
   it('lists the unanswered queue oldest first, 20 a page, with lesson titles', async () => {
-    const query = resolves(
+    const query = queue(
       [
         stored(),
         stored({
@@ -203,6 +225,7 @@ describe('unanswered and reported', () => {
         }),
         stored({ threadId: 'q3', postId: 'q3' }),
       ],
+      'unanswered',
       'next',
     );
     discussionPostQueryByUnanswered.mockReturnValue(query);
@@ -235,7 +258,7 @@ describe('unanswered and reported', () => {
   });
 
   it('returns an empty page without reading lessons', async () => {
-    discussionPostQueryByUnanswered.mockReturnValue(resolves([]));
+    discussionPostQueryByUnanswered.mockReturnValue(queue([], 'unanswered'));
 
     expect(await callAs().unanswered({ courseId: COURSE_ID })).toEqual({
       items: [],
@@ -243,36 +266,72 @@ describe('unanswered and reported', () => {
     expect(lessonGet).not.toHaveBeenCalled();
   });
 
-  it('pages with the cursor it is given', async () => {
-    const query = resolves([stored()]);
-    discussionPostQueryByUnanswered.mockReturnValue(query);
-    const cursor = encode({ pk: `$core#courseid_${COURSE_ID}` });
-
-    const page = await callAs().unanswered({ courseId: COURSE_ID, cursor });
-
-    expect(query.go).toHaveBeenCalledWith({ limit: 20, cursor });
-    expect(page.cursor).toBeUndefined();
-  });
+  const keyOf = (index: 'unanswered' | 'reported', over: object = {}) => {
+    const [n, since] =
+      index === 'unanswered' ? [2, 'unansweredsince'] : [1, 'reportedsince'];
+    return {
+      pk: `$coretable#courseid_${COURSE_ID}`,
+      sk: `$discussionpost_1#kind_question#lessonid_l1#threadid_q1#postid_q1`,
+      [`gsi${n}pk`]: `$discussionpost_${index}#${COURSE_ID}`,
+      [`gsi${n}sk`]: `$discussionpost_1#${since}_2024-01-01`,
+      ...over,
+    };
+  };
 
   it.each(['unanswered', 'reported'] as const)(
-    '%s refuses a cursor of another course',
+    '%s pages with the cursor it is given',
     async (name) => {
-      await expect(
-        callAs()[name]({
-          courseId: COURSE_ID,
-          cursor: encode({ pk: '$core#courseid_other' }),
-        }),
-      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-      await expect(
-        callAs()[name]({ courseId: COURSE_ID, cursor: 'not-a-cursor' }),
-      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-      expect(discussionPostQueryByUnanswered).not.toHaveBeenCalled();
-      expect(discussionPostQueryByReported).not.toHaveBeenCalled();
+      const query = queue([stored()], name);
+      (name === 'unanswered'
+        ? discussionPostQueryByUnanswered
+        : discussionPostQueryByReported
+      ).mockReturnValue(query);
+      const cursor = encode(keyOf(name));
+
+      const page = await callAs()[name]({ courseId: COURSE_ID, cursor });
+
+      expect(query.go).toHaveBeenCalledWith({ limit: 20, cursor });
+      expect(page.cursor).toBeUndefined();
+    },
+  );
+
+  it.each(['unanswered', 'reported'] as const)(
+    '%s refuses a cursor its index did not hand out',
+    async (name) => {
+      const mock =
+        name === 'unanswered'
+          ? discussionPostQueryByUnanswered
+          : discussionPostQueryByReported;
+      const gsiPk = name === 'unanswered' ? 'gsi2pk' : 'gsi1pk';
+      const other = name === 'unanswered' ? 'reported' : 'unanswered';
+      const query = queue([stored()], name);
+      mock.mockReturnValue(query);
+      const cursors = [
+        'not-a-cursor',
+        encode({ pk: COURSE_ID }),
+        encode(
+          keyOf(name, { [gsiPk]: `x$discussionpost_${name}#${COURSE_ID}` }),
+        ),
+        encode(keyOf(name, { [gsiPk]: `$discussionpost_${name}#other` })),
+        encode(keyOf(other)),
+        encode({ [gsiPk]: keyOf(name)[gsiPk as 'pk'] }),
+      ];
+      for (const cursor of cursors) {
+        await expect(
+          callAs()[name]({ courseId: COURSE_ID, cursor }),
+        ).rejects.toMatchObject({
+          code: 'BAD_REQUEST',
+          message: 'Invalid cursor',
+        });
+      }
+      expect(query.go).not.toHaveBeenCalled();
     },
   );
 
   it('gives reportCount as the size of the set and never the reporters', async () => {
-    discussionPostQueryByUnanswered.mockReturnValue(resolves([stored()]));
+    discussionPostQueryByUnanswered.mockReturnValue(
+      queue([stored()], 'unanswered'),
+    );
 
     const { items } = await callAs().unanswered({ courseId: COURSE_ID });
 
@@ -288,7 +347,7 @@ describe('unanswered and reported', () => {
   });
 
   it('lists reported questions and replies from the discussionPostQueryByReported index', async () => {
-    const query = resolves([stored(), reply()]);
+    const query = queue([stored(), reply()], 'reported');
     discussionPostQueryByReported.mockReturnValue(query);
 
     const { items } = await callAs().reported({ courseId: COURSE_ID });
@@ -306,9 +365,10 @@ describe('unanswered and reported', () => {
 
   it('gives a deleted post no text', async () => {
     discussionPostQueryByReported.mockReturnValue(
-      resolves([
-        stored({ state: 'deleted', title: undefined, body: undefined }),
-      ]),
+      queue(
+        [stored({ state: 'deleted', title: undefined, body: undefined })],
+        'reported',
+      ),
     );
 
     const { items } = await callAs().reported({ courseId: COURSE_ID });
@@ -320,10 +380,13 @@ describe('unanswered and reported', () => {
 
   it('marks a question answered by an accepted answer or an instructor reply', async () => {
     discussionPostQueryByUnanswered.mockReturnValue(
-      resolves([
-        stored({ acceptedPostId: 'r1' }),
-        stored({ postId: 'q2', instructorReplyCount: 1 }),
-      ]),
+      queue(
+        [
+          stored({ acceptedPostId: 'r1' }),
+          stored({ postId: 'q2', instructorReplyCount: 1 }),
+        ],
+        'unanswered',
+      ),
     );
 
     const { items } = await callAs().unanswered({ courseId: COURSE_ID });
