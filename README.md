@@ -36,7 +36,7 @@
 - **Scales to zero**: fully serverless, so you pay for what you use and next to nothing when no one is learning.
 - **Scales up too**: the same deployment grows from your first student to your ten-thousandth, with no servers to manage.
 - **Hardened for production**: built on the proven [Nx Plugin for AWS](https://awslabs.github.io/nx-plugin-for-aws), so you start from battle-tested, secure-by-default infrastructure.
-- **Sell or share**: publish free or paid courses, offer discount codes, and pay instructors their earnings through Stripe.
+- **Sell or share**: publish free or paid courses, each approved by an administrator before it goes live, offer discount codes, and pay instructors their earnings through Stripe.
 - **Make it yours**: your logo, icon, name and brand colour across every portal.
 - **Teach your way**: video lessons with questions along the way, quizzes and graded assignments.
 - **Keep learners moving**: progress tracking, a searchable transcript for every video, and certificates they can share.
@@ -68,6 +68,7 @@
 ### 📚 For instructors
 
 - 🎬 Build courses from video, text, files, quizzes and assignments, and add questions to a video's timeline
+- 📨 Submit a finished course for review, and be notified when an administrator approves it and it goes live
 - ✏️ Keep editing a course after it's published, and give it a public landing page with a preview video and your instructor profile that search engines can find
 - 👀 Mark lessons as free previews that anyone can watch before enrolling
 - 🌐 Choose the languages your captions are machine-translated into, or upload your own caption file, which always wins
@@ -83,6 +84,7 @@
 ### 🛡️ For admins
 
 - 🗂️ Manage the category taxonomy that organises the catalogue
+- ✅ Review newly submitted courses in a queue, look through each one as a learner would, and approve it to publish it
 - ⭐ Moderate course reviews from one admin portal
 - 🎨 Brand the platform with your logo, icon, name, share image and colour, or reset to the default
 - 🏆 Revoke and restore any certificate, with a recorded reason
