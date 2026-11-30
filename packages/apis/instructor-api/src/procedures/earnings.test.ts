@@ -412,6 +412,18 @@ describe('earnings.lines', () => {
     expect(seen).toHaveLength(stored.length);
   });
 
+  it('answers 400 when the table refuses the cursor', async () => {
+    queryEarningLines.mockRejectedValue(
+      Object.assign(new Error('Unknown error'), {
+        isElectroError: true,
+        cause: new Error('Unable to parse cursor'),
+      }),
+    );
+    await expect(
+      callAs().lines({ ...period, courseId: 'course-1', cursor: 'x' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
+  });
+
   it('returns an empty page for a course the instructor has no entries for', async () => {
     queryEarningLines.mockResolvedValue({ lines: [], cursor: null });
     expect(

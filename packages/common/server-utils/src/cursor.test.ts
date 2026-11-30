@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { describe, expect, it } from 'vitest';
-import { withCursor } from './cursor.js';
+import { checkQueryCursor, withCursor } from './cursor.js';
 
 describe('withCursor', () => {
   it('returns what the read returns', async () => {
@@ -62,5 +62,78 @@ describe('withCursor', () => {
         throw invalid;
       }),
     ).rejects.toBe(invalid);
+  });
+});
+
+describe('checkQueryCursor', () => {
+  const encode = (key: unknown) =>
+    Buffer.from(JSON.stringify(key)).toString('base64url');
+  const prefixed = (index?: string) => ({
+    params: () => ({
+      KeyConditionExpression: '#pk = :pk and begins_with(#sk1, :sk1)',
+      ExpressionAttributeNames: { '#pk': 'pk', '#sk1': 'sk' },
+      ExpressionAttributeValues: { ':pk': 'P#c1', ':sk1': 'S#a#' },
+      IndexName: index,
+    }),
+  });
+  const between = {
+    params: () => ({
+      KeyConditionExpression: '#pk = :pk and #sk1 BETWEEN :sk1 AND :sk2',
+      ExpressionAttributeNames: { '#pk': 'pk', '#sk1': 'sk' },
+      ExpressionAttributeValues: {
+        ':pk': 'P#c1',
+        ':sk1': 'L#a',
+        ':sk2': 'L#b~',
+      },
+    }),
+  };
+
+  it('accepts no cursor and a cursor of the query', () => {
+    expect(() => checkQueryCursor(undefined, prefixed())).not.toThrow();
+    expect(() =>
+      checkQueryCursor(encode({ pk: 'P#c1', sk: 'S#a#1' }), prefixed()),
+    ).not.toThrow();
+    expect(() =>
+      checkQueryCursor(encode({ pk: 'P#c1', sk: 'L#a5' }), between),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ['not base64url JSON', 'garbage'],
+    ['a JSON scalar', encode(5)],
+    ['null', encode(null)],
+    [
+      'a partition that only contains the id',
+      encode({ pk: 'xP#c1', sk: 'S#a#1' }),
+    ],
+    ['another partition', encode({ pk: 'P#c2', sk: 'S#a#1' })],
+    ['no sort key', encode({ pk: 'P#c1' })],
+    ['a sort key outside the prefix', encode({ pk: 'P#c1', sk: 'S#b#1' })],
+  ])('refuses %s', (_, cursor) => {
+    expect(() => checkQueryCursor(cursor, prefixed())).toThrow(
+      'Invalid cursor',
+    );
+  });
+
+  it('refuses a sort key outside the range', () => {
+    expect(() =>
+      checkQueryCursor(encode({ pk: 'P#c1', sk: 'L#c' }), between),
+    ).toThrow('Invalid cursor');
+  });
+
+  it('wants the table key as well on an index', () => {
+    const index = {
+      params: () => ({
+        ...prefixed('i').params(),
+        ExpressionAttributeNames: { '#pk': 'gsi1pk', '#sk1': 'gsi1sk' },
+      }),
+    };
+    const key = { gsi1pk: 'P#c1', gsi1sk: 'S#a#1' };
+    expect(() => checkQueryCursor(encode(key), index)).toThrow(
+      'Invalid cursor',
+    );
+    expect(() =>
+      checkQueryCursor(encode({ ...key, pk: 'x', sk: 'y' }), index),
+    ).not.toThrow();
   });
 });

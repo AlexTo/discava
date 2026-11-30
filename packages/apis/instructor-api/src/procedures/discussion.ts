@@ -2,6 +2,10 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import {
+  checkQueryCursor,
+  withCursor,
+} from '@discava/common-server-utils/cursor';
 import { retryTransaction } from '@discava/common-server-utils/transaction-retry';
 import {
   type CoreTable,
@@ -98,25 +102,6 @@ const toPost = (post: StoredPost, userId: string): IDiscussionPost => ({
   reportCount: [...(post.reportedBy ?? [])].length,
 });
 
-// A cursor is ElectroDB's last key as base64url JSON, so one for another
-// course is refused before it reaches the table.
-const checkCursor = (courseId: string, cursor: string | undefined) => {
-  if (cursor === undefined) {
-    return;
-  }
-  try {
-    const { pk } = JSON.parse(
-      Buffer.from(cursor, 'base64url').toString('utf8'),
-    ) as { pk?: unknown };
-    if (typeof pk === 'string' && pk.includes(courseId)) {
-      return;
-    }
-  } catch {
-    // falls through
-  }
-  throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
-};
-
 // The page's posts with their lesson's title, from one keyed get per
 // distinct lesson.
 const withLessonTitles = async (
@@ -152,12 +137,15 @@ export const unanswered = courseProcedure
     const coreTable = ctx.coreTable;
     const { courseId, cursor } = input;
     await requireCourseInstructor(coreTable, courseId, ctx.user.sub);
-    checkCursor(courseId, cursor);
 
     // Oldest first. Hidden and deleted questions are not in the index.
-    const { data, cursor: next } = await coreTable.entities.discussionPost.query
-      .byUnanswered({ unanswered: courseId })
-      .go({ limit: PAGE, cursor });
+    const queue = coreTable.entities.discussionPost.query.byUnanswered({
+      unanswered: courseId,
+    });
+    checkQueryCursor(cursor, queue);
+    const { data, cursor: next } = await withCursor(cursor, () =>
+      queue.go({ limit: PAGE, cursor }),
+    );
     return {
       items: await withLessonTitles(coreTable, courseId, ctx.user.sub, data),
       ...(next && { cursor: next }),
@@ -171,11 +159,14 @@ export const reported = courseProcedure
     const coreTable = ctx.coreTable;
     const { courseId, cursor } = input;
     await requireCourseInstructor(coreTable, courseId, ctx.user.sub);
-    checkCursor(courseId, cursor);
 
-    const { data, cursor: next } = await coreTable.entities.discussionPost.query
-      .byReported({ reported: courseId })
-      .go({ limit: PAGE, cursor });
+    const queue = coreTable.entities.discussionPost.query.byReported({
+      reported: courseId,
+    });
+    checkQueryCursor(cursor, queue);
+    const { data, cursor: next } = await withCursor(cursor, () =>
+      queue.go({ limit: PAGE, cursor }),
+    );
     return {
       items: await withLessonTitles(coreTable, courseId, ctx.user.sub, data),
       ...(next && { cursor: next }),
