@@ -470,11 +470,13 @@ describe('recordRefundReversal', () => {
   const reverse = (
     fake: ReturnType<typeof createFakeCoreTable>,
     occurredAt = '2026-11-21T00:00:00.000Z',
+    refundedTotal?: number,
   ) =>
     recordRefundReversal({
       coreTable: fake.coreTable,
       orderId: 'order-1',
       occurredAt,
+      ...(refundedTotal === undefined ? {} : { refundedTotal }),
     });
 
   it('puts the earnings back to what they were before the refund, once', async () => {
@@ -530,6 +532,63 @@ describe('recordRefundReversal', () => {
     await refund(fake, 400);
     await reverse(fake);
     expect(sum(entries(fake), 'netMinor')).toBe(netBefore);
+  });
+
+  it('lowers to what the order still has refunded, as if only that was refunded', async () => {
+    const lowered = createFakeCoreTable();
+    await sale(lowered);
+    await refund(lowered, 500);
+    expect(await reverse(lowered, undefined, 301)).toBe(true);
+    expect(lowered.rows('earningOrder')[0]).toMatchObject({
+      refundedMinor: 301,
+      reversedAt: '2026-11-21T00:00:00.000Z',
+    });
+
+    const direct = createFakeCoreTable();
+    await sale(direct);
+    await refund(direct, 301);
+    for (const field of ['refundMinor', 'feeMinor', 'netMinor'] as const) {
+      expect(sum(entries(lowered), field)).toBe(sum(entries(direct), field));
+      expect(sum(lowered.rows('earningDay'), field)).toBe(
+        sum(direct.rows('earningDay'), field),
+      );
+    }
+    expect(
+      entries(lowered).filter((e) => e.entryId.startsWith('refund-reversal-')),
+    ).not.toHaveLength(0);
+
+    // Again is a no-op.
+    const before = structuredClone(entries(lowered));
+    expect(await reverse(lowered, undefined, 301)).toBe(false);
+    expect(entries(lowered)).toEqual(before);
+  });
+
+  it('gives back exactly the sale once a later refund reaches the amount paid', async () => {
+    const fake = createFakeCoreTable();
+    await sale(fake);
+    await refund(fake, 500);
+    await reverse(fake, undefined, 301);
+    expect(await refund(fake, 800, '2026-11-25T00:00:00.000Z')).toBe(true);
+    const saleEntries = entries(fake).filter((e) => e.kind === 'sale');
+    const refundEntries = entries(fake).filter((e) => e.kind === 'refund');
+    expect(sum(refundEntries, 'refundMinor')).toBe(800);
+    expect(sum(refundEntries, 'feeMinor')).toBe(
+      0 - sum(saleEntries, 'feeMinor'),
+    );
+    expect(sum(entries(fake), 'netMinor')).toBe(0);
+  });
+
+  it('only dates the reversal when the ledger holds no more than the order', async () => {
+    const fake = createFakeCoreTable();
+    await sale(fake);
+    await refund(fake, 300);
+    const before = structuredClone(entries(fake));
+    expect(await reverse(fake, undefined, 300)).toBe(false);
+    expect(entries(fake)).toEqual(before);
+    expect(fake.rows('earningOrder')[0]).toMatchObject({
+      refundedMinor: 300,
+      reversedAt: '2026-11-21T00:00:00.000Z',
+    });
   });
 
   it('records nothing when no refund is in the ledger or the order has no earnings', async () => {

@@ -692,6 +692,14 @@ describe('a failed refund', () => {
     await send(failedEvent('refund.failed'));
     expect(charges.retrieve).toHaveBeenCalledWith('ch_1');
     expect(state.orders.get('o1').refundedAmount).toBeUndefined();
+    // Dated, so the earnings ledger takes the failed refund back (#1328).
+    const { correctRefundedAmount } = await import('@discava/core-table');
+    expect(correctRefundedAmount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refundedTotal: 0,
+        now: '2026-11-19T09:00:00.000Z',
+      }),
+    );
   });
 
   it('keeps refundedAmount and logs when the failed refund names no charge', async () => {

@@ -165,7 +165,8 @@ export const createOrderEntity = async () =>
         refundedAt: {
           type: 'string',
         },
-        // The total refunded so far; never lowered.
+        // The total refunded so far; lowered only when Stripe fails a refund
+        // of a `paid` order (`correctRefundedAmount`).
         refundedAmount: {
           type: 'number',
         },
@@ -182,6 +183,12 @@ export const createOrderEntity = async () =>
         // stays `paid`, with `refundRequestedAt` kept. Cleared never: the
         // student is told to contact support. Absent otherwise.
         refundFailedAt: {
+          type: 'string',
+        },
+        // When `refundedAmount` was last lowered because Stripe failed a
+        // refund of this `paid` order; the earnings ledger takes the refund
+        // back from then. Absent otherwise.
+        refundCorrectedAt: {
           type: 'string',
         },
         createdAt: {
