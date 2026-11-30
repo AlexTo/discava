@@ -11,6 +11,7 @@ import {
   filterEffectivelyVisible,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
+import { adminReviewActor } from '../helpers/course-review-actor.js';
 import { adminProcedure } from '../init.js';
 import {
   CourseIdInputSchema,
@@ -307,11 +308,11 @@ const approve = adminProcedure
   .input(CourseIdInputSchema)
   .output(GetAdminCourseOutputSchema)
   .mutation(async ({ ctx, input }) => {
-    const { sub, username, email } = ctx.user;
+    const { sub } = ctx.user;
     const result = await approveCourse({
       coreTable: ctx.coreTable,
       courseId: input.courseId,
-      actor: { id: sub, name: username ?? email ?? sub, role: 'admin' },
+      actor: await adminReviewActor(ctx.coreTable, ctx.user),
     });
     if (result.outcome !== 'ok') {
       return refuse(

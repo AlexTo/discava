@@ -94,7 +94,8 @@ test('an administrator reviews a submitted course as a learner, then approves it
     await screenshot(reviewer, 'reviewer landing page');
     await reviewer.getByRole('link', { name: 'Start reviewing' }).click();
     await reviewer.waitForURL(/\/learn\/[0-9a-f-]+\/home$/);
-    await screenshot(reviewer, 'reviewer course home');
+    await expect(reviewer.getByText(/You're enrolled in/)).toHaveCount(0);
+    await screenshot(reviewer, 'reviewer course home without enrolled notice');
 
     await reviewer.goto(
       `${PORTALS.student}/learn/${courseId}/lesson/${course.lessonId}`,
