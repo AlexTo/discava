@@ -11,7 +11,7 @@ import { CourseSchema } from './course.js';
 // every writer shares; the shape is checked here.
 export const UpdateCourseCatalogueInputSchema = z.object({
   courseId: z.string().max(128),
-  categoryId: z.string().optional(),
+  categoryId: z.string().max(128).optional(),
   tags: z.array(z.string()).optional(),
   level: z.enum(LEVELS).optional(),
   language: z.enum(LANGUAGES).optional(),
