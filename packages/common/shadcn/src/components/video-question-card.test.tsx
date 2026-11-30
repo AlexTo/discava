@@ -142,6 +142,13 @@ describe('VideoQuestionCard submitting', () => {
     await user.click(skip);
     expect(onSkip).toHaveBeenCalled();
   });
+
+  it('ignores a new choice while the answer is being sent', async () => {
+    const { user } = setup({ pending: true });
+    const ec2 = screen.getByRole('radio', { name: 'EC2' });
+    await user.click(ec2);
+    expect(ec2).not.toBeChecked();
+  });
 });
 
 describe('VideoQuestionCard failed to save', () => {
