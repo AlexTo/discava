@@ -355,7 +355,7 @@ export const createPageRenderer = (deps: PageRendererDeps) => {
           });
           return await render((context) => renderProfilePage(context, profile));
         } catch (error) {
-          if (isNotFound(error) || isBadRequest(error)) return await notFound();
+          if (isNotFound(error)) return await notFound();
           throw error;
         }
       }
