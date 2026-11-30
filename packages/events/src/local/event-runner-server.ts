@@ -297,6 +297,6 @@ export const startEventRunnerServer = ({
       send(500, { message: (error as Error).message });
     }
   });
-  server.listen(port);
+  server.listen(port, '127.0.0.1');
   return server;
 };
