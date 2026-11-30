@@ -253,8 +253,12 @@ export const updateContentItemFile = courseInstructorProcedure(
       lessonId,
     });
 
+    // A repeat of a replacement that already landed has nothing to copy or
+    // retire: the item's current file is the one it would retire.
     const file =
-      objectKey !== undefined && fileName !== undefined
+      objectKey !== undefined &&
+      fileName !== undefined &&
+      objectKey !== existing.s3Key
         ? await takeUpload(key, objectKey, fileName)
         : undefined;
 

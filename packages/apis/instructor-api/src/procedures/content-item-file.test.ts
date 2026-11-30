@@ -613,6 +613,31 @@ describe('updateContentItemFile', () => {
     });
   });
 
+  // Invariant: a repeated or retried save never removes the file an item
+  // points at.
+  it('leaves the file alone when the replacement already landed', async () => {
+    contentItemGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: {
+          ...fileItem,
+          s3Key: NEW_KEY,
+          submissionNonce: NEW_UPLOAD_ID,
+          fileName: 'Week 2 notes.pdf',
+        },
+      }),
+    });
+
+    await callAs().updateContentItemFile({
+      ...itemKey,
+      objectKey: NEW_KEY,
+      fileName: 'Week 2 notes.pdf',
+    });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith({});
+    expect(s3Send).not.toHaveBeenCalled();
+    expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
+  });
+
   // Invariant: of two replacements racing, only one wins, and the loser's
   // copy is removed rather than left with nothing pointing at it.
   it('conflicts, deleting its copy, when another replacement landed first', async () => {
