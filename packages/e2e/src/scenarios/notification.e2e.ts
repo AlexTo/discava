@@ -58,7 +58,11 @@ test('a student is notified in the bell and by email, and switches the email off
   await page.reload();
   await page.getByRole('button', { name: 'Notifications, 1 unread' }).click();
   await expect(page.getByText(announcementTitle(second))).toBeVisible();
-  await page.getByRole('button', { name: 'Mark all as read' }).click();
+  const markAll = page.getByRole('button', { name: 'Mark all as read' });
+  await markAll.click();
+  // Pressing it leaves it in place and focused, not disabled.
+  await expect(markAll).toBeFocused();
+  await screenshot(page, 'mark all as read keeps focus');
   await expect(
     page.getByRole('button', { name: 'Notifications', exact: true }),
   ).toBeVisible();

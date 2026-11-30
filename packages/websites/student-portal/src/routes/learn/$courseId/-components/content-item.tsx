@@ -8,7 +8,6 @@ import { HlsVideo } from '@discava/common-shadcn/components/hls-video';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { RichTextView } from '@discava/common-shadcn/components/rich-text-view';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Item,
   ItemActions,
@@ -30,7 +29,7 @@ import {
   Paperclip,
   Play,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../api';
 import {
   errorCode,
@@ -242,15 +241,26 @@ function MarkAsDone({
   readOnly: boolean;
 }) {
   const complete = useCompleteItem(item.courseId);
+  // The button goes when the item is done, so focus moves to what replaces it.
+  const doneRef = useRef<HTMLSpanElement>(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (done && pressed.current) {
+      pressed.current = false;
+      doneRef.current?.focus();
+    }
+  }, [done]);
 
   if (done) {
     return (
-      <Badge
-        variant="secondary"
-        className="gap-1.5 border-emerald-500/50 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
-      >
-        <CircleCheck className="size-3.5" /> Done
-      </Badge>
+      <span ref={doneRef} tabIndex={-1} className="rounded-md outline-none">
+        <Badge
+          variant="secondary"
+          className="gap-1.5 border-emerald-500/50 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
+        >
+          <CircleCheck className="size-3.5" /> Done
+        </Badge>
+      </span>
     );
   }
   return (
@@ -260,14 +270,15 @@ function MarkAsDone({
         pending={complete.isPending}
         pendingLabel="Saving…"
         disabled={readOnly}
-        onClick={() =>
+        onClick={() => {
+          pressed.current = true;
           complete.mutate({
             courseId: item.courseId,
             moduleId: item.moduleId,
             lessonId: item.lessonId,
             contentItemId: item.contentItemId,
-          })
-        }
+          });
+        }}
       >
         <CircleCheck className="size-4" />
         Mark as done

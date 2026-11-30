@@ -410,6 +410,7 @@ test('activation counts a learner once', async ({ browser }) => {
     await openCourse(riley, title);
     await enrolAndLand(riley, newUser('Riley', ['student']));
     await markItemDone(sam, 'Reading one');
+    await screenshot(sam, 'item marked done');
   });
 
   const activation = instructor.getByRole('heading', {

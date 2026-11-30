@@ -21,7 +21,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { fileKind, formatFileSize } from '@discava/common-web-utils/file-size';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, Paperclip } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../api';
 import {
   awaitProgressRecalculation,
@@ -128,6 +128,8 @@ export function AssignmentItem({
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
+  const resubmitRef = useRef<HTMLButtonElement>(null);
+  const sent = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [refusal, setRefusal] = useState<string>();
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'submitting'>(
@@ -161,6 +163,15 @@ export function AssignmentItem({
     (round) => round.kind === 'amended',
   );
   const busy = phase !== 'idle';
+  // A submit replaces the form with Resubmit, so focus goes there rather than
+  // to <body> when the Submit button was removed.
+  useEffect(() => {
+    if (phase !== 'idle' || !sent.current) return;
+    if (document.activeElement === document.body && resubmitRef.current) {
+      resubmitRef.current.focus();
+      sent.current = false;
+    }
+  }, [phase, submission]);
   const pastDue =
     item.dueAt !== undefined && Date.now() > Date.parse(item.dueAt);
 
@@ -205,6 +216,7 @@ export function AssignmentItem({
   };
 
   const send = async () => {
+    sent.current = true;
     if (!file) {
       return;
     }
@@ -416,6 +428,7 @@ export function AssignmentItem({
         </ErrorAlert>
       ) : locked ? null : submission && !resubmitting && !requested ? (
         <Button
+          ref={resubmitRef}
           type="button"
           variant="outline"
           onClick={() => {

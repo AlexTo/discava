@@ -5,7 +5,6 @@
 
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { RichTextView } from '@discava/common-shadcn/components/rich-text-view';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Card,
   CardContent,

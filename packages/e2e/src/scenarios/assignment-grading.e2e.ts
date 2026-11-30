@@ -127,6 +127,11 @@ test('an instructor reviews, returns and amends submitted work', async ({
     await expect(
       assignmentItem(studentPage, ASSIGNMENT).getByText('Version 2'),
     ).toBeVisible({ timeout: 30_000 });
+    // Submit went with the form; focus is on what replaced it.
+    await expect(
+      studentPage.getByRole('button', { name: 'Resubmit' }),
+    ).toBeFocused();
+    await screenshot(studentPage, 'student after resubmitting');
 
     await openSubmissions(page, ref, ASSIGNMENT);
     const row = page.getByRole('row', { name: /Sam/ });
