@@ -128,6 +128,26 @@ const takeUpload = async (
   };
 };
 
+// Deletes the lesson media copy of a failed save, unless the item already
+// points at it: a retry of the same save copies over the same key, and the
+// item the first call made must keep its file.
+const deleteUnreferencedCopy = async (
+  ctx: {
+    coreTable: CoreTable;
+    logger?: Parameters<typeof bestEffortDeleteLessonFileCopy>[0];
+  },
+  key: ItemKey,
+  s3Key: string,
+) => {
+  const { data: item } = await ctx.coreTable.entities.contentItem
+    .get(key)
+    .go({ consistent: true });
+  if (item?.s3Key === s3Key) {
+    return;
+  }
+  await bestEffortDeleteLessonFileCopy(ctx.logger, s3Key);
+};
+
 export const createContentItemFileUploadUrl = courseInstructorProcedure(
   CreateContentItemFileUploadUrlInputSchema,
 )
@@ -180,6 +200,15 @@ export const createContentItemFile = courseInstructorProcedure(
     await requireActiveLesson(coreTable, { courseId, moduleId, lessonId });
     const course = await getCourseOrThrow(coreTable, courseId);
 
+    // A repeat of a save that already succeeded returns the item it made,
+    // without copying the upload over the item's file again.
+    const { data: existing } = await coreTable.entities.contentItem
+      .get(key)
+      .go();
+    if (existing?.type === 'file' && existing.s3Key === objectKey) {
+      return asContentItemOutput<ICreateContentItemFileOutput>(existing);
+    }
+
     const file = await takeUpload(key, objectKey, fileName);
 
     // Appended to the end of the lesson, as other content is.
@@ -198,7 +227,7 @@ export const createContentItemFile = courseInstructorProcedure(
           .commit(),
       ]);
     } catch (error) {
-      await bestEffortDeleteLessonFileCopy(ctx.logger, file.s3Key);
+      await deleteUnreferencedCopy(ctx, key, file.s3Key);
       throw error;
     }
 
@@ -262,7 +291,7 @@ export const updateContentItemFile = courseInstructorProcedure(
       );
     } catch (error) {
       if (file) {
-        await bestEffortDeleteLessonFileCopy(ctx.logger, file.s3Key);
+        await deleteUnreferencedCopy(ctx, key, file.s3Key);
       }
       throw error;
     }
