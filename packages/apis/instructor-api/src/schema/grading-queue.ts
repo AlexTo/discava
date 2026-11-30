@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // The instructor home page's grading queue (specs/20261120-230057-
@@ -15,9 +16,9 @@ export const GradingQueueInputSchema = z.object({
 export type IGradingQueueInput = z.input<typeof GradingQueueInputSchema>;
 
 export const GradingQueueItemSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   courseTitle: z.string(),
-  contentItemId: z.string().max(128),
+  contentItemId: entityId().max(128),
   assignmentTitle: z.string(),
   userId: z.string().max(128),
   displayName: z.string(),

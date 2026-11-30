@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // Admin removal of course reviews (specs/_archive/20261116-013307-course-reviews/
@@ -11,7 +12,7 @@ import { z } from 'zod';
 const REASON_MAX = 200;
 
 export const ReviewCourseSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   status: z.enum(['published', 'archived']),
   ratingCount: z.number(),
@@ -54,7 +55,7 @@ export const AdminReviewSchema = z.object({
 export type IAdminReview = z.output<typeof AdminReviewSchema>;
 
 export const ListAdminReviewsInputSchema = z.object({
-  courseId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
   cursor: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
@@ -65,7 +66,7 @@ export const ListAdminReviewsOutputSchema = z.object({
 });
 
 export const RemoveReviewInputSchema = z.object({
-  courseId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
   reviewerId: z.string().min(1).max(128),
   reason: z.string().trim().min(1).max(REASON_MAX),
 });

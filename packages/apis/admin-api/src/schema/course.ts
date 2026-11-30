@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // The admin course review screens (specs/20261130-002921-admin-course-review/
@@ -33,7 +34,7 @@ export const CourseReviewEventSchema = z.object({
 });
 
 export const AdminCourseSummarySchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   state: CourseReviewStateSchema,
   // True for taken_down, and for in_review after a takedown.
@@ -64,7 +65,7 @@ export const CourseQueueSummaryOutputSchema = z.object({
 });
 
 export const CourseIdInputSchema = z.object({
-  courseId: z.string().uuid(),
+  courseId: entityId().uuid(),
 });
 
 export const GetAdminCourseOutputSchema = AdminCourseSummarySchema.extend({

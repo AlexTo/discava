@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import { ContentItemRefSchema } from './completion.js';
 import { VideoUrlOutputSchema } from './content-item.js';
@@ -11,9 +12,9 @@ import { VideoUrlOutputSchema } from './content-item.js';
 // may read of it. Every object is strict, so a field added to a record never
 // reaches visitors unless it is added here on purpose.
 export const FreePreviewLessonInputSchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
-  lessonId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
+  lessonId: entityId().max(128),
 });
 
 export type IFreePreviewLessonInput = z.output<
@@ -21,7 +22,7 @@ export type IFreePreviewLessonInput = z.output<
 >;
 
 const base = {
-  contentItemId: z.string().max(128),
+  contentItemId: entityId().max(128),
   title: z.string(),
   description: z.string().optional(),
 };
@@ -59,12 +60,12 @@ export type IFreePreviewItem = z.output<typeof FreePreviewItemSchema>;
 export const FreePreviewLessonOutputSchema = z
   .object({
     course: z
-      .object({ courseId: z.string().max(128), title: z.string() })
+      .object({ courseId: entityId().max(128), title: z.string() })
       .strict(),
     lesson: z
       .object({
-        lessonId: z.string().max(128),
-        moduleId: z.string().max(128),
+        lessonId: entityId().max(128),
+        moduleId: entityId().max(128),
         title: z.string(),
         description: z.string().optional(),
       })

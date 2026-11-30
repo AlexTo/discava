@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // The earnings report (specs/20261116-013137-instructor-payouts/contracts/
@@ -47,7 +48,7 @@ export const EarningsFiguresSchema = z.object({
 export type IEarningsFigures = z.output<typeof EarningsFiguresSchema>;
 
 export const EarningsCourseRowSchema = EarningsFiguresSchema.extend({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   courseTitle: z.string(),
 });
 
@@ -66,7 +67,7 @@ export const EarningsReportOutputSchema = z.object({
 export type IEarningsReportOutput = z.output<typeof EarningsReportOutputSchema>;
 
 export const EarningsLinesInputSchema = EarningsPeriodInputSchema.extend({
-  courseId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
   cursor: z.string().min(1).optional(),
 });
 

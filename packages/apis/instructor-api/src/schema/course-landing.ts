@@ -6,6 +6,7 @@ import {
   LANDING_ITEM_MAX_LENGTH,
   LANDING_LIST_MAX_ITEMS,
 } from '@discava/core-table';
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import { CourseSchema } from './course.js';
 
@@ -30,7 +31,7 @@ const landingList = (field: string) =>
 
 // Both lists are replaced; an empty one clears it.
 export const UpdateCourseLandingInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   learningOutcomes: landingList('Learning outcomes'),
   requirements: landingList('Requirements'),
 });
