@@ -168,6 +168,23 @@ describe('a push to main', () => {
     expect(written).toEqual([]);
   });
 
+  it('counts the attempts already on the pull request', () => {
+    const { written } = runScenario({
+      ref: 'refs/heads/main',
+      pulls: [{ number: 1, mergeable: [false], labels: ['ci-fix-2'] }],
+    });
+    expect(written[0].fields).toBe('labels[]=ci-fix-3');
+  });
+
+  it('does nothing when there is no open agent pull request', () => {
+    const { written, logs } = runScenario({
+      ref: 'refs/heads/main',
+      pulls: [{ number: 1, mergeable: [false], ref: 'feature/x' }],
+    });
+    expect(written).toEqual([]);
+    expect(logs.join('\n')).toContain('no open agent pull request');
+  });
+
   it('writes nothing on a dry run', () => {
     const { written, logs } = runScenario({
       ref: 'refs/heads/main',
@@ -198,5 +215,13 @@ describe('a push to an agent branch', () => {
       pulls: [{ number: 1, mergeable: [false] }],
     });
     expect(calls).toEqual([]);
+  });
+});
+
+describe('the environment', () => {
+  it('must name the repository and the event', () => {
+    expect(() =>
+      run({ env: {}, gh: () => '', log: () => {}, sleep: () => {} }),
+    ).toThrow('GITHUB_REPOSITORY and GITHUB_EVENT_PATH must be set');
   });
 });
