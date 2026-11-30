@@ -109,13 +109,13 @@ describe('TranscriptSearchResults', () => {
     );
   });
 
-  it('announces Searching… while loading', async () => {
+  it('says and announces Searching… while loading', async () => {
     setup(() => new Promise(() => {}));
 
-    expect(await screen.findByText('Searching…')).toHaveAttribute(
-      'role',
-      'status',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Searching…'),
     );
+    expect(screen.getAllByText('Searching…')).toHaveLength(2);
   });
 
   it('shows the prompt, and makes no request, for under 2 characters', async () => {

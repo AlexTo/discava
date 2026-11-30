@@ -29,11 +29,12 @@ import {
 } from '../helpers/captions.js';
 import { createCategory, setCourseCatalogue } from '../helpers/catalogue.js';
 import { createRevokableCertificateViaApi } from '../helpers/certificate.js';
-import { uniqueCode } from '../helpers/coupon.js';
+import { createCode, uniqueCode } from '../helpers/coupon.js';
 import { newPostId } from '../helpers/discussion.js';
 import { WORKSHEET_PDF } from '../helpers/files.js';
 import { createFreePreviewCourseViaApi } from '../helpers/free-preview.js';
 import { createCourse } from '../helpers/instructor-portal.js';
+import { createPricedCourseViaApi } from '../helpers/payment.js';
 import { PORTALS } from '../helpers/portals.js';
 import { coursePageUrl, setLandingViaApi } from '../helpers/public-pages.js';
 import { createReviewedCourse, postReview } from '../helpers/review.js';
@@ -44,6 +45,7 @@ import {
   expectAfterReloads,
   openCourse,
   searchTranscripts,
+  startFirstLesson,
 } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/test.js';
 import { unsubscribePageUrl } from '../helpers/unsubscribe-link.js';
@@ -55,6 +57,7 @@ import {
   uniqueName,
 } from '../helpers/users.js';
 import {
+  openVideoQuestion,
   openVideoQuestions,
   setVideoQuestionsViaApi,
 } from '../helpers/video-questions.js';
@@ -607,6 +610,154 @@ test('the free preview outline row and file fit a phone with long names', async 
       fullPage: true,
     });
   });
+});
+
+test('the enrolled and Leave course dialogs fit a phone with a long course title', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const title = longName('E2E phone enrol dialogs');
+  const { courseId, open } = await createFreePreviewCourseViaApi(
+    instructor,
+    title,
+  );
+  await page.goto(`${PORTALS.student}/my-learning`);
+  await signIn(page, newUser(longGivenName('Pia'), ['student']));
+
+  await test.step("the You're enrolled dialog fits", async () => {
+    await page.goto(
+      `${PORTALS.student}/learn/${courseId}/preview/${open.lessonId}`,
+    );
+    await page.getByRole('button', { name: 'Enrol now' }).click();
+    const dialog = page.getByRole('dialog', { name: "You're enrolled" });
+    await expectDialogFits(dialog);
+    await expectOnScreen(
+      dialog.getByRole('link', { name: 'Start this lesson' }),
+    );
+    await screenshot(page, 'enrolled dialog at phone width');
+    await dialog.getByRole('link', { name: 'Start this lesson' }).click();
+    await page.waitForURL(/\/lesson\/[0-9a-f-]+$/);
+  });
+
+  await test.step('the Leave course dialog fits, and Cancel returns focus', async () => {
+    await page.goto(coursePageUrl(courseId));
+    const leave = page.getByRole('button', { name: 'Leave course' });
+    await leave.click();
+    const dialog = page.getByRole('dialog', { name: 'Leave course' });
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Leave course' }));
+    await screenshot(page, 'leave course dialog at phone width');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(leave).toBeFocused();
+  });
+
+  await test.step('My Learning fits with the long-titled course', async () => {
+    await page.goto(`${PORTALS.student}/my-learning`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'My Learning' }),
+    ).toBeVisible();
+    await expect(page.getByText(title).first()).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'my learning with a long course title', {
+      fullPage: true,
+    });
+  });
+});
+
+test('the coupon field and the refund dialog fit a phone with a long course title', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await connectLocalStripe();
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const { courseId } = await createPricedCourseViaApi(
+    instructor,
+    longName('E2E phone coupon refund'),
+    2000,
+  );
+  const { code } = await createCode(instructor, courseId, { percent: 50 });
+  await page.goto(`${PORTALS.student}/my-learning`);
+  await signIn(page, newUser(longGivenName('Pia'), ['student']));
+  await page.goto(coursePageUrl(courseId));
+
+  await test.step('the code field and the price with a code fit', async () => {
+    await page.getByRole('button', { name: 'Have a code?' }).click();
+    const field = page.getByLabel('Discount code');
+    await expect(field).toBeFocused();
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(page.getByRole('button', { name: 'Apply' }));
+    await screenshot(page, 'coupon field at phone width');
+    await field.fill(code);
+    await page.getByRole('button', { name: 'Apply' }).click();
+    const remove = page.getByRole('button', { name: 'Remove code' });
+    await expect(remove).toBeFocused();
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(remove);
+    await expectOnScreen(page.getByRole('button', { name: 'Buy now' }));
+    await screenshot(page, 'price with a code at phone width');
+  });
+
+  await test.step('the refund dialog fits, and Cancel returns focus', async () => {
+    await page.getByRole('button', { name: 'Buy now' }).click();
+    await page.waitForURL(/\/stripe\/pay\//);
+    await page.getByRole('button', { name: 'Pay', exact: true }).click();
+    await page.waitForURL(/\/learn\/[0-9a-f-]+\/(lesson\/[0-9a-f-]+|home)$/, {
+      timeout: 30_000,
+    });
+    await page.goto(coursePageUrl(courseId));
+    const refund = page.getByRole('button', { name: 'Request a refund' });
+    await refund.click();
+    const dialog = page.getByRole('dialog', { name: 'Request a refund' });
+    await expect(dialog).toContainText('refunded only once');
+    await expectDialogFits(dialog);
+    await expectOnScreen(
+      dialog.getByRole('button', { name: 'Request refund' }),
+    );
+    await screenshot(page, 'refund dialog at phone width');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(refund).toBeFocused();
+  });
+});
+
+test('a video question fits a phone for a student, with long text', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const video = await createCaptionedVideoViaApi(
+    instructor,
+    longName('E2E phone asked question'),
+  );
+  const prompt = `What is on screen? ${'w'.repeat(70)}`;
+  await setVideoQuestionsViaApi(instructor, video, [
+    {
+      questionId: 'q1',
+      prompt,
+      options: ['Colour bars', `A cat ${'c'.repeat(70)}`],
+      correct: 0,
+      atSeconds: 1,
+    },
+  ]);
+  await publishThroughReview(instructor, video.courseId);
+
+  await page.goto(coursePageUrl(video.courseId));
+  await enrol(page, newUser(longGivenName('Sam'), ['student']));
+  await startFirstLesson(page);
+  await page
+    .getByRole('group', { name: 'Video player' })
+    .getByRole('button', { name: 'Play', exact: true })
+    .click();
+
+  const question = openVideoQuestion(page);
+  await expect(question).toBeVisible({ timeout: 15_000 });
+  await expect(question).toContainText(prompt);
+  await expectNoSidewaysScroll(page);
+  await expectOnScreen(question.getByRole('button', { name: 'Submit answer' }));
+  await expectTargetAtLeast24(
+    question.getByRole('radio', { name: 'Colour bars' }),
+  );
+  await screenshot(page, 'video question at phone width');
 });
 
 test('the certificate page fits a phone with a long course title', async ({

@@ -6,6 +6,7 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
+import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
@@ -71,12 +72,14 @@ function RouteComponent() {
       </Message>
     ) : (
       <Message>
-        <ErrorAlert type="error" header="Couldn't open LinkedIn">
-          Something went wrong. Try again.
+        <h1 className="sr-only">Add to LinkedIn</h1>
+        <ErrorAlert
+          type="error"
+          header="Couldn't open LinkedIn"
+          onRetry={() => void query.refetch()}
+        >
+          {apiErrorMessage(query.error)}
         </ErrorAlert>
-        <Button variant="outline" onClick={() => void query.refetch()}>
-          Try again
-        </Button>
       </Message>
     );
   }

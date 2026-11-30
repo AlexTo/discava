@@ -6,7 +6,7 @@ import { type BrowserContext, test as base } from '@playwright/test';
 
 // Annotation type a scenario uses to opt out of a known case: the open issue
 // that tracks it, then the button names it excuses, as the description:
-// { type: KNOWN_FOCUS_LOSS, description: '#1310 Request refund, Leave course' }.
+// { type: KNOWN_FOCUS_LOSS, description: '#1397 Mark as done, Submit' }.
 export const KNOWN_FOCUS_LOSS = 'known-focus-loss';
 
 type FocusLoss = { action: string; element: string; url: string };
@@ -142,7 +142,7 @@ export const test = base.extend<{ focusGuard: void }>({
           /^#\d+\s+(\S.*)$/.exec(annotation.description ?? '') ?? [];
         if (!actions) {
           throw new Error(
-            `The ${KNOWN_FOCUS_LOSS} annotation must name its open issue and the actions it excuses, e.g. { type: '${KNOWN_FOCUS_LOSS}', description: '#1310 Request refund, Leave course' }`,
+            `The ${KNOWN_FOCUS_LOSS} annotation must name its open issue and the actions it excuses, e.g. { type: '${KNOWN_FOCUS_LOSS}', description: '#1397 Mark as done, Submit' }`,
           );
         }
         excused.push(

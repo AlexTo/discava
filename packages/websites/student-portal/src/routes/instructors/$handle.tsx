@@ -86,19 +86,29 @@ function RouteComponent() {
         className="mb-6"
       />
       {profileQuery.isPending ? (
-        <div className="flex justify-center py-16">
-          <Spinner />
-        </div>
+        <>
+          <h1 className="sr-only">Instructor</h1>
+          <div
+            role="status"
+            className="flex items-center justify-center gap-3 py-16 text-sm text-muted-foreground"
+          >
+            <Spinner role="presentation" aria-hidden="true" />
+            Loading…
+          </div>
+        </>
       ) : notFound ? (
         <NotFound />
       ) : profileQuery.isError || !profile ? (
-        <ErrorAlert
-          type="error"
-          header="Couldn't load this profile"
-          onRetry={() => profileQuery.refetch()}
-        >
-          <p>{apiErrorMessage(profileQuery.error)}</p>
-        </ErrorAlert>
+        <>
+          <h1 className="sr-only">Instructor</h1>
+          <ErrorAlert
+            type="error"
+            header="Couldn't load this profile"
+            onRetry={() => profileQuery.refetch()}
+          >
+            <p>{apiErrorMessage(profileQuery.error)}</p>
+          </ErrorAlert>
+        </>
       ) : (
         <>
           <header className="flex flex-col items-start gap-6 sm:flex-row">

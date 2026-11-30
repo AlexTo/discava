@@ -20,7 +20,7 @@ import { newUser, signIn, uniqueName } from '../helpers/users.js';
 test('a student is notified in the bell and by email, and switches the email off', {
   annotation: {
     type: 'known-focus-loss',
-    description: '#1310 Mark all as read',
+    description: '#1397 Mark all as read',
   },
 }, async ({ browser, page }) => {
   const student = newUser('Nola', ['student']);

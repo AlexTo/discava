@@ -117,12 +117,15 @@ export function CoursePage({ courseId }: { courseId: string }) {
 
   if (!viewerKnown || courseQuery.isLoading) {
     return (
-      <main
-        className="mx-auto flex w-full max-w-3xl items-center justify-center gap-3 px-6 py-24 text-sm text-muted-foreground lg:px-8"
-        role="status"
-      >
-        <Spinner role="presentation" aria-hidden="true" />
-        Loading…
+      <main className="mx-auto w-full max-w-3xl px-6 py-24 lg:px-8">
+        <h1 className="sr-only">Course</h1>
+        <div
+          role="status"
+          className="flex items-center justify-center gap-3 text-sm text-muted-foreground"
+        >
+          <Spinner role="presentation" aria-hidden="true" />
+          Loading…
+        </div>
       </main>
     );
   }
@@ -147,6 +150,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
           </>
         ) : (
           <div className="text-left">
+            <h1 className="sr-only">Course</h1>
             <ErrorAlert
               type="error"
               header="Couldn't load this course"

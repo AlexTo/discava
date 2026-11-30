@@ -6,7 +6,7 @@ import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 const MIN_LENGTH = 2;
 // The search procedure's input bound.
@@ -25,6 +25,7 @@ export function TranscriptSearchBox({
   const navigate = useNavigate();
   const inputId = useId();
   const hintId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(query);
   const [tooShort, setTooShort] = useState(false);
   useEffect(() => setValue(query), [query]);
@@ -39,6 +40,7 @@ export function TranscriptSearchBox({
         const q = value.trim();
         if (q.length < MIN_LENGTH) {
           setTooShort(true);
+          inputRef.current?.focus();
           return;
         }
         setTooShort(false);
@@ -53,12 +55,14 @@ export function TranscriptSearchBox({
         Search transcripts
       </Label>
       <Input
+        ref={inputRef}
         id={inputId}
         type="text"
         value={value}
         maxLength={MAX_LENGTH}
         placeholder="Search what was said"
         aria-describedby={tooShort ? hintId : undefined}
+        aria-invalid={tooShort || undefined}
         className="min-w-0 flex-1"
         onChange={(event) => {
           setValue(event.target.value);
@@ -69,7 +73,11 @@ export function TranscriptSearchBox({
         Search
       </Button>
       {tooShort ? (
-        <p id={hintId} className="basis-full text-xs text-muted-foreground">
+        <p
+          id={hintId}
+          role="alert"
+          className="basis-full text-xs text-destructive"
+        >
           Type at least 2 characters
         </p>
       ) : null}
