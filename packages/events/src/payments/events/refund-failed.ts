@@ -16,7 +16,8 @@ import type { WebhookDeps } from '../webhook-deps.js';
  * on the order its payment intent names that the refund failed. An order still
  * `paid` gets `refundedAmount` set to what the charge says is still refunded
  * (`correctRefundedAmount`, so a failed operator refund is not counted when
- * the student asks), and `refundFailedAt` (`markRefundFailed`, which leaves an
+ * the student asks, with `refundCorrectedAt` so the earnings ledger takes the
+ * refund back), and `refundFailedAt` (`markRefundFailed`, which leaves an
  * order with no request alone). An order `charge.refunded` already moved to
  * `refunded` is undone by `reverseRefund`: it is `paid` again and the
  * enrolment is restored, and the student is told (the notification's key is
@@ -75,6 +76,7 @@ export const handleRefundFailed = async (
         coreTable,
         order,
         refundedTotal: charge.amount_refunded,
+        now,
       });
     } else {
       deps.logger.warn('Failed refund names no charge; refundedAmount kept', {

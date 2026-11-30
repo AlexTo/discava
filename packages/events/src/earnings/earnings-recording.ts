@@ -84,6 +84,7 @@ export interface EarningsWrites {
   }) => Promise<boolean>;
   recordRefundReversal: (input: {
     orderId: string;
+    refundedTotal: number;
     occurredAt: string;
   }) => Promise<boolean>;
 }
@@ -101,7 +102,7 @@ const isOrderChange = (record: {
 
 // Records the instructors' earnings from the order records the router sends:
 // a sale once, each rise of its refunded total once, and the taking back of a
-// refund that failed once.
+// refund that failed (down to what the order still says is refunded) once.
 //
 // How it tolerates the router's at-least-once, unordered delivery, and so
 // duplicate and reordered records and redelivered batches: every image of a

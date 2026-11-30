@@ -23,6 +23,7 @@ export interface SaleInput {
 
 export interface RefundReversalInput {
   orderId: string;
+  refundedTotal: number;
   occurredAt: string;
 }
 
@@ -75,22 +76,29 @@ export const refundInput = (order: OrderImage): RefundInput | undefined => {
 };
 
 /**
- * Whether the order says a refund it once had was taken back: `paid` again
- * with `refundFailedAt` set and nothing refunded. The ledger decides whether
- * it still holds a refund to reverse.
+ * Whether the order says a refund it once had was taken back, and what is
+ * still refunded: `paid` again with `refundFailedAt` set and nothing refunded,
+ * or `paid` with `refundCorrectedAt` set (a failed refund lowered
+ * `refundedAmount`). Dated by the later of the two that applies. The ledger
+ * decides whether it still holds more refunded than that to reverse.
  */
 export const refundReversalInput = (
   order: OrderImage,
 ): RefundReversalInput | undefined => {
-  if (
-    order.status !== 'paid' ||
-    typeof order.refundFailedAt !== 'string' ||
-    amountOf(order.refundedAmount) > 0
-  ) {
+  if (order.status !== 'paid') {
+    return undefined;
+  }
+  const refundedTotal = amountOf(order.refundedAmount);
+  const times = [
+    refundedTotal === 0 ? order.refundFailedAt : undefined,
+    order.refundCorrectedAt,
+  ].filter((time): time is string => typeof time === 'string');
+  if (times.length === 0) {
     return undefined;
   }
   return {
     orderId: order.orderId as string,
-    occurredAt: order.refundFailedAt,
+    refundedTotal,
+    occurredAt: times.sort().at(-1) as string,
   };
 };

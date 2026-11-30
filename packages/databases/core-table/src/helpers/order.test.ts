@@ -1754,6 +1754,7 @@ describe('correctRefundedAmount', () => {
       coreTable: fake.coreTable,
       order: { orderId: 'order-1' },
       refundedTotal: total,
+      now: LATER,
     });
 
   it('lowers refundedAmount to the charge total, and again is a no-op', async () => {
@@ -1764,14 +1765,30 @@ describe('correctRefundedAmount', () => {
     expect(fake.row('order', { orderId: 'order-1' })?.refundedAmount).toBe(300);
   });
 
+  it('dates a lowered total for the earnings ledger, and not a raised one', async () => {
+    const { fake } = setup();
+    fake.put('order', paid({ refundedAmount: 800 }));
+    await correct(fake, 300);
+    expect(fake.row('order', { orderId: 'order-1' })).toMatchObject({
+      refundedAmount: 300,
+      refundCorrectedAt: LATER,
+    });
+
+    fake.put('order', paid({ refundedAmount: 300 }));
+    await correct(fake, 500);
+    const raised = fake.row('order', { orderId: 'order-1' });
+    expect(raised?.refundedAmount).toBe(500);
+    expect(raised?.refundCorrectedAt).toBeUndefined();
+  });
+
   it('removes refundedAmount at 0', async () => {
     const { fake } = setup();
     fake.put('order', paid({ refundedAmount: 500 }));
     await expect(correct(fake, 0)).resolves.toBe(true);
     await expect(correct(fake, 0)).resolves.toBe(false);
-    expect(
-      fake.row('order', { orderId: 'order-1' })?.refundedAmount,
-    ).toBeUndefined();
+    const row = fake.row('order', { orderId: 'order-1' });
+    expect(row?.refundedAmount).toBeUndefined();
+    expect(row?.refundCorrectedAt).toBe(LATER);
   });
 
   it('leaves an order that is not paid alone', async () => {

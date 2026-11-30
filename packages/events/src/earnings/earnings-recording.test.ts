@@ -103,9 +103,9 @@ const memoryLedger = (
       );
       return true;
     }),
-    recordRefundReversal: vi.fn(async ({ orderId }) => {
-      if (!refundedMinor.get(orderId)) return false;
-      refundedMinor.set(orderId, 0);
+    recordRefundReversal: vi.fn(async ({ orderId, refundedTotal }) => {
+      if ((refundedMinor.get(orderId) ?? 0) <= refundedTotal) return false;
+      refundedMinor.set(orderId, refundedTotal);
       return true;
     }),
   };
@@ -137,8 +137,54 @@ describe('earningsRecording', () => {
     expect(refundedMinor.get('o1')).toBe(0);
     expect(writes.recordRefundReversal).toHaveBeenCalledWith({
       orderId: 'o1',
+      refundedTotal: 0,
       occurredAt: '2026-11-22T00:00:00.000Z',
     });
+  });
+
+  it("takes back an operator's partial refund that Stripe failed (#1328)", async () => {
+    const { writes, refundedMinor } = memoryLedger();
+    await run(
+      batch(record(orderImage(), 'INSERT'), record(partly(500))),
+      writes,
+    );
+    expect(refundedMinor.get('o1')).toBe(500);
+
+    // The failure lowers refundedAmount; no refundFailedAt, as the student
+    // never asked.
+    const corrected = orderImage({
+      refundCorrectedAt: '2026-11-22T00:00:00.000Z',
+      updatedAt: '2026-11-22T00:00:00.000Z',
+    });
+    await run(batch(record(corrected), record(corrected)), writes);
+
+    expect(refundedMinor.get('o1')).toBe(0);
+    expect(writes.recordRefundReversal).toHaveBeenCalledWith({
+      orderId: 'o1',
+      refundedTotal: 0,
+      occurredAt: '2026-11-22T00:00:00.000Z',
+    });
+  });
+
+  it('takes back only the failed part when Stripe still reports a refund', async () => {
+    const { writes, refundedMinor } = memoryLedger();
+    await run(
+      batch(record(orderImage(), 'INSERT'), record(partly(800))),
+      writes,
+    );
+    await run(
+      batch(
+        record(
+          orderImage({
+            refundedAmount: 300,
+            refundCorrectedAt: '2026-11-22T00:00:00.000Z',
+            updatedAt: '2026-11-22T00:00:00.000Z',
+          }),
+        ),
+      ),
+      writes,
+    );
+    expect(refundedMinor.get('o1')).toBe(300);
   });
 
   it('asks for no reversal for an order that never failed a refund', async () => {

@@ -83,7 +83,55 @@ describe('refundReversalInput', () => {
       refundReversalInput(
         order({ refundFailedAt: '2026-11-21T00:00:00.000Z' }),
       ),
-    ).toEqual({ orderId: 'o1', occurredAt: '2026-11-21T00:00:00.000Z' });
+    ).toEqual({
+      orderId: 'o1',
+      refundedTotal: 0,
+      occurredAt: '2026-11-21T00:00:00.000Z',
+    });
+  });
+
+  it('gives a paid order with refundCorrectedAt, down to what is still refunded', () => {
+    expect(
+      refundReversalInput(
+        order({
+          refundedAmount: 300,
+          refundCorrectedAt: '2026-11-21T00:00:00.000Z',
+        }),
+      ),
+    ).toEqual({
+      orderId: 'o1',
+      refundedTotal: 300,
+      occurredAt: '2026-11-21T00:00:00.000Z',
+    });
+    expect(
+      refundReversalInput(
+        order({ refundCorrectedAt: '2026-11-21T00:00:00.000Z' }),
+      ),
+    ).toEqual({
+      orderId: 'o1',
+      refundedTotal: 0,
+      occurredAt: '2026-11-21T00:00:00.000Z',
+    });
+  });
+
+  it('dates a reversal by the later of refundFailedAt and refundCorrectedAt', () => {
+    expect(
+      refundReversalInput(
+        order({
+          refundFailedAt: '2026-11-22T00:00:00.000Z',
+          refundCorrectedAt: '2026-11-21T00:00:00.000Z',
+        }),
+      )?.occurredAt,
+    ).toBe('2026-11-22T00:00:00.000Z');
+    expect(
+      refundReversalInput(
+        order({
+          refundedAmount: 300,
+          refundFailedAt: '2026-11-22T00:00:00.000Z',
+          refundCorrectedAt: '2026-11-21T00:00:00.000Z',
+        }),
+      )?.occurredAt,
+    ).toBe('2026-11-21T00:00:00.000Z');
   });
 
   it('gives nothing for an order refunded, never failed, or still partly refunded', () => {
@@ -95,6 +143,7 @@ describe('refundReversalInput', () => {
           refundReason: 'requested',
           refundedAmount: 800,
           refundFailedAt: '2026-11-21T00:00:00.000Z',
+          refundCorrectedAt: '2026-11-20T00:00:00.000Z',
         }),
       ),
     ).toBeUndefined();

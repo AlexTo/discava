@@ -1008,26 +1008,32 @@ export const readRefundLimits = async ({
 /**
  * Sets a `paid` order's `refundedAmount` to the total Stripe says is refunded,
  * after a refund failed and took part of it back. At 0 the attribute is
- * removed. Setting the total, not subtracting the failed amount, makes a
- * redelivered failure a no-op. Conditioned on `status = paid`; a failed
- * condition is not an error (the order moved meanwhile). Returns whether it
- * wrote anything.
+ * removed. A lowered total also sets `refundCorrectedAt`, which tells the
+ * earnings ledger to take back the refund it recorded. Setting the total, not
+ * subtracting the failed amount, makes a redelivered failure a no-op.
+ * Conditioned on `status = paid`; a failed condition is not an error (the
+ * order moved meanwhile). Returns whether it wrote anything.
  */
 export const correctRefundedAmount = async ({
   coreTable,
   order: named,
   refundedTotal,
+  now,
 }: {
   coreTable: CoreTable;
   order: Pick<OrderRecord, 'orderId'>;
   refundedTotal: number;
+  now: string;
 }): Promise<boolean> => {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const order = await get(coreTable, named.orderId);
     if (!order) throw new NotFoundError();
     if (order.status !== 'paid') return false;
     if ((order.refundedAmount ?? 0) === refundedTotal) return false;
-    const patch = coreTable.entities.order.patch({ orderId: order.orderId });
+    const lowered = refundedTotal < (order.refundedAmount ?? 0);
+    const patch = coreTable.entities.order
+      .patch({ orderId: order.orderId })
+      .set(lowered ? { refundCorrectedAt: now } : {});
     try {
       await (refundedTotal > 0
         ? patch.set({ refundedAmount: refundedTotal })

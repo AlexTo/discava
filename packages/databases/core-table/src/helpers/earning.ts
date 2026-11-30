@@ -174,15 +174,20 @@ const refundEntry = (
 });
 
 // A `refund` entry with every figure flipped: it gives back what the refund
-// took, so the entries still add up to the refunded total.
+// took above `remainingTotal`, so the entries still add up to the refunded
+// total.
 const reversalEntry = (
   context: EntryContext,
   reversedTotal: number,
+  remainingTotal: number,
   { instructorId, refundMinor, feeMinor, netMinor }: InstructorRefund,
 ): EarningEntryRecord => ({
   ...context,
   instructorId,
-  entryId: `refund-reversal-${context.orderId}-${reversedTotal}`,
+  entryId:
+    remainingTotal > 0
+      ? `refund-reversal-${context.orderId}-${reversedTotal}-${remainingTotal}`
+      : `refund-reversal-${context.orderId}-${reversedTotal}`,
   kind: 'refund',
   grossMinor: 0,
   discountMinor: 0,
@@ -345,24 +350,28 @@ export const recordRefund = async ({
 };
 
 /**
- * Takes back the refunded total the ledger holds for an order whose refund
- * Stripe then failed: the reversal entries (the refund's amounts with their
- * signs flipped), their adds to the day rows and `refundedMinor` back to 0,
- * in one transaction conditioned on the total still being the one the shares
- * were computed from. The reversal is its own entry, dated `occurredAt`, so a
+ * Takes back what the ledger holds as refunded above `refundedTotal` for an
+ * order whose refund Stripe then failed (`refundedTotal` is what the order
+ * still says is refunded, 0 when the whole refund failed): the reversal
+ * entries (the refund's amounts above that total with their signs flipped),
+ * their adds to the day rows and `refundedMinor` down to that total, in one
+ * transaction conditioned on the total still being the one the shares were
+ * computed from. The reversal is its own entry, dated `occurredAt`, so a
  * refund a payout already took is not edited: the next payout takes the
- * reversal. An order with none refunded in the ledger yet only gets the
- * reversal's time (`reversedAt`), so a refund notice dated before it, delivered
- * later, is not recorded. An order with no earnings records nothing (false),
+ * reversal. An order with no more than `refundedTotal` refunded in the ledger
+ * only gets the reversal's time (`reversedAt`), so a refund notice dated
+ * before it, delivered later, is not recorded. An order with no earnings records nothing (false),
  * and so does a reversal already recorded.
  */
 export const recordRefundReversal = async ({
   coreTable,
   orderId,
+  refundedTotal = 0,
   occurredAt,
 }: {
   coreTable: CoreTable;
   orderId: string;
+  refundedTotal?: number;
   occurredAt: string;
 }): Promise<boolean> => {
   for (let attempt = 0; attempt < REFUND_ATTEMPTS; attempt++) {
@@ -375,7 +384,8 @@ export const recordRefundReversal = async ({
     if (earning.reversedAt !== undefined && earning.reversedAt >= occurredAt) {
       return false;
     }
-    if (recorded <= 0) {
+    const total = Math.min(refundedTotal, earning.paidMinor);
+    if (recorded <= total) {
       // Nothing to take back yet: the refund's own image may still come, and
       // this marks it as old so `recordRefund` leaves it out.
       await coreTable.transaction
@@ -398,7 +408,7 @@ export const recordRefundReversal = async ({
       paidMinor: earning.paidMinor,
       feeBasisPoints: earning.feeBasisPoints,
       instructorIds: earning.instructorIds,
-      recordedRefundedMinor: 0,
+      recordedRefundedMinor: total,
       refundedTotalMinor: recorded,
     });
     const context: EntryContext = {
@@ -415,11 +425,15 @@ export const recordRefundReversal = async ({
       .write((entities) => [
         entities.earningOrder
           .patch({ orderId })
-          .set({ refundedMinor: 0, reversedAt: occurredAt })
+          .set({ refundedMinor: total, reversedAt: occurredAt })
           .where((attr, op) => op.eq(attr.refundedMinor, recorded))
           .commit(),
         ...shares.flatMap((share) =>
-          entryWrites(entities, reversalEntry(context, recorded, share), false),
+          entryWrites(
+            entities,
+            reversalEntry(context, recorded, total, share),
+            false,
+          ),
         ),
       ])
       .go();
