@@ -33,8 +33,6 @@ import {
   type IViewCourseOutput,
   ListCoursesByInstructorInputSchema,
   ListCoursesByInstructorOutputSchema,
-  ListInstructorsForCourseInputSchema,
-  ListInstructorsForCourseOutputSchema,
   PreviewVideoUrlInputSchema,
   PreviewVideoUrlOutputSchema,
   PublicListCoursesInputSchema,
@@ -55,6 +53,16 @@ export const listCoursesByInstructor = courseProcedure
   .query(async ({ ctx, input }) => {
     const coreTable = ctx.coreTable;
     const { instructorId, cursor, limit } = input;
+
+    // The list includes drafts and unsubmitted work, so only the instructor
+    // themself, or an administrator, may read it. Anyone else gets the
+    // published courses from instructorProfile.publicView.
+    if (instructorId !== ctx.user.sub && !ctx.user.groups.includes('admin')) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'Only the instructor can list their courses',
+      });
+    }
 
     // byInstructor's sort key is courseUpdatedAt#courseId; order: 'desc'
     // surfaces the most recently updated courses first.
@@ -84,34 +92,6 @@ export const listCoursesByInstructor = courseProcedure
           ...course,
           reviewState: courseReviewState(course),
         })),
-      cursor: nextCursor,
-    };
-  });
-
-export const listInstructorsForCourse = courseProcedure
-  .input(ListInstructorsForCourseInputSchema)
-  .output(ListInstructorsForCourseOutputSchema)
-  .query(async ({ ctx, input }) => {
-    const coreTable = ctx.coreTable;
-    const { courseId, cursor, limit } = input;
-
-    const { data: memberships, cursor: nextCursor } = await withCursor(
-      cursor,
-      () =>
-        coreTable.entities.courseInstructor.query
-          .primary({ courseId })
-          .go({ cursor, limit }),
-    );
-    if (memberships.length === 0) {
-      return { items: [], cursor: nextCursor };
-    }
-
-    const { data: instructors } = await coreTable.entities.user
-      .get(memberships.map(({ instructorId }) => ({ userId: instructorId })))
-      .go({ preserveBatchOrder: true });
-
-    return {
-      items: instructors.filter((instructor) => instructor !== null),
       cursor: nextCursor,
     };
   });

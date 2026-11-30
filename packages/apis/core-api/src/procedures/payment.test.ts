@@ -322,7 +322,7 @@ describe('refunds', () => {
       expect(mocks.refund).toHaveBeenCalledTimes(1);
       expect(mocks.refund).toHaveBeenCalledWith(
         { payment_intent: 'pi_1', amount: 4900 },
-        { idempotencyKey: 'refund-o1' },
+        { idempotencyKey: 'refund-o1-4900' },
       );
       expect(mocks.mark).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -337,7 +337,7 @@ describe('refunds', () => {
       await caller.requestRefund({ courseId: 'c1' });
       expect(mocks.refund).toHaveBeenCalledWith(
         { payment_intent: 'pi_1', amount: 3900 },
-        { idempotencyKey: 'refund-o1' },
+        { idempotencyKey: 'refund-o1-3900' },
       );
     });
 
@@ -486,6 +486,52 @@ describe('refunds', () => {
         message: "Couldn't request the refund",
       });
       expect(JSON.stringify(error.message)).not.toContain('sk_live');
+      expect(mocks.mark).not.toHaveBeenCalled();
+    });
+
+    it('answers a refusal from Stripe with a 4xx and logs its reason', async () => {
+      const refused = Object.assign(
+        new Error('A previous attempt to refund charge ch_1 failed'),
+        { type: 'StripeInvalidRequestError', code: 'charge_already_refunded' },
+      );
+      mocks.refund.mockRejectedValue(refused);
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const error = await caller
+        .requestRefund({ courseId: 'c1' })
+        .catch((e) => e);
+      expect(error).toMatchObject({ code: 'PRECONDITION_FAILED' });
+      expect(error.message).toContain('contact support');
+      expect(log).toHaveBeenCalledWith(
+        'Could not create the refund',
+        expect.objectContaining({
+          orderId: 'o1',
+          type: 'StripeInvalidRequestError',
+          code: 'charge_already_refunded',
+          message: refused.message,
+        }),
+      );
+      expect(mocks.mark).not.toHaveBeenCalled();
+      log.mockRestore();
+    });
+
+    it('keeps a 500 for Stripe being unreachable', async () => {
+      mocks.refund.mockRejectedValue(
+        Object.assign(new Error('timeout'), {
+          type: 'StripeConnectionError',
+        }),
+      );
+      const error = await caller
+        .requestRefund({ courseId: 'c1' })
+        .catch((e) => e);
+      expect(error).toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
+    });
+
+    it('does not mark the order when Stripe returns a failed refund', async () => {
+      mocks.refund.mockResolvedValue({ id: 're_1', status: 'failed' });
+      const error = await caller
+        .requestRefund({ courseId: 'c1' })
+        .catch((e) => e);
+      expect(error).toMatchObject({ code: 'PRECONDITION_FAILED' });
       expect(mocks.mark).not.toHaveBeenCalled();
     });
   });
