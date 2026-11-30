@@ -248,6 +248,16 @@ test('a learner searches a course’s transcripts and opens the moment', async (
   await searchTranscripts(page, uniqueName('nonsense'));
   await expect(page.getByText(/No moments match/).first()).toBeVisible();
   await screenshot(page, 'transcript-search-empty');
+
+  await searchTranscripts(page, 'a');
+  await expect(page.getByRole('alert')).toContainText(
+    'Type at least 2 characters',
+  );
+  await expect(page.getByLabel('Search transcripts')).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
+  await screenshot(page, 'transcript-search-one-character');
 });
 
 test('transcript search is refused to someone not enrolled, and hides a hidden lesson at once', async () => {

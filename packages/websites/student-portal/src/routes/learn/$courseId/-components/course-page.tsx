@@ -121,6 +121,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         className="mx-auto flex w-full max-w-3xl items-center justify-center gap-3 px-6 py-24 text-sm text-muted-foreground lg:px-8"
         role="status"
       >
+        <h1 className="sr-only">Course</h1>
         <Spinner role="presentation" aria-hidden="true" />
         Loading…
       </main>
@@ -147,6 +148,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
           </>
         ) : (
           <div className="text-left">
+            <h1 className="sr-only">Course</h1>
             <ErrorAlert
               type="error"
               header="Couldn't load this course"

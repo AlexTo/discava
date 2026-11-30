@@ -97,8 +97,13 @@ function RouteComponent() {
         className="mb-6"
       />
       {categoryQuery.isPending ? (
-        <div className="flex justify-center py-16">
+        <div
+          role="status"
+          className="flex items-center justify-center gap-3 py-16 text-muted-foreground"
+        >
+          <h1 className="sr-only">Category</h1>
           <Spinner />
+          <span>Loading…</span>
         </div>
       ) : notFound ? (
         <Unavailable
@@ -106,13 +111,16 @@ function RouteComponent() {
           message="There is no category at this address."
         />
       ) : categoryQuery.isError || !category ? (
-        <ErrorAlert
-          type="error"
-          header="Couldn't load this category"
-          onRetry={() => categoryQuery.refetch()}
-        >
-          <p>{apiErrorMessage(categoryQuery.error)}</p>
-        </ErrorAlert>
+        <>
+          <h1 className="sr-only">Category</h1>
+          <ErrorAlert
+            type="error"
+            header="Couldn't load this category"
+            onRetry={() => categoryQuery.refetch()}
+          >
+            <p>{apiErrorMessage(categoryQuery.error)}</p>
+          </ErrorAlert>
+        </>
       ) : category.status === 'archived' ? (
         <Unavailable
           title={`${category.name} is no longer available`}

@@ -116,7 +116,6 @@ const CASES: Case[] = [
     title: 'Home',
     queries: ['course.myEnrolments'],
     signedIn: true,
-    known: { loading: '#1310' },
   },
   {
     path: '/courses',
@@ -132,25 +131,21 @@ const CASES: Case[] = [
     path: '/category/science',
     title: { loading: 'Category', error: 'Category', loaded: 'Science' },
     queries: ['category.bySlug'],
-    known: { loading: '#1310', error: '#1310' },
   },
   {
     path: '/instructors/gil',
     title: { loading: 'Instructor', error: 'Instructor', loaded: 'Gil Strang' },
     queries: ['instructorProfile.publicView'],
-    known: { loading: '#1310', error: '#1310' },
   },
   {
     path: '/learn/course-1',
     title: { loading: 'Course', error: 'Course', loaded: 'Linear Algebra' },
     queries: ['course.publicView'],
-    known: { loading: '#1310', error: '#1310' },
   },
   {
     path: '/certificates/ABCD',
     title: 'Certificate',
     queries: ['certificate.verify'],
-    known: { loading: '#1310', error: '#1310' },
   },
   {
     path: '/my-learning',

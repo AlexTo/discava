@@ -7,6 +7,7 @@ import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
+import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useAuth } from 'react-oidc-context';
@@ -54,6 +55,7 @@ function RouteComponent() {
           className="space-y-4 rounded-2xl border p-10"
           data-testid="certificate-loading"
         >
+          <h1 className="sr-only">Certificate</h1>
           <Skeleton className="mx-auto h-4 w-48" />
           <Skeleton className="mx-auto h-8 w-64" />
           <Skeleton className="mx-auto h-4 w-56" />
@@ -73,12 +75,14 @@ function RouteComponent() {
           </div>
         ) : (
           <div className="space-y-4">
-            <ErrorAlert type="error" header="Couldn't check this certificate">
-              Something went wrong. Try again.
+            <h1 className="sr-only">Certificate</h1>
+            <ErrorAlert
+              type="error"
+              header="Couldn't check this certificate"
+              onRetry={() => void query.refetch()}
+            >
+              {apiErrorMessage(query.error)}
             </ErrorAlert>
-            <Button variant="outline" onClick={() => void query.refetch()}>
-              Try again
-            </Button>
           </div>
         )
       ) : query.data.status === 'revoked' ? (
