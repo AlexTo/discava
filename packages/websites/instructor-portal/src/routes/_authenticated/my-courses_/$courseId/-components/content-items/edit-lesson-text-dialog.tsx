@@ -36,6 +36,7 @@ import { Trash2 } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { RichTextEditor } from '../rich-text-editor';
+import { ROW_CONTROLS } from '../sortable-list';
 import { studentActivityNote } from '../student-activity';
 
 export function EditLessonTextDialog({
@@ -259,6 +260,7 @@ export function RemoveLessonTextButton({
   archive,
   students = 0,
   noun = 'text',
+  onRemoved,
 }: {
   courseId: string;
   moduleId: string;
@@ -272,6 +274,9 @@ export function RemoveLessonTextButton({
   students?: number;
   // What it's called in the dialog: 'text' by default, or 'quiz'.
   noun?: string;
+  // Called once it's removed, so the list can move focus again after it
+  // redraws.
+  onRemoved?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -371,15 +376,20 @@ export function RemoveLessonTextButton({
                 return;
               }
               const row = triggerRef.current?.closest('[data-content-row]');
-              const neighbour =
-                row?.nextElementSibling ?? row?.previousElementSibling;
+              // The add buttons follow the last row, so a sibling only counts
+              // if it is a row.
+              const neighbour = [
+                row?.nextElementSibling,
+                row?.previousElementSibling,
+              ].find((element) => element?.matches('[data-content-row]'));
               afterRemoval.current =
-                neighbour?.querySelector<HTMLElement>('button, a[href]') ??
+                neighbour?.querySelector<HTMLElement>(ROW_CONTROLS) ??
                 row
                   ?.closest('article')
                   ?.querySelector<HTMLElement>('button, a[href]') ??
                 null;
               setOpen(false);
+              onRemoved?.();
               void queryClient.invalidateQueries({
                 queryKey: course.view.queryKey({ courseId }),
               });

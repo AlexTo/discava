@@ -14,10 +14,10 @@ import {
   PencilLine,
   Video,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { HiddenBadge } from '../hidden-badge';
-import { DragHandle, SortableList } from '../sortable-list';
+import { DragHandle, ROW_CONTROLS, SortableList } from '../sortable-list';
 import { ContentItemVisibilityButton } from '../visibility-buttons';
 import { AttachLessonFileDialog } from './attach-lesson-file-dialog';
 import {
@@ -109,6 +109,49 @@ export function LessonContentItemsRow({
       queryKey: course.view.queryKey({ courseId }),
     });
 
+  // The item just removed and the row that takes focus after it. Removing the
+  // second-to-last item redraws the one left (the list stops being sortable),
+  // which takes focus away from it, so once the reloaded course no longer has
+  // the item, focus goes to that row again, or to the lesson if none is left.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [removed, setRemoved] = useState<{
+    contentItemId: string;
+    neighbourId?: string;
+  }>();
+  useEffect(() => {
+    if (
+      !removed ||
+      contentItems.some((item) => item.contentItemId === removed.contentItemId)
+    ) {
+      return;
+    }
+    setRemoved(undefined);
+    if (document.activeElement && document.activeElement !== document.body) {
+      return;
+    }
+    const row = removed.neighbourId
+      ? listRef.current?.querySelector(
+          `[data-content-row="${CSS.escape(removed.neighbourId)}"]`,
+        )
+      : undefined;
+    (
+      row?.querySelector<HTMLElement>(ROW_CONTROLS) ??
+      listRef.current
+        ?.closest('article')
+        ?.querySelector<HTMLElement>('button, a[href]')
+    )?.focus();
+  }, [removed, contentItems]);
+  const onRemoved = (contentItemId: string) => () => {
+    const index = contentItems.findIndex(
+      (item) => item.contentItemId === contentItemId,
+    );
+    setRemoved({
+      contentItemId,
+      neighbourId: (contentItems[index + 1] ?? contentItems[index - 1])
+        ?.contentItemId,
+    });
+  };
+
   // The row's own content, beside its drag handle.
   const renderItem = (item: ContentItem, handle: ReactNode) =>
     item.type === 'quiz' ? (
@@ -164,6 +207,7 @@ export function LessonContentItemsRow({
               archive={archive}
               students={item.studentActivityCount}
               noun="quiz"
+              onRemoved={onRemoved(item.contentItemId)}
             />
           </>
         )}
@@ -228,6 +272,7 @@ export function LessonContentItemsRow({
               archive={archive}
               students={item.studentActivityCount}
               noun="file"
+              onRemoved={onRemoved(item.contentItemId)}
             />
           </>
         )}
@@ -407,6 +452,7 @@ export function LessonContentItemsRow({
               title={item.title}
               students={item.studentActivityCount}
               archive={archive}
+              onRemoved={onRemoved(item.contentItemId)}
             />
           </>
         )}
@@ -414,7 +460,7 @@ export function LessonContentItemsRow({
     );
 
   return (
-    <div className="bg-muted/15 pb-3 pl-12 pr-4 sm:pl-24 sm:pr-5">
+    <div ref={listRef} className="bg-muted/15 pb-3 pl-12 pr-4 sm:pl-24 sm:pr-5">
       <SortableList
         items={contentItems}
         getId={(item) => item.contentItemId}
@@ -433,7 +479,7 @@ export function LessonContentItemsRow({
         renderItem={(item, _index, row) => (
           <div
             ref={row?.ref}
-            data-content-row=""
+            data-content-row={item.contentItemId}
             className={cn(
               ROW_CLASS,
               row?.isDragging && 'relative z-10 bg-background shadow-md',

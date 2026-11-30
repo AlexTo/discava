@@ -51,6 +51,10 @@ function SortableItem({
   return children({ id, ref, handleRef, isDragging, disabled });
 }
 
+// A row's controls other than its drag handle: the handle goes when the list
+// drops below two rows, so it can't be where focus is sent.
+export const ROW_CONTROLS = 'button:not([data-drag-handle]), a[href]';
+
 // The grip a row is dragged by. Being the handle, rather than the whole row,
 // keeps the row's own buttons working; it can also be picked up with the
 // keyboard (Space or Enter, then the arrow keys, then Space or Enter to drop,
