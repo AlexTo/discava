@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import {
   createPaginatedQueryOutputSchema,
@@ -10,10 +11,10 @@ import {
 
 // Where a quiz sits in the curriculum: a content item's full key.
 export const QuizRefSchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
-  lessonId: z.string().max(128),
-  contentItemId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
+  lessonId: entityId().max(128),
+  contentItemId: entityId().max(128),
 });
 
 export type IQuizRef = z.output<typeof QuizRefSchema>;

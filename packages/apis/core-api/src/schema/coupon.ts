@@ -2,10 +2,11 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 export const CouponPreviewInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   // As the student typed it; the server normalises it.
   code: z.string().max(100),
 });

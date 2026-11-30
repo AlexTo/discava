@@ -2,10 +2,11 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 export const EnrolmentSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   userId: z.string().max(128),
   status: z.enum(['active', 'completed', 'dropped']),
   progressPercent: z.number(),
@@ -22,7 +23,7 @@ export const EnrolmentSchema = z.object({
 export type IEnrolment = z.output<typeof EnrolmentSchema>;
 
 export const EnrolInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IEnrolInput = z.output<typeof EnrolInputSchema>;
@@ -30,13 +31,13 @@ export type IEnrolInput = z.output<typeof EnrolInputSchema>;
 export const EnrolOutputSchema = EnrolmentSchema;
 
 export const DismissFirstLessonPromptInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export const DismissFirstLessonPromptOutputSchema = EnrolmentSchema;
 
 export const MyEnrolmentInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IMyEnrolmentInput = z.output<typeof MyEnrolmentInputSchema>;
@@ -54,7 +55,7 @@ export const MyCourseEnrolmentSchema = EnrolmentSchema.extend({
 export const MyEnrolmentOutputSchema = MyCourseEnrolmentSchema.nullable();
 
 export const UnenrolInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export const UnenrolOutputSchema = MyCourseEnrolmentSchema;
@@ -73,7 +74,7 @@ export type IMyEnrolmentsInput = z.output<typeof MyEnrolmentsInputSchema>;
 // Where a student picks a course up: the first lesson, in course order, that
 // they haven't completed.
 export const NextLessonSchema = z.object({
-  lessonId: z.string().max(128),
+  lessonId: entityId().max(128),
   title: z.string(),
   moduleTitle: z.string(),
   // 0-based position of its module in the course.
@@ -81,7 +82,7 @@ export const NextLessonSchema = z.object({
 });
 
 export const MyEnrolmentSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   description: z.string().optional(),
   imageKey: z.string().optional(),

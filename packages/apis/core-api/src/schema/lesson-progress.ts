@@ -2,10 +2,11 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 export const MyLessonProgressInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IMyLessonProgressInput = z.output<
@@ -13,7 +14,7 @@ export type IMyLessonProgressInput = z.output<
 >;
 
 export const LessonProgressSchema = z.object({
-  lessonId: z.string().max(128),
+  lessonId: entityId().max(128),
   status: z.enum(['not_started', 'in_progress', 'completed']),
   completedAt: z.string().optional(),
 });

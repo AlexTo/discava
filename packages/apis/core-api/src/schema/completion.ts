@@ -2,14 +2,15 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // Where a content item sits in the curriculum: its full key.
 export const ContentItemRefSchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
-  lessonId: z.string().max(128),
-  contentItemId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
+  lessonId: entityId().max(128),
+  contentItemId: entityId().max(128),
 });
 
 export type IContentItemRef = z.output<typeof ContentItemRefSchema>;
@@ -29,7 +30,7 @@ export type ICompleteContentItemInput = z.output<
 export const CompleteContentItemOutputSchema = ItemCompletionSchema;
 
 export const MyItemCompletionsInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IMyItemCompletionsInput = z.output<

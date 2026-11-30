@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // The reasons an instructor may give. `refunded` is the administrator's alone.
@@ -21,7 +22,7 @@ const StoredRevocationReasonSchema = z.enum([
 export const CertificateNoteSchema = z.string().max(500);
 
 export const ListCertificatesInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   cursor: z.string().min(1).optional(),
 });
 
@@ -46,7 +47,7 @@ export const ListCertificatesOutputSchema = z.object({
 });
 
 export const CertificateHistoryInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   certificateId: z.string().max(100),
 });
 
@@ -63,7 +64,7 @@ export const CertificateHistoryOutputSchema = z.array(
 );
 
 export const RevokeCertificateInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   certificateId: z.string().max(100),
   reason: InstructorRevocationReasonSchema,
   // Required for `other`.
@@ -71,7 +72,7 @@ export const RevokeCertificateInputSchema = z.object({
 });
 
 export const RestoreCertificateInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   certificateId: z.string().max(100),
   note: CertificateNoteSchema.optional(),
 });
