@@ -178,7 +178,10 @@ describe('transcript.search', () => {
     expect(body.query.bool.filter).toContainEqual({
       terms: { contentItemId: ['i1'] },
     });
-    expect(searchMock.mock.calls[0]?.[1]).toEqual({ requestTimeout: 8000 });
+    expect(searchMock.mock.calls[0]?.[1]).toEqual({
+      requestTimeout: 8000,
+      maxRetries: 0,
+    });
   });
 
   it('returns nothing without calling OpenSearch when no video is watchable', async () => {

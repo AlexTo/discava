@@ -244,6 +244,7 @@ export const publicSuggestCourses = publicSearchProcedure
         },
         {
           requestTimeout: searchRequestTimeout(ctx, SUGGEST_REQUEST_TIMEOUT_MS),
+          maxRetries: 0,
         },
       )
       .catch(mapSearchError);

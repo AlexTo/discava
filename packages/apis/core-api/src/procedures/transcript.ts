@@ -77,7 +77,7 @@ export const searchTranscripts = courseSearchProcedure
             language: input.language,
           }) as never,
         },
-        { requestTimeout: searchRequestTimeout(ctx) },
+        { requestTimeout: searchRequestTimeout(ctx), maxRetries: 0 },
       )
       .catch(mapSearchError);
 

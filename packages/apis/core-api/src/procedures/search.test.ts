@@ -165,6 +165,8 @@ describe('course.publicSearch', () => {
     expect(searchMock.mock.calls[0][1].requestTimeout).toBe(7_400);
     expect(searchMock.mock.calls[1][1].requestTimeout).toBe(8_000);
     expect(searchMock.mock.calls[2][1].requestTimeout).toBe(1_500);
+    // A retry would run past the Lambda's time left.
+    expect(searchMock.mock.calls[2][1].maxRetries).toBe(0);
   });
 
   it('turns a cold-start timeout into a clear, retriable error', async () => {
