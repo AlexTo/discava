@@ -204,7 +204,7 @@ describe('StartCourse', () => {
 });
 
 describe('StartCourse as a reviewer', () => {
-  it('opens the course home, never a lesson, and asks for nothing of the learner’s', async () => {
+  it('opens the course home, never a lesson, without saying they enrolled, and asks for nothing of the learner’s', async () => {
     const { calls } = render({
       'course.view': () => ({ ...threeLessons, viewer: 'reviewer' }),
     });
@@ -214,7 +214,7 @@ describe('StartCourse as a reviewer', () => {
       to: '/learn/$courseId/home',
       params: { courseId: 'course-1' },
       replace: true,
-      state: { enrolled: true },
+      state: { enrolled: false },
     });
     const paths = calls.map((call) => call.path);
     for (const path of [
