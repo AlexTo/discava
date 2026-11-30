@@ -61,13 +61,12 @@ const others: OtherPull[] = all<{
     number: other.number,
     commits: all<ApiCommit>(
       `repos/${repository}/pulls/${other.number}/commits?per_page=100`,
-    )
-      .filter((commit) => commit.parents.length < 2)
-      .map((commit) => commit.sha),
+    ).map((commit) => commit.sha),
   }));
 
 const problems = checkPrScope(
   {
+    number,
     headBranch: pull.head.ref,
     body: pull.body ?? '',
     commits,
