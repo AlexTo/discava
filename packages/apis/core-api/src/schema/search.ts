@@ -34,7 +34,7 @@ export const SearchCoursesInputSchema = z.object({
   // set isn't a stable ordered scan, so there's nothing to encode beyond a
   // position.
   cursor: z.number().int().min(0).optional(),
-  limit: z.number().max(50).optional().default(10),
+  limit: z.number().int().min(1).max(50).optional().default(10),
 });
 
 export type ISearchCoursesInput = z.output<typeof SearchCoursesInputSchema>;

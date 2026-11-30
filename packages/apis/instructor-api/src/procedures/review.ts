@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { withCursor } from '@discava/common-server-utils/cursor';
 import { transactionConflict } from '@discava/common-server-utils/trpc-api-base';
 import {
   type CoreTable,
@@ -129,13 +130,13 @@ export const listReviews = courseInstructorProcedure(ListReviewsInputSchema)
     const items: IInstructorReview[] = [];
     let cursor: string | null = input.cursor ?? null;
     do {
-      const page = await coreTable.entities.review.query
-        .byCourse({ courseId })
-        .go({
+      const page = await withCursor(input.cursor, () =>
+        coreTable.entities.review.query.byCourse({ courseId }).go({
           cursor: cursor ?? undefined,
           limit: limit - items.length,
           order: 'desc',
-        });
+        }),
+      );
       for (const stored of page.data) {
         if (stored.status === 'visible') {
           items.push(toInstructorReview(stored));

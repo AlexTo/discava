@@ -80,6 +80,17 @@ export const mapSearchError = (error: unknown): never => {
       cause: error,
     });
   }
+  // OpenSearch answering 400 is rejecting the caller's input (a negative
+  // size, a window past the limit), not failing itself.
+  if (
+    error instanceof openSearchErrors.ResponseError &&
+    error.statusCode === 400
+  ) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Invalid search request',
+    });
+  }
   throw error;
 };
 

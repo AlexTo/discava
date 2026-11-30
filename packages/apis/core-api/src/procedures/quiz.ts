@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { withCursor } from '@discava/common-server-utils/cursor';
 import { transactionConflict } from '@discava/common-server-utils/trpc-api-base';
 import {
   type CoreTable,
@@ -423,14 +424,15 @@ export const myQuizAttempts = courseProcedure
     // One page at a time: with unlimited attempts the history has no bound.
     // attemptIds are UUIDv7, so the sort key orders attempts by submission;
     // order: 'desc' puts the latest first.
-    const { data: attempts, cursor } =
-      await coreTable.entities.quizAttempt.query
+    const { data: attempts, cursor } = await withCursor(input.cursor, () =>
+      coreTable.entities.quizAttempt.query
         .primary({
           userId,
           courseId: input.courseId,
           contentItemId: input.contentItemId,
         })
-        .go({ cursor: input.cursor, limit: input.limit, order: 'desc' });
+        .go({ cursor: input.cursor, limit: input.limit, order: 'desc' }),
+    );
 
     return {
       summary: summary ? asSummary(summary, quiz.settings) : null,

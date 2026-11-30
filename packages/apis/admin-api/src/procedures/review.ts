@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { withCursor } from '@discava/common-server-utils/cursor';
 import {
   type CoreTable,
   cancellationReasons,
@@ -109,9 +110,11 @@ export const listReviewCourses = adminProcedure
     let after = start.after;
     let next: string | undefined;
     while (courses.length < limit) {
-      const page = await coreTable.entities.course.query
-        .byStatus({ status })
-        .go({ cursor: after, limit: limit - courses.length, order: 'desc' });
+      const page = await withCursor(after, () =>
+        coreTable.entities.course.query
+          .byStatus({ status })
+          .go({ cursor: after, limit: limit - courses.length, order: 'desc' }),
+      );
       for (const course of page.data) {
         courses.push({
           courseId: course.courseId,
@@ -162,9 +165,11 @@ export const listAdminReviews = adminProcedure
 
     await requireReviewableCourse(coreTable, courseId);
 
-    const page = await coreTable.entities.review.query
-      .byCourse({ courseId })
-      .go({ cursor: input.cursor, limit, order: 'desc' });
+    const page = await withCursor(input.cursor, () =>
+      coreTable.entities.review.query
+        .byCourse({ courseId })
+        .go({ cursor: input.cursor, limit, order: 'desc' }),
+    );
 
     return {
       items: page.data.map(toAdminReview),

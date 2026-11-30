@@ -246,6 +246,28 @@ describe('listCoursesByInstructor reviewState', () => {
 });
 
 describe('publicListCourses', () => {
+  it('answers 400 for a cursor the table cannot read', async () => {
+    courseQueryByStatus.mockReturnValue({
+      go: vi.fn().mockRejectedValue(
+        Object.assign(new Error('Unknown error'), {
+          isElectroError: true,
+          cause: new Error('Unable to parse cursor'),
+        }),
+      ),
+    });
+
+    await expect(
+      callAnonymously().publicListCourses({ cursor: 'abc' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
+  });
+
+  it.each([0, -1, 0.5])('refuses limit %s', async (limit) => {
+    await expect(
+      callAnonymously().publicListCourses({ limit }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(courseQueryByStatus).not.toHaveBeenCalled();
+  });
+
   it('allows unauthenticated callers', async () => {
     courseQueryByStatus.mockReturnValue({
       go: vi.fn().mockResolvedValue({ data: [course], cursor: null }),
