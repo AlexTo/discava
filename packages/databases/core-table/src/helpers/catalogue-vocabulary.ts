@@ -58,7 +58,9 @@ export const normaliseTags = (tags: readonly string[]): string[] => {
 /**
  * A category name as shown: trimmed with inner spaces collapsed. Names are
  * compared case-insensitively (see categoryNameKey). Throws
- * InvalidRequestError unless it is 1 to 60 characters.
+ * InvalidRequestError unless it is 1 to 60 characters with at least one
+ * letter or digit (the slug is built from them), whether the category is
+ * created or renamed.
  */
 export const normaliseCategoryName = (name: string): string => {
   const normalised = collapse(name);
@@ -67,6 +69,7 @@ export const normaliseCategoryName = (name: string): string => {
       `A category name must be 1 to ${CATEGORY_NAME_MAX_LENGTH} characters`,
     );
   }
+  categorySlug(normalised);
   return normalised;
 };
 

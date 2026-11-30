@@ -128,9 +128,10 @@ export function CoursePage({ courseId }: { courseId: string }) {
   }
 
   if (courseQuery.isError || !courseQuery.data) {
-    const notFound =
-      (courseQuery.error as { data?: { code?: string } } | undefined)?.data
-        ?.code === 'NOT_FOUND';
+    // An over-long course id is refused with BAD_REQUEST: it can't exist.
+    const code = (courseQuery.error as { data?: { code?: string } } | undefined)
+      ?.data?.code;
+    const notFound = code === 'NOT_FOUND' || code === 'BAD_REQUEST';
 
     return (
       <main className="mx-auto w-full max-w-3xl px-6 py-24 text-center lg:px-8">

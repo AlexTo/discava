@@ -511,6 +511,20 @@ describe('CourseHome', () => {
       await screen.findByRole('heading', { name: 'Course not found' }),
     ).toBeInTheDocument();
   });
+
+  it("says a course with an id that can't exist is not found", async () => {
+    renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: handlers({
+        'course.view': () => {
+          throw new ApiError('BAD_REQUEST', 'Too big');
+        },
+      }),
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Course not found' }),
+    ).toBeInTheDocument();
+  });
 });
 
 const openLesson = (
