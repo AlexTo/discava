@@ -6,7 +6,8 @@
     "./counter-live-region.grit",
     "./error-message.grit",
     "./hash-anchor.grit",
-    "./setter-in-catch.grit"
+    "./setter-in-catch.grit",
+    "./opensearch-retries.grit"
   ],
   "linter": { "enabled": true, "rules": { "preset": "none" } }
 }

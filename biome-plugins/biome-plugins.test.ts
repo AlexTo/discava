@@ -17,6 +17,7 @@ const rules = {
   'error-message': 'Use `apiErrorMessage(error)`',
   'hash-anchor': 'Use a router `Link` with `hash`',
   'setter-in-catch': 'A failed save keeps everything that was typed',
+  'opensearch-retries': 'also sets `maxRetries: 0`',
 } as const;
 
 const lint = (fixture: string) => {
