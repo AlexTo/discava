@@ -372,6 +372,13 @@ test('a long description does not make a tall card on a phone', async ({
 
   await card(longTitle).getByRole('link', { name: longTitle }).click();
   await expect(page).toHaveURL(new RegExp(`/learn/${long.courseId}`));
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'About this course' }),
+  ).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'course page about section at phone width', {
+    fullPage: true,
+  });
 });
 
 test('the caption languages card fits a phone and each checkbox is one target', async ({
