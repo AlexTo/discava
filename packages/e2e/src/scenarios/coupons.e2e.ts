@@ -93,6 +93,11 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     ).toBeVisible();
     await screenshot(instructor, 'coupons-duplicate-code');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      instructor.getByRole('button', { name: 'Create code' }),
+    ).toBeFocused();
+    await screenshot(instructor, 'coupons-focus-back-on-create-code');
   });
 
   await test.step('the instructor changes the limit and disables the code', async () => {

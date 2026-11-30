@@ -194,6 +194,32 @@ describe('Coupons screen', () => {
       );
     });
 
+    it('returns focus to Create code after a code is added to the list', async () => {
+      const rendered = render({ 'coupon.create': () => coupon() });
+      const button = await screen.findByRole('button', { name: 'Create code' });
+      const dialog = await open(rendered);
+      const { user } = rendered;
+
+      await user.type(within(dialog).getByLabelText('Percent'), '15');
+      await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
+
+    it('returns focus to Create code when the dialog is cancelled', async () => {
+      const rendered = render({});
+      const button = await screen.findByRole('button', { name: 'Create code' });
+      const dialog = await open(rendered);
+
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      );
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
+
     it('converts a fixed amount to minor units', async () => {
       const rendered = render({
         ...empty,
@@ -417,6 +443,39 @@ describe('Coupons screen', () => {
         courseId: 'c1',
         code: 'SPRING-25',
       });
+    });
+
+    it('returns focus to Edit limits after saving', async () => {
+      const { user } = render({ 'coupon.update': () => coupon() });
+
+      const edit = await screen.findByRole('button', {
+        name: 'Edit limits for SPRING-25',
+      });
+      await user.click(edit);
+      const dialog = await screen.findByRole('dialog');
+      const limit = within(dialog).getByLabelText('Maximum redemptions');
+      await user.clear(limit);
+      await user.type(limit, '4');
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(edit).toHaveFocus();
+    });
+
+    it('returns focus to Delete when the confirmation is cancelled', async () => {
+      const { user } = render({
+        'coupon.list': () => ({ items: [coupon({ redeemedCount: 0 })] }),
+      });
+
+      const remove = await screen.findByRole('button', {
+        name: 'Delete SPRING-25',
+      });
+      await user.click(remove);
+      const dialog = await screen.findByRole('alertdialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(remove).toHaveFocus();
     });
 
     it('offers no Delete when the code has redemptions', async () => {
