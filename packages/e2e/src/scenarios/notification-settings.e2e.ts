@@ -115,6 +115,9 @@ test('an unsubscribe link stops a type of email only when the button is pressed'
     page.getByText("You won't get Assignment returned emails any more."),
   ).toBeVisible();
   await expect(
+    page.getByRole('heading', { level: 1, name: /any more\.$/ }),
+  ).toBeFocused();
+  await expect(
     page.getByRole('link', { name: 'Notification settings' }),
   ).toBeVisible();
   await screenshot(page, 'emails stopped');

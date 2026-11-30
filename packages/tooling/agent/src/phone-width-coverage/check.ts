@@ -33,11 +33,6 @@ export interface AllowedRoute {
 /** Routes with no step in phone-width.e2e.ts, each with its reason. */
 export const ALLOW_LIST: AllowedRoute[] = [
   {
-    portal: 'student',
-    route: '/unsubscribe',
-    reason: 'no phone-width step yet (#1310)',
-  },
-  {
     portal: 'instructor',
     route: '/my-courses/$courseId/coupons',
     reason: 'Coupons has no phone-width step yet (#1311)',

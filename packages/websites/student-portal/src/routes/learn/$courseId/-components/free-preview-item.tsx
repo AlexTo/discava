@@ -5,8 +5,8 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { HlsVideo } from '@discava/common-shadcn/components/hls-video';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { RichTextView } from '@discava/common-shadcn/components/rich-text-view';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Card, CardContent } from '@discava/common-shadcn/components/ui/card';
 import {
   Item,
@@ -16,13 +16,12 @@ import {
   ItemMedia,
   ItemTitle,
 } from '@discava/common-shadcn/components/ui/item';
-import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { fileKind, formatFileSize } from '@discava/common-web-utils/file-size';
 import type { IFreePreviewItem } from '@discava/core-api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../api';
 import { ITEM_TYPES, itemAnchor } from './content-item';
 
@@ -63,6 +62,13 @@ function PreviewVideo({
     ),
   );
 
+  // Play is replaced by the player, so the player takes focus.
+  const playerRef = useRef<HTMLDivElement>(null);
+  const loaded = Boolean(video.data);
+  useEffect(() => {
+    if (loaded) playerRef.current?.focus();
+  }, [loaded]);
+
   if (!item.playable) {
     return (
       <ErrorAlert header="This video is being prepared.">
@@ -72,14 +78,16 @@ function PreviewVideo({
   }
   if (video.data) {
     return (
-      <HlsVideo
-        url={video.data.url}
-        withCredentials={video.data.withCredentials}
-        title={item.title}
-        captions={video.data.captions}
-        className="aspect-video w-full rounded-xl bg-black"
-        autoPlay
-      />
+      <div ref={playerRef} tabIndex={-1} className="outline-none">
+        <HlsVideo
+          url={video.data.url}
+          withCredentials={video.data.withCredentials}
+          title={item.title}
+          captions={video.data.captions}
+          className="aspect-video w-full rounded-xl bg-black"
+          autoPlay
+        />
+      </div>
     );
   }
   if (video.isError) {
@@ -88,20 +96,25 @@ function PreviewVideo({
         It may have been removed.
       </ErrorAlert>
     ) : (
-      <ErrorAlert type="error" header="Couldn't load this video">
+      <ErrorAlert
+        type="error"
+        header="Couldn't load this video"
+        onRetry={() => void video.refetch()}
+      >
         {apiErrorMessage(video.error)}
       </ErrorAlert>
     );
   }
   return (
     <div className="flex aspect-video items-center justify-center rounded-xl bg-muted">
-      {requested ? (
-        <Spinner />
-      ) : (
-        <Button type="button" onClick={() => setRequested(true)}>
-          Play
-        </Button>
-      )}
+      <PendingButton
+        type="button"
+        pending={requested}
+        pendingLabel="Loading video…"
+        onClick={() => setRequested(true)}
+      >
+        Play
+      </PendingButton>
     </div>
   );
 }
@@ -153,13 +166,14 @@ function PreviewFile({
           </ItemDescription>
         </ItemContent>
         <ItemActions>
-          <Button
+          <PendingButton
             type="button"
+            pending={isFetching}
+            pendingLabel="Preparing…"
             onClick={() => void download()}
-            disabled={isFetching}
           >
-            {isFetching ? 'Preparing…' : 'Download'}
-          </Button>
+            Download
+          </PendingButton>
         </ItemActions>
       </Item>
       {error ? (

@@ -334,7 +334,7 @@ describe('EnrolmentActions: paid courses', () => {
 
     expect(
       await screen.findByRole('button', { name: 'Starting payment…' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
     expect(assign).toHaveBeenCalledWith('https://pay.test/session-1');
     expect(calls).toContainEqual({
       path: 'payment.checkout',
@@ -1138,7 +1138,7 @@ describe('EnrolmentActions: a discount code', () => {
 
     expect(
       screen.getByRole('button', { name: 'Starting payment…' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: 'Buy now' })).toBeNull();
     expect(
       calls.filter(({ path }) => path === 'payment.checkout'),

@@ -111,6 +111,7 @@ export function FreePreviewPage({
   ) {
     return (
       <main className="mx-auto w-full max-w-3xl px-6 py-24 lg:px-8">
+        <h1 className="sr-only">Free preview</h1>
         <div
           role="status"
           className="flex items-center justify-center gap-3 text-muted-foreground"
@@ -242,12 +243,14 @@ function PageError({
 }) {
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-24 lg:px-8">
-      <ErrorAlert type="error" header="Couldn't load this preview">
+      <h1 className="sr-only">Free preview</h1>
+      <ErrorAlert
+        type="error"
+        header="Couldn't load this preview"
+        onRetry={onRetry}
+      >
         {apiErrorMessage(error)}
       </ErrorAlert>
-      <Button className="mt-6" onClick={onRetry}>
-        Try again
-      </Button>
     </main>
   );
 }

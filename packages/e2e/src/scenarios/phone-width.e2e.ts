@@ -607,6 +607,35 @@ test('an instructor profile fits a phone with a 60-character name', async ({
   });
 });
 
+test('the unsubscribe page fits a phone, and focus follows its button', async ({
+  page,
+}) => {
+  const token = new URL(
+    unsubscribePageUrl(
+      uniqueName('e2e-phone-unsubscribe').replace(/ /g, '-'),
+      'assignment.returned',
+    ),
+  ).searchParams.get('token');
+  await page.goto(`${PORTALS.student}/unsubscribe?token=${token}`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Stop .* emails\?$/ }),
+  ).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectTargetAtLeast24(
+    page.getByRole('button', { name: 'Stop these emails' }),
+  );
+  await screenshot(page, 'unsubscribe at phone width');
+
+  await page.getByRole('button', { name: 'Stop these emails' }).click();
+  const stopped = page.getByRole('heading', {
+    level: 1,
+    name: /any more\.$/,
+  });
+  await expect(stopped).toBeFocused();
+  await expectNoSidewaysScroll(page);
+  await screenshot(page, 'unsubscribe after stopping at phone width');
+});
+
 test('the grading queue on the instructor home page fits a phone with long names', async ({
   page,
 }) => {

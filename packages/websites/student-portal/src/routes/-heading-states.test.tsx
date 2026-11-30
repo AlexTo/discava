@@ -198,7 +198,6 @@ const CASES: Case[] = [
     queries: ['course.publicView'],
     signedIn: true,
     states: ['loading', 'error'],
-    known: { loading: '#1310', error: '#1310' },
   },
 ];
 
@@ -267,12 +266,6 @@ describe('/unsubscribe', () => {
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
   };
-  // #1310: the loading and error branches render no h1.
-  const known: Partial<Record<State, string>> = {
-    loading: '#1310',
-    error: '#1310',
-  };
-
   it.each(STATES)('has one h1 and its own title while %s', async (state) => {
     vi.stubGlobal('fetch', vi.fn(replies[state]));
     document.title = '';
@@ -290,14 +283,7 @@ describe('/unsubscribe', () => {
       waitFor(() =>
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1),
       );
-    if (known[state]) {
-      await expect(
-        oneH1(),
-        `/unsubscribe while ${state} now has its h1: remove it from \`known\``,
-      ).rejects.toThrow();
-    } else {
-      await oneH1();
-    }
+    await oneH1();
   });
 });
 

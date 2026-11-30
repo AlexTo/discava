@@ -2,7 +2,8 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { Button } from '@discava/common-shadcn/components/ui/button';
+import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   Card,
   CardContent,
@@ -14,7 +15,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Check, Circle } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../api';
 import {
   CertificateActions,
@@ -89,6 +90,20 @@ export function CertificateRequirements({
     ),
   );
 
+  // Once the polling window has passed without a certificate, say so and
+  // offer a way to look again, rather than promising it for ever.
+  const waiting = !!query.data?.allMet && !query.data.certificate;
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (!waiting || gaveUp) return;
+    const left = Math.max(
+      0,
+      PREPARING_GIVE_UP_MS - (Date.now() - startedAt.current),
+    );
+    const timer = setTimeout(() => setGaveUp(true), left);
+    return () => clearTimeout(timer);
+  }, [waiting, gaveUp]);
+
   // The course home catches up on progress recalculation, which runs a few
   // seconds after the last completion and is what can meet "Complete every
   // item". When it lands with the course completed, look again, and give the
@@ -123,22 +138,13 @@ export function CertificateRequirements({
             <Skeleton className="h-4 w-1/3" />
           </div>
         ) : query.isError || !data ? (
-          <div role="alert" className="space-y-3 text-sm">
-            <p className="text-destructive">
-              {apiErrorMessage(
-                query.error,
-                "Couldn't load your certificate requirements.",
-              )}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => query.refetch()}
-              disabled={query.isFetching}
-            >
-              Try again
-            </Button>
-          </div>
+          <ErrorAlert
+            type="error"
+            header="Couldn't load your certificate requirements."
+            onRetry={() => void query.refetch()}
+          >
+            {apiErrorMessage(query.error)}
+          </ErrorAlert>
         ) : data.certificate?.status === 'revoked' &&
           data.certificate.revokedAt ? (
           <p className="text-sm text-muted-foreground">
@@ -156,6 +162,26 @@ export function CertificateRequirements({
               courseTitle={courseTitle}
               completedAt={completedAt ?? ''}
             />
+          </div>
+        ) : data.allMet && gaveUp ? (
+          <div className="space-y-3 text-sm" role="status">
+            <p className="text-muted-foreground">
+              Your certificate is taking longer than expected. It will appear
+              here once it is ready.
+            </p>
+            <PendingButton
+              type="button"
+              variant="outline"
+              size="sm"
+              pending={query.isFetching}
+              pendingLabel="Checking…"
+              onClick={() => {
+                startedAt.current = Date.now();
+                void query.refetch();
+              }}
+            >
+              Check again
+            </PendingButton>
           </div>
         ) : data.allMet ? (
           <p className="text-sm text-muted-foreground" role="status">

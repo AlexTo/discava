@@ -119,8 +119,12 @@ export function CatalogueResults({
         aria-busy={searchQuery.isPlaceholderData ? 'true' : undefined}
       >
         {searchQuery.isLoading || searchQuery.isPending ? (
-          <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <div
+            role="status"
+            className="flex flex-col items-center gap-3 py-16 text-center"
+          >
             <Spinner />
+            <span className="sr-only">Loading…</span>
             {coldStart && (
               <p className="text-sm text-muted-foreground">
                 Search is starting up. This can take a minute or two.
