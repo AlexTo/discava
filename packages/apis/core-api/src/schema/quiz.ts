@@ -10,20 +10,22 @@ import {
 
 // Where a quiz sits in the curriculum: a content item's full key.
 export const QuizRefSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
 });
 
 export type IQuizRef = z.output<typeof QuizRefSchema>;
 
 // Questions as students see them. `prompt` is a Tiptap JSON string.
 export const QuizQuestionSchema = z.object({
-  questionId: z.string(),
+  questionId: z.string().max(128),
   kind: z.enum(['single', 'multiple']),
   prompt: z.string(),
-  options: z.array(z.object({ optionId: z.string(), text: z.string() })),
+  options: z.array(
+    z.object({ optionId: z.string().max(128), text: z.string() }),
+  ),
 });
 
 export type IQuizQuestion = z.output<typeof QuizQuestionSchema>;
@@ -88,7 +90,7 @@ export type ISubmitQuizAttemptInput = z.output<
 >;
 
 export const QuizAttemptSchema = z.object({
-  attemptId: z.string(),
+  attemptId: z.string().max(128),
   answers: QuizAnswersSchema,
   correctQuestionIds: z.array(z.string()),
   scorePercent: z.number(),
@@ -105,7 +107,7 @@ export const QuizSummarySchema = z.object({
   // From the quiz's current settings; null = unlimited.
   attemptsAllowed: z.number().nullable(),
   bestScore: z.number(),
-  bestAttemptId: z.string(),
+  bestAttemptId: z.string().max(128),
   passedAt: z.string().optional(),
 });
 

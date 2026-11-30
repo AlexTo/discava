@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 export const QueryInputSchema = z.object({
   cursor: z.string().optional(),
-  limit: z.number().max(100).optional().default(10),
+  limit: z.number().int().min(1).max(100).optional().default(10),
 });
 
 export type IQueryInput = z.output<typeof QueryInputSchema>;

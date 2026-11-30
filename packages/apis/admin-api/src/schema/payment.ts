@@ -62,7 +62,7 @@ export const DisconnectPaymentOutputSchema = ConnectPaymentOutputSchema;
 // An order refunded at the student's request whose refund then failed after
 // they bought the course again: they paid twice and got nothing back.
 export const RefundFailureSchema = z.object({
-  orderId: z.string(),
+  orderId: z.string().max(128),
   studentName: z.string(),
   courseTitle: z.string(),
   amount: z.number(),

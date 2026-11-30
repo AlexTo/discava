@@ -215,6 +215,12 @@ describe('reply', () => {
     );
   });
 
+  it("refuses a reply whose postId is the question's id in upper case", () => {
+    expect(() => items({ ...REPLY, postId: QID.toUpperCase() })).toThrow(
+      DiscussionInputError,
+    );
+  });
+
   it('checks, adds one to replyCount only, and creates the reply', () => {
     const list = items(REPLY);
 
@@ -318,6 +324,7 @@ describe('vote and unvote', () => {
       'voteCount = (if_not_exists(voteCount, 0) - 1)',
     );
     expect(conditionOf(list[4]!)).not.toContain('state');
+    expect(conditionOf(list[4]!)).toContain('voteCount >= 1');
   });
 });
 

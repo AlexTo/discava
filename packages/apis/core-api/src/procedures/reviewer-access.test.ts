@@ -587,7 +587,6 @@ const DOES_NOT = [
   'payment.requestRefund',
   // Reads that do not depend on enrolment or on who reads.
   'course.listByInstructor',
-  'course.listInstructors',
   'course.publicList',
   'course.publicSearch',
   'course.publicSuggest',

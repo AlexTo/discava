@@ -17,9 +17,9 @@ export const GetCertificateInputSchema = z.object({
 });
 
 export const CertificateRecordSchema = z.object({
-  certificateId: z.string(),
+  certificateId: z.string().max(100),
   learnerName: z.string(),
-  courseId: z.string(),
+  courseId: z.string().max(128),
   courseTitle: z.string(),
   completedAt: z.string(),
   issuedAt: z.string(),

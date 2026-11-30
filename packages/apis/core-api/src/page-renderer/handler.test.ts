@@ -52,7 +52,11 @@ const notFound = () => Promise.reject(new TRPCError({ code: 'NOT_FOUND' }));
 
 const build = (overrides: Partial<PageRendererDeps> = {}, config = {}) => {
   const publicView = vi.fn(async ({ courseId }: { courseId: string }) =>
-    courseId === 'c1' ? course : notFound(),
+    courseId === 'c1'
+      ? course
+      : courseId.length > 128
+        ? Promise.reject(new TRPCError({ code: 'BAD_REQUEST' }))
+        : notFound(),
   );
   const profileView = vi.fn(async ({ handle }: { handle: string }) =>
     handle.toLowerCase() === 'ada' ? profile : notFound(),
@@ -179,6 +183,14 @@ describe('page renderer: the brand', () => {
     });
     expect(data.brand).not.toHaveProperty('changedBy');
     expect(data['course.publicView']).toBeDefined();
+  });
+
+  it('answers a course ID the procedure rejects as too long with the same 404, not a 503', async () => {
+    const { render } = build();
+    const unknown = await render(get('/learn/missing'));
+    const tooLong = await render(get(`/learn/${'a'.repeat(2100)}`));
+    expect(tooLong.statusCode).toBe(404);
+    expect(tooLong).toEqual(unknown);
   });
 
   it('gives a not-found page the brand’s icon but no page data, and reads nothing for a signed-in shell', async () => {

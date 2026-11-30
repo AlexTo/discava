@@ -551,6 +551,23 @@ const createSession = async ({
 };
 
 const NO_PURCHASE = 'No purchase to refund';
+const REFUND_REFUSED =
+  "This purchase can't be refunded automatically. Please contact support to get your refund";
+
+// What is safe to log about a Stripe error: its type, code and message say why
+// a call was refused and hold no secrets. Anything else logs as its name.
+const describeStripeError = (error: unknown) => {
+  if (error instanceof Error) {
+    const { type, code } = error as { type?: unknown; code?: unknown };
+    return {
+      error: error.name,
+      ...(typeof type === 'string' ? { type } : {}),
+      ...(typeof code === 'string' ? { code } : {}),
+      ...(typeof type === 'string' ? { message: error.message } : {}),
+    };
+  }
+  return { error: 'unknown' };
+};
 
 // Asks Stripe to refund the student's own paid order, once, then marks the
 // order. It never moves the order or the enrolment: `charge.refunded` does.
@@ -634,17 +651,42 @@ export const requestRefund = courseProcedure
     }
 
     try {
-      await withStripe((stripe) =>
+      // The amount is in the key: Stripe replays a key's first answer for 24 h
+      // and refuses the same key with other parameters, so a changed amount
+      // (an operator's partial refund) must be a new request.
+      const refund = await withStripe((stripe) =>
         stripe.refunds.create(
           { payment_intent: paymentIntentId, amount },
-          { idempotencyKey: `refund-${order.orderId}` },
+          { idempotencyKey: `refund-${order.orderId}-${amount}` },
         ),
       );
+      if (refund?.status === 'failed' || refund?.status === 'canceled') {
+        console.error('Stripe returned a refund that did not go through', {
+          orderId: order.orderId,
+          refundId: refund.id,
+          status: refund.status,
+          failureReason: refund.failure_reason,
+        });
+        throw new TRPCError({
+          code: 'PRECONDITION_FAILED',
+          message: REFUND_REFUSED,
+        });
+      }
     } catch (error) {
+      if (error instanceof TRPCError) throw error;
+      const stripeError = describeStripeError(error);
       console.error('Could not create the refund', {
         orderId: order.orderId,
-        error: error instanceof Error ? error.name : 'unknown',
+        ...stripeError,
       });
+      // A refusal that a retry won't change is the student's to take to
+      // support; Stripe being unreachable or failing is a 500.
+      if (stripeError.type === 'StripeInvalidRequestError') {
+        throw new TRPCError({
+          code: 'PRECONDITION_FAILED',
+          message: REFUND_REFUSED,
+        });
+      }
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
         message: "Couldn't request the refund",

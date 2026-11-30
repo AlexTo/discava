@@ -13,7 +13,6 @@ import {
 } from './course.fixtures.js';
 import {
   listCoursesByInstructor,
-  listInstructorsForCourse,
   previewVideoUrl,
   publicListCourses,
   publicViewCourse,
@@ -71,7 +70,6 @@ vi.mock('@discava/core-table', async (importOriginal) => ({
 
 const router = t.router({
   listCoursesByInstructor,
-  listInstructorsForCourse,
   previewVideoUrl,
   publicListCourses,
   publicViewCourse,
@@ -79,6 +77,9 @@ const router = t.router({
 });
 
 const callAsUser = () => callerFor(router, { sub: USER_SUB });
+
+const callAsAdmin = () =>
+  callerFor(router, { sub: 'admin-1', groups: ['admin'] });
 
 const callAnonymously = () => callerFor(router);
 
@@ -88,10 +89,31 @@ describe('listCoursesByInstructor', () => {
   it('rejects unauthenticated callers', async () => {
     await expect(
       callAnonymously().listCoursesByInstructor({
-        instructorId: 'instructor-1',
+        instructorId: USER_SUB,
       }),
     ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     expect(courseInstructorQueryByInstructor).not.toHaveBeenCalled();
+  });
+
+  it("refuses a signed-in user asking for another instructor's courses", async () => {
+    await expect(
+      callAsUser().listCoursesByInstructor({ instructorId: 'instructor-2' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(courseInstructorQueryByInstructor).not.toHaveBeenCalled();
+    expect(courseGet).not.toHaveBeenCalled();
+  });
+
+  it("lets an administrator list another instructor's courses", async () => {
+    courseInstructorQueryByInstructor.mockReturnValue({
+      go: vi.fn().mockResolvedValue({ data: [], cursor: null }),
+    });
+
+    await expect(
+      callAsAdmin().listCoursesByInstructor({ instructorId: 'instructor-2' }),
+    ).resolves.toEqual({ items: [], cursor: null });
+    expect(courseInstructorQueryByInstructor).toHaveBeenCalledWith({
+      instructorId: 'instructor-2',
+    });
   });
 
   it('returns an empty page without batch-getting when the instructor teaches nothing', async () => {
@@ -100,7 +122,7 @@ describe('listCoursesByInstructor', () => {
     });
 
     const result = await callAsUser().listCoursesByInstructor({
-      instructorId: 'instructor-1',
+      instructorId: USER_SUB,
     });
 
     expect(result).toEqual({ items: [], cursor: null });
@@ -113,7 +135,7 @@ describe('listCoursesByInstructor', () => {
     });
 
     await callAsUser().listCoursesByInstructor({
-      instructorId: 'instructor-1',
+      instructorId: USER_SUB,
     });
 
     expect(
@@ -124,7 +146,7 @@ describe('listCoursesByInstructor', () => {
   it('passes cursor/limit through to the query and forwards the next cursor', async () => {
     courseInstructorQueryByInstructor.mockReturnValue({
       go: vi.fn().mockResolvedValue({
-        data: [{ courseId: 'course-1', instructorId: 'instructor-1' }],
+        data: [{ courseId: 'course-1', instructorId: USER_SUB }],
         cursor: 'next-page',
       }),
     });
@@ -133,13 +155,13 @@ describe('listCoursesByInstructor', () => {
     });
 
     const result = await callAsUser().listCoursesByInstructor({
-      instructorId: 'instructor-1',
+      instructorId: USER_SUB,
       cursor: 'prev-page',
       limit: 10,
     });
 
     expect(courseInstructorQueryByInstructor).toHaveBeenCalledWith({
-      instructorId: 'instructor-1',
+      instructorId: USER_SUB,
     });
     expect(
       courseInstructorQueryByInstructor.mock.results[0].value.go,
@@ -158,8 +180,8 @@ describe('listCoursesByInstructor', () => {
     courseInstructorQueryByInstructor.mockReturnValue({
       go: vi.fn().mockResolvedValue({
         data: [
-          { courseId: 'course-1', instructorId: 'instructor-1' },
-          { courseId: 'deleted-course', instructorId: 'instructor-1' },
+          { courseId: 'course-1', instructorId: USER_SUB },
+          { courseId: 'deleted-course', instructorId: USER_SUB },
         ],
         cursor: null,
       }),
@@ -169,7 +191,7 @@ describe('listCoursesByInstructor', () => {
     });
 
     const result = await callAsUser().listCoursesByInstructor({
-      instructorId: 'instructor-1',
+      instructorId: USER_SUB,
     });
 
     expect(result).toEqual({
@@ -196,7 +218,7 @@ describe('listCoursesByInstructor reviewState', () => {
     async (state, record) => {
       courseInstructorQueryByInstructor.mockReturnValue({
         go: vi.fn().mockResolvedValue({
-          data: [{ courseId: 'course-1', instructorId: 'instructor-1' }],
+          data: [{ courseId: 'course-1', instructorId: USER_SUB }],
           cursor: null,
         }),
       });
@@ -212,9 +234,8 @@ describe('listCoursesByInstructor reviewState', () => {
         }),
       });
 
-      // Any signed-in user, not the instructor.
       const result = await callAsUser().listCoursesByInstructor({
-        instructorId: 'instructor-1',
+        instructorId: USER_SUB,
       });
 
       expect(result.items).toHaveLength(1);
@@ -224,94 +245,29 @@ describe('listCoursesByInstructor reviewState', () => {
   );
 });
 
-describe('listInstructorsForCourse', () => {
-  it('rejects unauthenticated callers', async () => {
-    await expect(
-      callAnonymously().listInstructorsForCourse({ courseId: course.courseId }),
-    ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
-    expect(courseInstructorQueryPrimary).not.toHaveBeenCalled();
-  });
-
-  it('returns an empty page without batch-getting when the course has no instructors', async () => {
-    courseInstructorQueryPrimary.mockReturnValue({
-      go: vi.fn().mockResolvedValue({ data: [], cursor: null }),
-    });
-
-    const result = await callAsUser().listInstructorsForCourse({
-      courseId: course.courseId,
-    });
-
-    expect(result).toEqual({ items: [], cursor: null });
-    expect(userGet).not.toHaveBeenCalled();
-  });
-
-  it('defaults limit to 10 when the caller omits it', async () => {
-    courseInstructorQueryPrimary.mockReturnValue({
-      go: vi.fn().mockResolvedValue({ data: [], cursor: null }),
-    });
-
-    await callAsUser().listInstructorsForCourse({ courseId: course.courseId });
-
-    expect(
-      courseInstructorQueryPrimary.mock.results[0].value.go,
-    ).toHaveBeenCalledWith({ cursor: undefined, limit: 10 });
-  });
-
-  it('filters out null gaps from the batch-get (e.g. a user deleted after its membership row was written)', async () => {
-    courseInstructorQueryPrimary.mockReturnValue({
-      go: vi.fn().mockResolvedValue({
-        data: [
-          { courseId: course.courseId, instructorId: 'instructor-1' },
-          { courseId: course.courseId, instructorId: 'deleted-instructor' },
-        ],
-        cursor: null,
-      }),
-    });
-    const instructor = { userId: 'instructor-1', email: 'a@b.com' };
-    userGet.mockReturnValue({
-      go: vi.fn().mockResolvedValue({ data: [instructor, null] }),
-    });
-
-    const result = await callAsUser().listInstructorsForCourse({
-      courseId: course.courseId,
-    });
-
-    expect(result).toEqual({ items: [instructor], cursor: null });
-  });
-
-  it('passes cursor/limit through and batch-gets the instructors teaching a course', async () => {
-    courseInstructorQueryPrimary.mockReturnValue({
-      go: vi.fn().mockResolvedValue({
-        data: [{ courseId: course.courseId, instructorId: 'instructor-1' }],
-        cursor: 'next-page',
-      }),
-    });
-    const instructor = { userId: 'instructor-1', email: 'a@b.com' };
-    userGet.mockReturnValue({
-      go: vi.fn().mockResolvedValue({ data: [instructor] }),
-    });
-
-    const result = await callAsUser().listInstructorsForCourse({
-      courseId: course.courseId,
-      cursor: 'prev-page',
-      limit: 10,
-    });
-
-    expect(courseInstructorQueryPrimary).toHaveBeenCalledWith({
-      courseId: course.courseId,
-    });
-    expect(
-      courseInstructorQueryPrimary.mock.results[0].value.go,
-    ).toHaveBeenCalledWith({ cursor: 'prev-page', limit: 10 });
-    expect(userGet).toHaveBeenCalledWith([{ userId: 'instructor-1' }]);
-    expect(userGet.mock.results[0].value.go).toHaveBeenCalledWith({
-      preserveBatchOrder: true,
-    });
-    expect(result).toEqual({ items: [instructor], cursor: 'next-page' });
-  });
-});
-
 describe('publicListCourses', () => {
+  it('answers 400 for a cursor the table cannot read', async () => {
+    courseQueryByStatus.mockReturnValue({
+      go: vi.fn().mockRejectedValue(
+        Object.assign(new Error('Unknown error'), {
+          isElectroError: true,
+          cause: new Error('Unable to parse cursor'),
+        }),
+      ),
+    });
+
+    await expect(
+      callAnonymously().publicListCourses({ cursor: 'abc' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
+  });
+
+  it.each([0, -1, 0.5])('refuses limit %s', async (limit) => {
+    await expect(
+      callAnonymously().publicListCourses({ limit }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(courseQueryByStatus).not.toHaveBeenCalled();
+  });
+
   it('allows unauthenticated callers', async () => {
     courseQueryByStatus.mockReturnValue({
       go: vi.fn().mockResolvedValue({ data: [course], cursor: null }),

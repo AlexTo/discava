@@ -34,12 +34,12 @@ export const SubmissionStateSchema = z.enum([
 export type ISubmissionState = z.output<typeof SubmissionStateSchema>;
 
 const AssignmentRefSchema = z.object({
-  courseId: z.string().min(1),
-  contentItemId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
+  contentItemId: z.string().min(1).max(128),
 });
 
 const StudentRefSchema = AssignmentRefSchema.extend({
-  userId: z.string().min(1),
+  userId: z.string().min(1).max(128),
 });
 
 export const ListSubmissionsInputSchema = AssignmentRefSchema.extend({
@@ -55,7 +55,7 @@ const AssignmentSummarySchema = z.object({
 });
 
 export const SubmissionRowSchema = z.object({
-  userId: z.string(),
+  userId: z.string().max(128),
   displayName: z.string(),
   // false: no longer enrolled, read-only.
   enrolled: z.boolean(),
@@ -92,14 +92,14 @@ export type IListSubmissionsOutput = z.output<
 export const GetSubmissionInputSchema = StudentRefSchema;
 
 export const FeedbackRoundSchema = z.object({
-  feedbackId: z.string(),
+  feedbackId: z.string().max(128),
   kind: z.enum(['resubmission_requested', 'returned', 'amended']),
   feedback: z.string().optional(),
   points: z.number().optional(),
   pointsOutOf: z.number().optional(),
   version: z.number().int(),
   givenAt: z.string(),
-  givenBy: z.object({ userId: z.string(), displayName: z.string() }),
+  givenBy: z.object({ userId: z.string().max(128), displayName: z.string() }),
 });
 
 export type IFeedbackRound = z.output<typeof FeedbackRoundSchema>;
@@ -107,7 +107,7 @@ export type IFeedbackRound = z.output<typeof FeedbackRoundSchema>;
 export const GetSubmissionOutputSchema = z.object({
   assignment: AssignmentSummarySchema,
   student: z.object({
-    userId: z.string(),
+    userId: z.string().max(128),
     displayName: z.string(),
     enrolled: z.boolean(),
   }),

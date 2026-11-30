@@ -20,7 +20,7 @@ export const VideoUrlOutputSchema = z.object({
   withCredentials: z.boolean(),
   // The played manifest's nonce, echoed back by saveVideoPosition so a save
   // for a version since replaced is ignored.
-  versionId: z.string(),
+  versionId: z.string().max(128),
   // The caller's saved position for this version, in seconds; 0 if none.
   resumeAt: z.number().int().min(0),
   // The played version's caption tracks, the default first. Never an S3 key,
@@ -28,7 +28,7 @@ export const VideoUrlOutputSchema = z.object({
   // caption status.
   captions: z.array(
     z.object({
-      trackId: z.string(),
+      trackId: z.string().max(128),
       // BCP 47 tag, e.g. en-US.
       language: z.string(),
       // Display label, e.g. English.
@@ -65,7 +65,7 @@ export type IPreviewVideoUrlOutput = z.output<
 const VIDEO_POSITION_MAX_SECONDS = 86_400;
 
 export const SaveVideoPositionInputSchema = ContentItemRefSchema.extend({
-  versionId: z.string(),
+  versionId: z.string().max(128),
   positionSeconds: z.number().min(0).max(VIDEO_POSITION_MAX_SECONDS),
   durationSeconds: z.number().gt(0).max(VIDEO_POSITION_MAX_SECONDS),
 });

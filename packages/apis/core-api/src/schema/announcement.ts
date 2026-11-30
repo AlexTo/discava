@@ -9,8 +9,8 @@ import { z } from 'zod';
 // `version`.
 
 export const AnnouncementItemSchema = z.object({
-  announcementId: z.string(),
-  courseId: z.string(),
+  announcementId: z.string().max(128),
+  courseId: z.string().max(128),
   title: z.string(),
   // A Tiptap JSON document.
   body: z.string(),
@@ -23,7 +23,7 @@ export const AnnouncementItemSchema = z.object({
 export type IAnnouncementItem = z.output<typeof AnnouncementItemSchema>;
 
 export const ListAnnouncementsInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
   cursor: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(20).default(20),
 });

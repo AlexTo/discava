@@ -20,7 +20,7 @@ export const InstructorProfilePublicViewOutputSchema = z.object({
   photoKey: z.string().optional(),
   courses: z.array(
     z.object({
-      courseId: z.string(),
+      courseId: z.string().max(128),
       title: z.string(),
       imageKey: z.string().optional(),
       ratingAverage: z.number().optional(),

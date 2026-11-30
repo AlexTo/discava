@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 export const CheckoutInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   // A discount code as typed; the server validates it and prices the order.
   couponCode: z.string().max(100).optional(),
 });
@@ -32,7 +32,7 @@ export type IPaymentAvailableOutput = z.output<
 >;
 
 export const RequestRefundInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export type IRequestRefundInput = z.output<typeof RequestRefundInputSchema>;
@@ -45,7 +45,7 @@ export const RequestRefundOutputSchema = z.object({
 export type IRequestRefundOutput = z.output<typeof RequestRefundOutputSchema>;
 
 export const MyOrderInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export type IMyOrderInput = z.output<typeof MyOrderInputSchema>;

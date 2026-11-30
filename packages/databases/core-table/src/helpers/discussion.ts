@@ -348,8 +348,9 @@ const reply = (
   op: Extract<DiscussionOperation, { type: 'reply' }>,
 ): Items => {
   // A question's postId is its threadId, which is how later calls tell the
-  // two kinds apart: a reply may not take it.
-  if (op.postId === op.threadId) {
+  // two kinds apart: a reply may not take it. Ids are keys, and ElectroDB
+  // lower-cases key values, so they are compared ignoring case.
+  if (op.postId.toLowerCase() === op.threadId.toLowerCase()) {
     throw new DiscussionInputError("postId must not be the question's id");
   }
   const post = newPost(op, op);
@@ -424,6 +425,8 @@ const unvote = (
   entities.discussionPost
     .patch(postKey(op, op.post))
     .subtract({ voteCount: 1 })
+    // The count never goes below zero, whatever the vote record said.
+    .where((attr, o) => o.gte(attr.voteCount, 1))
     .commit(),
 ];
 

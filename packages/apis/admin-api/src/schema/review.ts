@@ -11,7 +11,7 @@ import { z } from 'zod';
 const REASON_MAX = 200;
 
 export const ReviewCourseSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   title: z.string(),
   status: z.enum(['published', 'archived']),
   ratingCount: z.number(),
@@ -38,7 +38,7 @@ export const ReviewResponseSchema = z.object({
 // A review as an admin sees it: the student's ID so it can be removed, the
 // removal's details, never an email or version.
 export const AdminReviewSchema = z.object({
-  reviewerId: z.string(),
+  reviewerId: z.string().max(128),
   reviewerName: z.string(),
   rating: z.number(),
   text: z.string().optional(),
@@ -54,7 +54,7 @@ export const AdminReviewSchema = z.object({
 export type IAdminReview = z.output<typeof AdminReviewSchema>;
 
 export const ListAdminReviewsInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
   cursor: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
@@ -65,8 +65,8 @@ export const ListAdminReviewsOutputSchema = z.object({
 });
 
 export const RemoveReviewInputSchema = z.object({
-  courseId: z.string().min(1),
-  reviewerId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
+  reviewerId: z.string().min(1).max(128),
   reason: z.string().trim().min(1).max(REASON_MAX),
 });
 

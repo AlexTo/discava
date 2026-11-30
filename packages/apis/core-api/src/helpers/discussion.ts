@@ -30,7 +30,9 @@ export const notFound = () => new TRPCError({ code: 'NOT_FOUND' });
 
 // A question's postId is its threadId.
 export const kindOf = (threadId: string, postId: string) =>
-  postId === threadId ? ('question' as const) : ('reply' as const);
+  postId.toLowerCase() === threadId.toLowerCase()
+    ? ('question' as const)
+    : ('reply' as const);
 
 export const getPost = async (
   coreTable: CoreTable,
