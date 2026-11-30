@@ -315,8 +315,9 @@ describe('publicListCourses', () => {
   it('answers 400 for a cursor the table cannot read', async () => {
     courseQueryByStatus.mockReturnValue({
       go: vi.fn().mockRejectedValue(
-        Object.assign(new Error('Unable to parse cursor'), {
+        Object.assign(new Error('Unknown error'), {
           isElectroError: true,
+          cause: new Error('Unable to parse cursor'),
         }),
       ),
     });

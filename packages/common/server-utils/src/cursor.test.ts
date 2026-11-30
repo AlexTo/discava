@@ -13,8 +13,9 @@ describe('withCursor', () => {
   it('answers BAD_REQUEST for an ElectroDB error on a caller cursor', async () => {
     await expect(
       withCursor('abc', async () => {
-        throw Object.assign(new Error('Unable to parse cursor'), {
+        throw Object.assign(new Error('Unknown error'), {
           isElectroError: true,
+          cause: new Error('Unable to parse cursor'),
         });
       }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'Invalid cursor' });
@@ -23,8 +24,12 @@ describe('withCursor', () => {
   it('answers BAD_REQUEST for a DynamoDB ValidationException', async () => {
     await expect(
       withCursor('e30', async () => {
-        throw Object.assign(new Error('starting key is invalid'), {
-          name: 'ValidationException',
+        throw Object.assign(new Error('Unknown error'), {
+          isElectroError: true,
+          name: 'ElectroError',
+          cause: Object.assign(new Error('starting key is invalid'), {
+            name: 'ValidationException',
+          }),
         });
       }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
@@ -37,11 +42,25 @@ describe('withCursor', () => {
         throw boom;
       }),
     ).rejects.toBe(boom);
-    const electro = Object.assign(new Error('x'), { isElectroError: true });
+    const throttled = Object.assign(new Error('Unknown error'), {
+      isElectroError: true,
+      name: 'ElectroError',
+      cause: Object.assign(new Error('slow down'), {
+        name: 'ThrottlingException',
+      }),
+    });
+    await expect(
+      withCursor('valid', async () => {
+        throw throttled;
+      }),
+    ).rejects.toBe(throttled);
+    const invalid = Object.assign(new Error('Unable to parse cursor'), {
+      isElectroError: true,
+    });
     await expect(
       withCursor(undefined, async () => {
-        throw electro;
+        throw invalid;
       }),
-    ).rejects.toBe(electro);
+    ).rejects.toBe(invalid);
   });
 });
