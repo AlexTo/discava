@@ -29,7 +29,10 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<'li'>) {
   return (
     <li
       data-slot="breadcrumb-item"
-      className={cn('inline-flex items-center gap-1.5', className)}
+      className={cn(
+        'inline-flex min-w-0 max-w-full items-center gap-1.5',
+        className,
+      )}
       {...props}
     />
   );
@@ -47,7 +50,10 @@ function BreadcrumbLink({
   return (
     <Comp
       data-slot="breadcrumb-link"
-      className={cn('transition-colors hover:text-foreground', className)}
+      className={cn(
+        'min-w-0 [overflow-wrap:anywhere] transition-colors hover:text-foreground',
+        className,
+      )}
       {...props}
     />
   );
@@ -60,7 +66,10 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<'span'>) {
       role="link"
       aria-disabled="true"
       aria-current="page"
-      className={cn('font-normal text-foreground', className)}
+      className={cn(
+        'min-w-0 [overflow-wrap:anywhere] font-normal text-foreground',
+        className,
+      )}
       {...props}
     />
   );

@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 import { type ApiUser, publishThroughReview, textBody } from './api.js';
 import { WORKSHEET_PDF } from './files.js';
+import { longName } from './users.js';
 import { THREE_SECOND_VIDEO } from './video.js';
 
 // Steps for free preview lessons, for scenarios to build on.
@@ -165,13 +166,19 @@ const addLessonWithItems = async (
 export const createFreePreviewCourseViaApi = async (
   instructor: ApiUser,
   title: string,
-  { openTitle = 'Open', fileName = 'worksheet.pdf' } = {},
+  {
+    long = false,
+    openTitle = long ? longName('Open') : 'Open',
+    fileName = 'worksheet.pdf',
+  }: { long?: boolean; openTitle?: string; fileName?: string } = {},
 ) => {
   const api = instructor.instructor;
+  // Phone-width scenarios pass `long` so every title is a long one.
+  const name = (short: string) => (long ? longName(short) : short);
   const { courseId } = await api.course.create.mutate({ title });
   const { moduleId } = await api.module.create.mutate({
     courseId,
-    title: 'Module 1',
+    title: name('Module 1'),
   });
   const module = { courseId, moduleId };
   const open = await addLessonWithItems(
@@ -179,9 +186,9 @@ export const createFreePreviewCourseViaApi = async (
     module,
     openTitle,
     fileName,
-    'Open',
+    long ? openTitle : 'Open',
   );
-  const locked = await addLessonWithItems(instructor, module, 'Locked');
+  const locked = await addLessonWithItems(instructor, module, name('Locked'));
   await api.lesson.setFreePreview.mutate({
     courseId,
     moduleId,
@@ -189,5 +196,5 @@ export const createFreePreviewCourseViaApi = async (
     freePreview: true,
   });
   await publishThroughReview(instructor, courseId);
-  return { courseId, moduleId, open, locked };
+  return { courseId, moduleId, open, locked, openTitle };
 };

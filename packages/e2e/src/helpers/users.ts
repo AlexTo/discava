@@ -54,6 +54,18 @@ export const newUser = (givenName: string, roles: Role[]): NewUser => {
 // find each other's (or your local) data.
 export const uniqueName = (label: string) => `${label} ${uniqueSuffix()}`;
 
+// A unique name of about 90 characters that holds one 70-character word with
+// no spaces, for phone-width scenarios: a page that does not wrap or shrink
+// such text (no `break-words` / `min-w-0`) scrolls sideways at 375px.
+export const longName = (label: string) =>
+  `${uniqueName(label)} ${'w'.repeat(70)}`;
+
+// A first name of 40 characters in one word, for phone-width scenarios: it is
+// the longest that scenarios already sign up with (the form's username is
+// built from it), and it shows in the user menu and beside reviews.
+export const longGivenName = (label: string) =>
+  `${label}${'g'.repeat(40)}`.slice(0, 40);
+
 // Signs in on the local OIDC page, which the portal has just sent the page to,
 // and waits to be back on the portal.
 export const signIn = async (page: Page, user: User) => {

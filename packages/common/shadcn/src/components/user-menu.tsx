@@ -52,7 +52,7 @@ export const UserMenu = ({ items = [] }: UserMenuProps) => {
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel className="font-semibold">
+        <DropdownMenuLabel className="font-semibold [overflow-wrap:anywhere]">
           Hi, {displayName}!
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

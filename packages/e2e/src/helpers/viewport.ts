@@ -18,8 +18,14 @@ export const expectNoSidewaysScroll = async (page: Page) => {
           if (root.scrollWidth <= root.clientWidth) {
             return 'fits';
           }
+          // The inside of an svg is skipped: its parts rarely say which
+          // element made the page wide.
           const wide = [...document.body.querySelectorAll('*')]
-            .filter((el) => el.getBoundingClientRect().right > innerWidth)
+            .filter(
+              (el) =>
+                el.getBoundingClientRect().right > innerWidth &&
+                !(el instanceof SVGElement && el.tagName !== 'svg'),
+            )
             .slice(0, 5)
             .map(
               (el) =>

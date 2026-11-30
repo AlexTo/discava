@@ -81,7 +81,9 @@ export function VideoQuestionsPanel({
                 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
               >
                 <div className="min-w-0 basis-full break-words sm:basis-auto">
-                  <p className="text-sm font-medium">{title}</p>
+                  <p className="text-sm font-medium [overflow-wrap:anywhere]">
+                    {title}
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     {questions === 1 ? '1 question' : `${questions} questions`}
                   </p>

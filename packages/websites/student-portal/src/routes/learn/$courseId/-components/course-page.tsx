@@ -207,9 +207,9 @@ export function CoursePage({ courseId }: { courseId: string }) {
             crumbs={[{ label: course.title }]}
             className="mb-6"
           />
-          <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_20rem] md:items-start">
-            <div>
-              <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_20rem] md:items-start">
+            <div className="min-w-0">
+              <h1 className="text-balance [overflow-wrap:anywhere] text-3xl font-bold tracking-tight sm:text-4xl">
                 {course.title}
               </h1>
               <div className="mt-6 max-w-sm space-y-3">

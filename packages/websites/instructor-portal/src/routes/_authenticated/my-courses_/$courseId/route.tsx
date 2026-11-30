@@ -193,7 +193,7 @@ function RouteComponent() {
                   {course.title}
                 </h1>
                 {course.description && (
-                  <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+                  <p className="mt-2 max-w-3xl [overflow-wrap:anywhere] text-sm leading-6 text-muted-foreground">
                     {course.description}
                   </p>
                 )}
