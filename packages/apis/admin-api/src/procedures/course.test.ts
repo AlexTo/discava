@@ -13,6 +13,7 @@ const {
   courseQueryByStatus,
   courseInstructorQueryPrimary,
   instructorProfileGet,
+  userGet,
   queueQueryPrimary,
   eventQueryPrimary,
   curriculumGo,
@@ -23,6 +24,7 @@ const {
   courseQueryByStatus: vi.fn(),
   courseInstructorQueryPrimary: vi.fn(),
   instructorProfileGet: vi.fn(),
+  userGet: vi.fn(),
   queueQueryPrimary: vi.fn(),
   eventQueryPrimary: vi.fn(),
   curriculumGo: vi.fn(),
@@ -37,6 +39,7 @@ vi.mock('@discava/core-table', async (importOriginal) => ({
       course: { get: courseGet, query: { byStatus: courseQueryByStatus } },
       courseInstructor: { query: { primary: courseInstructorQueryPrimary } },
       instructorProfile: { get: instructorProfileGet },
+      user: { get: userGet },
       courseReviewQueueEntry: { query: { primary: queueQueryPrimary } },
       courseReviewEvent: { query: { primary: eventQueryPrimary } },
     },
@@ -463,6 +466,7 @@ describe('course.get', () => {
 
 describe('course.approve', () => {
   beforeEach(() => {
+    userGet.mockReturnValue(resolves(null));
     courseGet.mockReturnValue(
       resolves(
         aStoredCourse({
@@ -473,19 +477,36 @@ describe('course.approve', () => {
     );
   });
 
-  it('approves as the calling admin and returns the course', async () => {
+  it('approves as the calling admin, by their name, and returns the course', async () => {
     approveCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+    userGet.mockReturnValue(
+      resolves({ userId: 'admin-1', givenName: 'Ada', familyName: 'Admin' }),
+    );
 
     const result = await callAs().approve({ courseId: ID_1 });
 
+    expect(userGet).toHaveBeenCalledWith({ userId: 'admin-1' });
     expect(approveCourse).toHaveBeenCalledWith(
       expect.objectContaining({
         courseId: ID_1,
-        actor: { id: 'admin-1', name: 'admin-1', role: 'admin' },
+        actor: { id: 'admin-1', name: 'Ada Admin', role: 'admin' },
       }),
     );
     expect(result.state).toBe('published');
     expect(result.courseId).toBe(ID_1);
+  });
+
+  it('names the admin by their ID when they have no user record', async () => {
+    approveCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+    userGet.mockReturnValue(resolves(null));
+
+    await callAs().approve({ courseId: ID_1 });
+
+    expect(approveCourse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: { id: 'admin-1', name: 'admin-1', role: 'admin' },
+      }),
+    );
   });
 
   it.each([
