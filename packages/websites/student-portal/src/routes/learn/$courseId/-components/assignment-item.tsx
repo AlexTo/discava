@@ -522,8 +522,11 @@ export function AssignmentItem({
               type="button"
               pending={busy}
               pendingLabel="Submitting…"
-              disabled={!file || failure?.kind === 'unavailable'}
-              onClick={() => void send()}
+              disabled={!file}
+              aria-disabled={failure?.kind === 'unavailable'}
+              onClick={() => {
+                if (failure?.kind !== 'unavailable') void send();
+              }}
             >
               {failure ? 'Try again' : 'Submit'}
             </PendingButton>

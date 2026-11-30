@@ -368,6 +368,10 @@ describe('AssignmentItem', () => {
     expect(
       await screen.findByText('This assignment is no longer available.'),
     ).toBeVisible();
+    // Submit is inert but keeps focus.
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveFocus();
     // The curriculum is read again, so the page shows what's there now.
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: [
@@ -375,9 +379,6 @@ describe('AssignmentItem', () => {
         { input: { courseId: 'course-1' }, type: 'query' },
       ],
     });
-    expect(
-      screen.getByRole('button', { name: /^(Submit|Try again)/ }),
-    ).toBeDisabled();
   });
 
   it('offers no submit in an archived course', async () => {

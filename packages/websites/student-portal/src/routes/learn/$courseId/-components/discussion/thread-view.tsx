@@ -119,8 +119,10 @@ function PostControls({
             variant="outline"
             pending={busy}
             pendingLabel={reported ? 'Reported' : 'Report'}
-            disabled={reported}
-            onClick={() => report.mutate(ref)}
+            aria-disabled={reported}
+            onClick={() => {
+              if (!reported) report.mutate(ref);
+            }}
           >
             {reported ? 'Reported' : 'Report'}
           </PendingButton>
