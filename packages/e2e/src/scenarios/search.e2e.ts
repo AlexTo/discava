@@ -170,8 +170,10 @@ test('suggestions offer a published course by the start of its title', async ({
   });
 
   await test.step('"See all results" for a partly typed word finds the course', async () => {
-    // Part of the first word, as someone typing would stop.
-    const partial = first?.slice(0, -1) ?? '';
+    // Part of the unique last word, as someone typing would stop. Not of a
+    // plain word: the index stems those ("suggestible" is stored as
+    // "suggest"), so a partial of the full word need not prefix its stem.
+    const partial = title.split(' ').at(-1)?.slice(0, 8) ?? '';
     await page.goto(PORTALS.student);
     await expectAfterReloads(page, async () => {
       const suggestions = await suggestInSiteSearch(page, partial);
