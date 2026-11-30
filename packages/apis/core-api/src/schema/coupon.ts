@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 export const CouponPreviewInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   // As the student typed it; the server normalises it.
   code: z.string().max(100),
 });

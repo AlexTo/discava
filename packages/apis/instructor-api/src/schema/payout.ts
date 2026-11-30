@@ -46,7 +46,7 @@ export const PayoutOverviewOutputSchema = z.object({
   ),
   payouts: z.array(
     z.object({
-      payoutId: z.string(),
+      payoutId: z.string().max(128),
       currency: z.string(),
       amountMinor: z.number().int(),
       status: z.enum(['pending', 'sent', 'failed']),

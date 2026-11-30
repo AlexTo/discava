@@ -6,10 +6,10 @@ import { z } from 'zod';
 
 // Where a content item sits in the curriculum: its full key.
 export const ContentItemRefSchema = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  lessonId: z.string(),
-  contentItemId: z.string(),
+  courseId: z.string().max(128),
+  moduleId: z.string().max(128),
+  lessonId: z.string().max(128),
+  contentItemId: z.string().max(128),
 });
 
 export type IContentItemRef = z.output<typeof ContentItemRefSchema>;
@@ -29,7 +29,7 @@ export type ICompleteContentItemInput = z.output<
 export const CompleteContentItemOutputSchema = ItemCompletionSchema;
 
 export const MyItemCompletionsInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export type IMyItemCompletionsInput = z.output<

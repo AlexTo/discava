@@ -27,12 +27,12 @@ const TiptapJsonSchema = z
 export const QuizQuestionKindSchema = z.enum(['single', 'multiple']);
 
 export const QuizOptionSchema = z.object({
-  optionId: z.string().min(1),
+  optionId: z.string().min(1).max(128),
   text: z.string().trim().min(1).max(500),
 });
 
 export const QuizQuestionSchema = z.object({
-  questionId: z.string().min(1),
+  questionId: z.string().min(1).max(128),
   kind: QuizQuestionKindSchema,
   prompt: TiptapJsonSchema,
   options: z

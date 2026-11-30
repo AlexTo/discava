@@ -30,7 +30,7 @@ const landingList = (field: string) =>
 
 // Both lists are replaced; an empty one clears it.
 export const UpdateCourseLandingInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   learningOutcomes: landingList('Learning outcomes'),
   requirements: landingList('Requirements'),
 });

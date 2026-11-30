@@ -24,11 +24,11 @@ const BodySchema = z
   );
 
 export const AnnouncementSchema = z.object({
-  announcementId: z.string(),
-  courseId: z.string(),
+  announcementId: z.string().max(128),
+  courseId: z.string().max(128),
   title: z.string(),
   body: z.string(),
-  authorId: z.string(),
+  authorId: z.string().max(128),
   // "Given Family", or "Instructor" for an author with no name.
   authorName: z.string(),
   createdAt: z.string(),
@@ -39,7 +39,7 @@ export const AnnouncementSchema = z.object({
 export type IAnnouncement = z.output<typeof AnnouncementSchema>;
 
 export const CreateAnnouncementInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
   // A UUID v7 minted by the caller when the form opens; a retry sends the
   // same one, so a post is made once however often it is sent.
   announcementId: z.uuidv7(),
@@ -54,7 +54,7 @@ export type ICreateAnnouncementInput = z.output<
 export const CreateAnnouncementOutputSchema = AnnouncementSchema;
 
 export const ListAnnouncementsInputSchema = z.object({
-  courseId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
   cursor: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(20).default(20),
 });
@@ -74,8 +74,8 @@ export type IListAnnouncementsOutput = z.output<
 
 export const UpdateAnnouncementInputSchema = z
   .object({
-    courseId: z.string().min(1),
-    announcementId: z.string().min(1),
+    courseId: z.string().min(1).max(128),
+    announcementId: z.string().min(1).max(128),
     // The version the caller read; the edit applies only if it is still current.
     version: z.number().int().min(1),
     title: TitleSchema.optional(),
@@ -93,8 +93,8 @@ export type IUpdateAnnouncementInput = z.output<
 export const UpdateAnnouncementOutputSchema = AnnouncementSchema;
 
 export const DeleteAnnouncementInputSchema = z.object({
-  courseId: z.string().min(1),
-  announcementId: z.string().min(1),
+  courseId: z.string().min(1).max(128),
+  announcementId: z.string().min(1).max(128),
 });
 
 export type IDeleteAnnouncementInput = z.output<
@@ -102,5 +102,5 @@ export type IDeleteAnnouncementInput = z.output<
 >;
 
 export const DeleteAnnouncementOutputSchema = z.object({
-  announcementId: z.string(),
+  announcementId: z.string().max(128),
 });

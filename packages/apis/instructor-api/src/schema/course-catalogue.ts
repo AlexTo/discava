@@ -10,7 +10,7 @@ import { CourseSchema } from './course.js';
 // normalised and range-checked by core-table's courseCatalogueWrites, which
 // every writer shares; the shape is checked here.
 export const UpdateCourseCatalogueInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   categoryId: z.string().optional(),
   tags: z.array(z.string()).optional(),
   level: z.enum(LEVELS).optional(),

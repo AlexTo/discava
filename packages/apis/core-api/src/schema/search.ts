@@ -40,7 +40,7 @@ export const SearchCoursesInputSchema = z.object({
 export type ISearchCoursesInput = z.output<typeof SearchCoursesInputSchema>;
 
 export const SearchCourseHitSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   title: z.string(),
   description: z.string().optional(),
   imageKey: z.string().optional(),
@@ -99,7 +99,7 @@ export const SuggestCoursesOutputSchema = z.object({
   items: z
     .array(
       z.object({
-        courseId: z.string(),
+        courseId: z.string().max(128),
         title: z.string(),
         imageKey: z.string().optional(),
       }),

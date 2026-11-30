@@ -11,7 +11,7 @@ import {
 export const CourseStatusSchema = z.enum(['draft', 'published', 'archived']);
 
 export const CourseSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
   title: z.string(),
   description: z.string().optional(),
   status: CourseStatusSchema,
@@ -46,7 +46,7 @@ export const ListedCourseSchema = CourseSchema.extend({
 });
 
 export const ListCoursesByInstructorInputSchema = QueryInputSchema.extend({
-  instructorId: z.string(),
+  instructorId: z.string().max(128),
 });
 
 export type IListCoursesByInstructorInput = z.output<
@@ -74,16 +74,16 @@ export const PublicListCoursesOutputSchema = createPaginatedQueryOutputSchema(
 );
 
 export const ViewCourseInputSchema = z.object({
-  courseId: z.string(),
+  courseId: z.string().max(128),
 });
 
 export type IViewCourseInput = z.output<typeof ViewCourseInputSchema>;
 
 const ContentItemBaseSchema = {
-  contentItemId: z.string(),
-  lessonId: z.string(),
-  moduleId: z.string(),
-  courseId: z.string(),
+  contentItemId: z.string().max(128),
+  lessonId: z.string().max(128),
+  moduleId: z.string().max(128),
+  courseId: z.string().max(128),
   status: z.enum(['pending', 'ready', 'failed']),
   title: z.string(),
   description: z.string().optional(),
@@ -136,9 +136,9 @@ export const ContentItemSchema = z.discriminatedUnion('type', [
 export type IContentItem = z.output<typeof ContentItemSchema>;
 
 export const LessonSchema = z.object({
-  lessonId: z.string(),
-  moduleId: z.string(),
-  courseId: z.string(),
+  lessonId: z.string().max(128),
+  moduleId: z.string().max(128),
+  courseId: z.string().max(128),
   title: z.string(),
   description: z.string().optional(),
   // An assignment lesson holds one item: a quiz or an upload assignment.
@@ -152,8 +152,8 @@ export const LessonSchema = z.object({
 export type ILesson = z.output<typeof LessonSchema>;
 
 export const ModuleSchema = z.object({
-  moduleId: z.string(),
-  courseId: z.string(),
+  moduleId: z.string().max(128),
+  courseId: z.string().max(128),
   title: z.string(),
   description: z.string().optional(),
   order: z.number(),
