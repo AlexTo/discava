@@ -26,8 +26,8 @@ export const CreateCategoryInputSchema = z.object({
 });
 
 export const RenameCategoryInputSchema = z.object({
-  id: z.string(),
+  id: z.string().max(128),
   name: CategoryNameSchema,
 });
 
-export const ArchiveCategoryInputSchema = z.object({ id: z.string() });
+export const ArchiveCategoryInputSchema = z.object({ id: z.string().max(128) });

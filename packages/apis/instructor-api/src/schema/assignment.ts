@@ -6,7 +6,7 @@ import { isValidTiptapDocument } from '@discava/common-tiptap';
 import { z } from 'zod';
 import {
   AssignmentContentItemSchema,
-  MAX_TEXT_BODY_LENGTH,
+  withinTextBodyBytes,
 } from './content-item.js';
 import { LessonSchema } from './lesson.js';
 import { quizDefinitionShape, refineQuizDefinition } from './quiz.js';
@@ -29,7 +29,7 @@ const AssignmentTargetShape = {
 const InstructionsSchema = z
   .string()
   .min(1)
-  .max(MAX_TEXT_BODY_LENGTH)
+  .refine(withinTextBodyBytes, 'body is too large')
   .refine(isValidTiptapDocument, 'body must be a valid Tiptap JSON document');
 
 const MaxPointsSchema = z.number().int().min(1).max(MAX_ASSIGNMENT_POINTS);

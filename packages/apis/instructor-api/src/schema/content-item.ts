@@ -21,8 +21,12 @@ import {
 import { CurriculumVisibilitySchema } from './visibility.js';
 
 // Tiptap JSON for a text item or assignment instructions: well under
-// DynamoDB's 400 KB item limit, which would otherwise answer 500.
-export const MAX_TEXT_BODY_LENGTH = 200_000;
+// DynamoDB's 400 KB item limit, which would otherwise answer 500. Counted in
+// UTF-8 bytes, as DynamoDB does: a CJK character is 3 bytes but 1 UTF-16 unit.
+export const MAX_TEXT_BODY_BYTES = 200_000;
+
+export const withinTextBodyBytes = (body: string): boolean =>
+  Buffer.byteLength(body) <= MAX_TEXT_BODY_BYTES;
 
 export const ContentItemStatusSchema = z.enum(['pending', 'ready', 'failed']);
 
@@ -206,7 +210,7 @@ export const CreateContentItemTextInputSchema = z.object({
   body: z
     .string()
     .min(1)
-    .max(MAX_TEXT_BODY_LENGTH)
+    .refine(withinTextBodyBytes, 'body is too large')
     .refine(isValidTiptapDocument, 'body must be a valid Tiptap JSON document'),
 });
 
@@ -254,7 +258,7 @@ export const UpdateContentItemTextInputSchema = z.object({
   body: z
     .string()
     .min(1)
-    .max(MAX_TEXT_BODY_LENGTH)
+    .refine(withinTextBodyBytes, 'body is too large')
     .refine(isValidTiptapDocument, 'body must be a valid Tiptap JSON document')
     .optional(),
 });
