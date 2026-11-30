@@ -70,7 +70,7 @@ const textQueryOf = (input: ISearchCoursesInput) => {
   if (!input.q) {
     return { match_all: {} };
   }
-  const text = {
+  const wholeWords = {
     multi_match: {
       query: input.q,
       fields: ['title', 'description'],
@@ -78,6 +78,25 @@ const textQueryOf = (input: ISearchCoursesInput) => {
       // matching words rank higher.
       type: 'cross_fields',
     },
+  };
+  // The last word may be half typed, as the suggestions assume: it matches
+  // as a prefix. Only for courses the whole-word clause misses, so those keep
+  // their scores and rank above the prefix-only ones.
+  const prefix = {
+    bool: {
+      must: {
+        multi_match: {
+          query: input.q,
+          fields: ['title', 'description'],
+          type: 'bool_prefix',
+        },
+      },
+      must_not: wholeWords,
+      boost: 0.5,
+    },
+  };
+  const text = {
+    bool: { should: [wholeWords, prefix], minimum_should_match: 1 },
   };
   return input.sort !== 'rating' && input.sort !== 'newest'
     ? {

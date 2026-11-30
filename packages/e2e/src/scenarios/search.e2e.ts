@@ -169,6 +169,25 @@ test('suggestions offer a published course by the start of its title', async ({
     await expect(box).toHaveValue(typed);
   });
 
+  await test.step('"See all results" for a partly typed word finds the course', async () => {
+    // Part of the first word, as someone typing would stop.
+    const partial = first?.slice(0, -1) ?? '';
+    await page.goto(PORTALS.student);
+    await expectAfterReloads(page, async () => {
+      const suggestions = await suggestInSiteSearch(page, partial);
+      await expect(
+        suggestions.getByRole('option', { name: title, exact: true }),
+      ).toBeVisible({ timeout: 2_000 });
+    });
+    await page.getByRole('option', { name: /^See all results for/ }).click();
+    await page.waitForURL(/\/search\?query=/);
+    await expectAfterReloads(page, async () => {
+      await expect(page.getByRole('link', { name: title })).toBeVisible({
+        timeout: 2_000,
+      });
+    });
+  });
+
   await test.step('with no match it says so, and "See all results" opens the results', async () => {
     const nonsense = uniqueName('zzq');
     await page.goto(PORTALS.student);

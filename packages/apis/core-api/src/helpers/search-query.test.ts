@@ -21,14 +21,37 @@ describe('buildSearchRequest', () => {
   it('searches text by relevance, with no explicit sort', () => {
     const body = build({ q: 'dynamodb' });
 
-    expect(body.query.bool.must.function_score.query.multi_match).toMatchObject(
-      {
-        query: 'dynamodb',
-        fields: ['title', 'description'],
-        type: 'cross_fields',
-      },
-    );
+    const { should, minimum_should_match } =
+      body.query.bool.must.function_score.query.bool;
+    expect(minimum_should_match).toBe(1);
+    expect(should[0].multi_match).toMatchObject({
+      query: 'dynamodb',
+      fields: ['title', 'description'],
+      type: 'cross_fields',
+    });
     expect(body.sort).toBeUndefined();
+  });
+
+  it('also matches the last word as a prefix, ranked below whole words', () => {
+    const body = build({ q: 'linea' });
+    const [wholeWords, prefix] =
+      body.query.bool.must.function_score.query.bool.should;
+
+    expect(prefix.bool.must.multi_match).toMatchObject({
+      query: 'linea',
+      fields: ['title', 'description'],
+      type: 'bool_prefix',
+    });
+    // Only courses the whole-word clause misses, at a lower boost.
+    expect(prefix.bool.must_not).toEqual(wholeWords);
+    expect(prefix.bool.boost).toBeLessThan(1);
+  });
+
+  it('keeps prefix matching with the rating and newest sorts', () => {
+    for (const sort of ['rating', 'newest']) {
+      const body = build({ q: 'linea', sort });
+      expect(body.query.bool.must.bool.should).toHaveLength(2);
+    }
   });
 
   it('puts every filter in post_filter, OR inside a facet and AND across', () => {
