@@ -26,6 +26,7 @@ export interface Commit {
 
 export interface OtherPull {
   number: number;
+  /** Its commits other than merge commits. */
   commits: string[];
 }
 
@@ -64,12 +65,24 @@ export const sharedCommits = (
   const own = new Set(
     pr.commits.filter((commit) => commit.parents < 2).map((c) => c.sha),
   );
-  return others
-    .map((other) => ({
-      number: other.number,
-      shas: other.commits.filter((sha) => own.has(sha)),
-    }))
-    .filter((other) => other.shas.length > 0);
+  return (
+    others
+      .map((other) => ({
+        number: other.number,
+        shas: other.commits.filter((sha) => own.has(sha)),
+        more: other.commits.some((sha) => !own.has(sha)),
+      }))
+      // Every commit of this pull request also in one with more: that one
+      // was branched from this one and carries its commits, so that one is
+      // flagged, not the pull request the commits belong to (#1188, carried
+      // by #1189).
+      .filter(
+        (other) =>
+          other.shas.length > 0 &&
+          !(other.shas.length === own.size && other.more),
+      )
+      .map(({ number, shas }) => ({ number, shas }))
+  );
 };
 
 export const checkPrScope = (

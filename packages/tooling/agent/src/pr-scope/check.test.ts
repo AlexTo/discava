@@ -29,13 +29,33 @@ describe('checkPrScope', () => {
   });
 
   it('flags a commit that another open pull request also has', () => {
-    const problems = checkPrScope(pr(), [
-      { number: 1188, commits: ['aaaaaaaa1111', 'dddd'] },
-    ]);
+    // #1189, which carries #1188's commit as well as its own.
+    const problems = checkPrScope(
+      pr({
+        commits: [
+          { sha: 'aaaaaaaa1111', parents: 1 },
+          { sha: 'ffffffff3333', parents: 1 },
+        ],
+      }),
+      [{ number: 1188, commits: ['aaaaaaaa1111', 'dddd'] }],
+    );
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(
       'aaaaaaaa is also in open pull request #1188',
     );
+  });
+
+  it('passes the pull request whose commits another one carries', () => {
+    // #1188 itself, while #1189, branched from it, is open.
+    expect(
+      checkPrScope(pr(), [{ number: 1189, commits: ['aaaaaaaa1111', 'eeee'] }]),
+    ).toEqual([]);
+  });
+
+  it('flags a pull request with the same commits as another', () => {
+    expect(
+      checkPrScope(pr(), [{ number: 1190, commits: ['aaaaaaaa1111'] }]),
+    ).toEqual([expect.stringContaining('also in open pull request #1190')]);
   });
 
   it('ignores a shared merge commit, and anything with the waiver label', () => {
