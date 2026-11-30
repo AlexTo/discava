@@ -4,6 +4,7 @@
  */
 
 import type { Logger } from '@aws-lambda-powertools/logger';
+import { withCursor } from '@discava/common-server-utils/cursor';
 import {
   getCloudFrontVideoUrl,
   getSignedCloudFrontCookies,
@@ -57,10 +58,13 @@ export const listCoursesByInstructor = courseProcedure
 
     // byInstructor's sort key is courseUpdatedAt#courseId; order: 'desc'
     // surfaces the most recently updated courses first.
-    const { data: memberships, cursor: nextCursor } =
-      await coreTable.entities.courseInstructor.query
-        .byInstructor({ instructorId })
-        .go({ cursor, limit, order: 'desc' });
+    const { data: memberships, cursor: nextCursor } = await withCursor(
+      cursor,
+      () =>
+        coreTable.entities.courseInstructor.query
+          .byInstructor({ instructorId })
+          .go({ cursor, limit, order: 'desc' }),
+    );
     if (memberships.length === 0) {
       return { items: [], cursor: nextCursor };
     }
@@ -91,10 +95,13 @@ export const listInstructorsForCourse = courseProcedure
     const coreTable = ctx.coreTable;
     const { courseId, cursor, limit } = input;
 
-    const { data: memberships, cursor: nextCursor } =
-      await coreTable.entities.courseInstructor.query
-        .primary({ courseId })
-        .go({ cursor, limit });
+    const { data: memberships, cursor: nextCursor } = await withCursor(
+      cursor,
+      () =>
+        coreTable.entities.courseInstructor.query
+          .primary({ courseId })
+          .go({ cursor, limit }),
+    );
     if (memberships.length === 0) {
       return { items: [], cursor: nextCursor };
     }
@@ -118,10 +125,11 @@ export const publicListCourses = publicCourseProcedure
 
     // byStatus's sort key is the courseId, a UUIDv7, so order: 'desc' lists
     // the newest courses first.
-    const { data: courses, cursor: nextCursor } =
-      await coreTable.entities.course.query
+    const { data: courses, cursor: nextCursor } = await withCursor(cursor, () =>
+      coreTable.entities.course.query
         .byStatus({ status: 'published' })
-        .go({ cursor, limit, order: 'desc' });
+        .go({ cursor, limit, order: 'desc' }),
+    );
 
     if (courses.length === 0) {
       return { items: [], cursor: nextCursor };

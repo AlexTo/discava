@@ -183,10 +183,26 @@ describe('course.publicSearch', () => {
     },
   );
 
-  it('does not hide other OpenSearch failures', async () => {
+  it('answers 400 for input OpenSearch rejects', async () => {
     searchMock.mockRejectedValue(
       new openSearchErrors.ResponseError({
         statusCode: 400,
+        body: 'size cannot be negative',
+        headers: {},
+        meta: {} as never,
+        warnings: [],
+      }),
+    );
+
+    await expect(
+      callAnonymously().publicSearch({ q: 'dynamodb' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('does not hide other OpenSearch failures', async () => {
+    searchMock.mockRejectedValue(
+      new openSearchErrors.ResponseError({
+        statusCode: 500,
         body: 'bad',
         headers: {},
         meta: {} as never,

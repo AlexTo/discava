@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { withCursor } from '@discava/common-server-utils/cursor';
 import {
   type CoreTable,
   InvalidRequestError,
@@ -89,12 +90,14 @@ export const listNotifications = courseProcedure
     const coreTable = ctx.coreTable;
     const userId = ctx.user.sub;
     const [{ data, cursor }, { unreadCount, readThrough }] = await Promise.all([
-      coreTable.entities.notification.query.primary({ userId }).go({
-        order: 'desc',
-        limit: input.limit,
-        pages: 1,
-        ...(input.cursor && { cursor: input.cursor }),
-      }),
+      withCursor(input.cursor, () =>
+        coreTable.entities.notification.query.primary({ userId }).go({
+          order: 'desc',
+          limit: input.limit,
+          pages: 1,
+          ...(input.cursor && { cursor: input.cursor }),
+        }),
+      ),
       unreadCountOf(coreTable, userId),
     ]);
     return {
