@@ -169,6 +169,19 @@ test('an archived course is not found for a visitor or an enrolled student', asy
   ).rejects.toMatchObject({ data: { code: 'NOT_FOUND' } });
 });
 
+// The core API refuses an over-long course id as invalid (#1365), but the page
+// says the course is not found rather than offering a retry that cannot work.
+test('a course id too long to exist shows course not found', async ({
+  page,
+}) => {
+  await page.goto(coursePageUrl('a'.repeat(2100)));
+  await expect(
+    page.getByRole('heading', { name: 'Course not found' }),
+  ).toBeVisible();
+  await expect(page.getByText("Couldn't load this course")).toHaveCount(0);
+  await screenshot(page, 'over-long course id not found');
+});
+
 // The instructor uploads a preview in the landing page card (the event runner
 // transcodes it with ffmpeg, standing in for MediaConvert, #137); a signed-out
 // visitor plays it, but no lesson video; an over-long replacement is refused

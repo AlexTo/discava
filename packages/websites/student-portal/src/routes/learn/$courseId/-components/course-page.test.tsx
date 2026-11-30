@@ -370,6 +370,20 @@ describe('CoursePage', () => {
     ).toHaveAttribute('href', '/courses');
   });
 
+  it("says a course with an id that can't exist is not found", async () => {
+    renderPage(() => {
+      throw new ApiError(
+        'BAD_REQUEST',
+        'Too big: expected string to have <=128 characters',
+      );
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Course not found' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
+  });
+
   describe('preview video', () => {
     const previewUrl = {
       url: 'https://media.test/courses/course-1/preview/n/master.m3u8',
