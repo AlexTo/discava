@@ -387,9 +387,7 @@ test('an instructor sees which video question a learner missed', async ({
 
 // Activation (first-lesson-start, story 3): a learner counts as started once,
 // at their first activity, however many items they complete after it.
-test('activation counts a learner once', {
-  annotation: { type: 'known-focus-loss', description: '#1310 Mark as done' },
-}, async ({ browser }) => {
+test('activation counts a learner once', async ({ browser }) => {
   const title = uniqueName('E2E activation course');
   const instructor = await browser.newPage();
   const sam = await browser.newPage();

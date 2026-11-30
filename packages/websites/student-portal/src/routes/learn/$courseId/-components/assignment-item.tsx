@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { RichTextView } from '@discava/common-shadcn/components/rich-text-view';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
@@ -448,28 +449,30 @@ export function AssignmentItem({
                 event.target.value = '';
               }}
             />
-            <Button
+            <PendingButton
               type="button"
               variant="outline"
-              disabled={busy}
+              pending={busy}
+              pendingLabel="Choose file"
               onClick={() => inputRef.current?.click()}
             >
               Choose file
-            </Button>
+            </PendingButton>
             {file ? (
               <span className="flex items-center gap-2 text-sm">
                 <Paperclip className="size-4" aria-hidden />
                 {file.name} ({formatFileSize(file.size)})
-                <Button
+                <PendingButton
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={busy}
+                  pending={busy}
+                  pendingLabel="Remove"
                   aria-label={`Remove ${file.name}`}
                   onClick={() => setFile(null)}
                 >
                   Remove
-                </Button>
+                </PendingButton>
               </span>
             ) : null}
           </div>
@@ -502,13 +505,15 @@ export function AssignmentItem({
           ) : null}
 
           <div className="flex gap-2">
-            <Button
+            <PendingButton
               type="button"
-              disabled={!file || busy || failure?.kind === 'unavailable'}
+              pending={busy}
+              pendingLabel="Submitting…"
+              disabled={!file || failure?.kind === 'unavailable'}
               onClick={() => void send()}
             >
-              {busy ? 'Submitting…' : failure ? 'Try again' : 'Submit'}
-            </Button>
+              {failure ? 'Try again' : 'Submit'}
+            </PendingButton>
           </div>
         </div>
       )}

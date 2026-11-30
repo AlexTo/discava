@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +29,7 @@ import {
 } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useCoreApi } from '../../../../../api';
+import { useFocusNewItems } from '../../../../../hooks/use-focus-new-items';
 import { usePostId } from './post-id';
 import type { LessonRef } from './question-form';
 
@@ -101,32 +103,36 @@ function PostControls({
     <div className="flex flex-wrap gap-2">
       {!post.mine && !readOnly ? (
         <>
-          <Button
+          <PendingButton
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy}
+            pending={busy}
+            pendingLabel={post.upvotedByMe ? 'Remove upvote' : 'Upvote'}
             onClick={() => vote.mutate({ ...ref, voted: !post.upvotedByMe })}
           >
             {post.upvotedByMe ? 'Remove upvote' : 'Upvote'}
-          </Button>
-          <Button
+          </PendingButton>
+          <PendingButton
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy || reported}
+            pending={busy}
+            pendingLabel={reported ? 'Reported' : 'Report'}
+            disabled={reported}
             onClick={() => report.mutate(ref)}
           >
             {reported ? 'Reported' : 'Report'}
-          </Button>
+          </PendingButton>
         </>
       ) : null}
       {canAccept ? (
-        <Button
+        <PendingButton
           type="button"
           size="sm"
           variant="outline"
-          disabled={busy}
+          pending={busy}
+          pendingLabel={accepted ? 'Remove answer' : 'Mark as answer'}
           onClick={() =>
             accept.mutate({
               ...lesson,
@@ -136,19 +142,20 @@ function PostControls({
           }
         >
           {accepted ? 'Remove answer' : 'Mark as answer'}
-        </Button>
+        </PendingButton>
       ) : null}
       {post.mine ? (
         <>
-          <Button
+          <PendingButton
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy}
+            pending={busy}
+            pendingLabel="Delete"
             onClick={() => setConfirmingDelete(true)}
           >
             Delete
-          </Button>
+          </PendingButton>
           <AlertDialog
             open={confirmingDelete}
             onOpenChange={setConfirmingDelete}
@@ -203,13 +210,19 @@ function ReplyForm({
     }),
   );
   const empty = body.trim() === '';
+  const [missing, setMissing] = useState(false);
 
   return (
     <form
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!empty && !reply.isPending) {
+        if (empty) {
+          setMissing(true);
+          document.getElementById('reply-body')?.focus();
+          return;
+        }
+        if (!reply.isPending) {
           reply.mutate({ ...lesson, threadId, postId, body });
         }
       }}
@@ -221,8 +234,15 @@ function ReplyForm({
           value={body}
           rows={3}
           maxLength={DISCUSSION_BODY_MAX}
+          aria-invalid={missing && empty}
+          aria-describedby={missing && empty ? 'reply-body-error' : undefined}
           onChange={(event) => setBody(event.target.value)}
         />
+        {missing && empty ? (
+          <p id="reply-body-error" className="text-sm text-destructive">
+            Write your reply before posting it.
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {body.length} / {DISCUSSION_BODY_MAX.toLocaleString('en-US')}
         </p>
@@ -232,9 +252,13 @@ function ReplyForm({
           {apiErrorMessage(reply.error)}
         </ErrorAlert>
       ) : null}
-      <Button type="submit" disabled={empty || reply.isPending}>
+      <PendingButton
+        type="submit"
+        pending={reply.isPending}
+        pendingLabel="Posting…"
+      >
         Post reply
-      </Button>
+      </PendingButton>
     </form>
   );
 }
@@ -259,6 +283,11 @@ export function ThreadView({
       { ...lesson, threadId },
       { getNextPageParam: (lastPage) => lastPage.cursor ?? undefined },
     ),
+  );
+  const { list, onLoadMore } = useFocusNewItems<HTMLUListElement>(
+    threadQuery.data?.pages.reduce((n, page) => n + page.replies.length, 0) ??
+      0,
+    threadQuery.isFetchingNextPage,
   );
 
   const back = (
@@ -344,21 +373,25 @@ export function ThreadView({
               {post(accepted, true)}
             </div>
           ) : null}
-          <ul className="space-y-4 border-t pt-4">
+          <ul ref={list} className="space-y-4 border-t pt-4">
             {replies.map((reply) => (
               <li key={reply.postId}>{post(reply, false)}</li>
             ))}
           </ul>
           {threadQuery.hasNextPage ? (
             <div className="flex justify-center">
-              <Button
+              <PendingButton
                 type="button"
                 variant="outline"
-                disabled={threadQuery.isFetchingNextPage}
-                onClick={() => threadQuery.fetchNextPage()}
+                pending={threadQuery.isFetchingNextPage}
+                pendingLabel="Loading…"
+                onClick={() => {
+                  onLoadMore();
+                  void threadQuery.fetchNextPage();
+                }}
               >
-                {threadQuery.isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </Button>
+                Load more
+              </PendingButton>
             </div>
           ) : null}
           {readOnly ? null : <ReplyForm lesson={lesson} threadId={threadId} />}

@@ -198,8 +198,11 @@ describe('AssignmentItem', () => {
     // Nothing can be changed while it uploads.
     expect(
       screen.getByRole('button', { name: 'Remove essay.pdf' }),
-    ).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Choose file' })).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Choose file' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(upload).toHaveBeenCalledWith(
       target.uploadUrl,
       target.headers,
@@ -248,7 +251,10 @@ describe('AssignmentItem', () => {
     await user.click(submitButton());
 
     expect(await screen.findByText('Submitting your work…')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Submitting…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     finish(submission());
     expect(await screen.findByText(/^Submitted/)).toBeVisible();
   });

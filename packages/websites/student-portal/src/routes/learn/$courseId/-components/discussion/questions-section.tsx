@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { PostCard } from '@discava/common-shadcn/discussion/post-card';
@@ -11,6 +12,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../../api';
+import { useFocusNewItems } from '../../../../../hooks/use-focus-new-items';
 import { FirstLessonPrompt } from './first-lesson-prompt';
 import { QuestionForm } from './question-form';
 import { ThreadView } from './thread-view';
@@ -62,6 +64,10 @@ export function QuestionsSection({
   }, [firstLessonPrompt, listQuery.isPending]);
 
   const questions = listQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const { list, onLoadMore } = useFocusNewItems<HTMLUListElement>(
+    questions.length,
+    listQuery.isFetchingNextPage,
+  );
 
   let content;
   if (openThreadId) {
@@ -105,7 +111,7 @@ export function QuestionsSection({
             No questions yet.{readOnly ? '' : ' Ask the first one.'}
           </p>
         ) : (
-          <ul className="divide-y">
+          <ul ref={list} className="divide-y">
             {questions.map((question) => (
               <li key={question.postId} className="py-3">
                 {question.state === 'shown' ? (
@@ -141,14 +147,18 @@ export function QuestionsSection({
         )}
         {listQuery.hasNextPage ? (
           <div className="flex justify-center">
-            <Button
+            <PendingButton
               type="button"
               variant="outline"
-              disabled={listQuery.isFetchingNextPage}
-              onClick={() => listQuery.fetchNextPage()}
+              pending={listQuery.isFetchingNextPage}
+              pendingLabel="Loading…"
+              onClick={() => {
+                onLoadMore();
+                void listQuery.fetchNextPage();
+              }}
             >
-              {listQuery.isFetchingNextPage ? 'Loading…' : 'Load more'}
-            </Button>
+              Load more
+            </PendingButton>
           </div>
         ) : null}
       </>

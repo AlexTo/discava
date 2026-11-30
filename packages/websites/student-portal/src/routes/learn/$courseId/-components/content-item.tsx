@@ -5,6 +5,7 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { HlsVideo } from '@discava/common-shadcn/components/hls-video';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { RichTextView } from '@discava/common-shadcn/components/rich-text-view';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
@@ -211,9 +212,13 @@ function FileDownload({
           </ItemDescription>
         </ItemContent>
         <ItemActions>
-          <Button onClick={() => void download()} disabled={isFetching}>
-            {isFetching ? 'Preparing…' : 'Download'}
-          </Button>
+          <PendingButton
+            pending={isFetching}
+            pendingLabel="Preparing…"
+            onClick={() => void download()}
+          >
+            Download
+          </PendingButton>
         </ItemActions>
       </Item>
       {error ? (
@@ -250,9 +255,11 @@ function MarkAsDone({
   }
   return (
     <div className="flex flex-col items-end gap-2">
-      <Button
+      <PendingButton
         variant="outline"
-        disabled={readOnly || complete.isPending}
+        pending={complete.isPending}
+        pendingLabel="Saving…"
+        disabled={readOnly}
         onClick={() =>
           complete.mutate({
             courseId: item.courseId,
@@ -263,8 +270,8 @@ function MarkAsDone({
         }
       >
         <CircleCheck className="size-4" />
-        {complete.isPending ? 'Saving…' : 'Mark as done'}
-      </Button>
+        Mark as done
+      </PendingButton>
       {complete.error ? (
         <ErrorAlert type="error" header="Couldn't mark this as done">
           {errorCode(complete.error) === 'NOT_FOUND'
