@@ -224,8 +224,12 @@ export const updateContentItemFile = courseInstructorProcedure(
       lessonId,
     });
 
+    // Saving the file the item already has is no replacement: the copy and the
+    // retirement below would otherwise delete the live file.
     const file =
-      objectKey !== undefined && fileName !== undefined
+      objectKey !== undefined &&
+      fileName !== undefined &&
+      objectKey !== existing.s3Key
         ? await takeUpload(key, objectKey, fileName)
         : undefined;
 
@@ -269,7 +273,11 @@ export const updateContentItemFile = courseInstructorProcedure(
 
     // The old file is retired the way a replaced video's version is, after a
     // delay, so a download link just handed out still works.
-    if (file && existing.submissionNonce) {
+    if (
+      file &&
+      existing.submissionNonce &&
+      existing.submissionNonce !== file.submissionNonce
+    ) {
       await scheduleTranscodeCleanup(ctx.logger, {
         ...key,
         submissionNonce: existing.submissionNonce,

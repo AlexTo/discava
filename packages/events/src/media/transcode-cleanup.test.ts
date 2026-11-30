@@ -7,17 +7,20 @@ import { REPLACED_FILE_GRACE_SECONDS } from '@discava/common-server-utils/media-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { transcodeCleanup } from './transcode-cleanup.js';
 
-const { s3Send, resolveLessonMediaBucketName, submissionGet } = vi.hoisted(
-  () => ({
+const { s3Send, resolveLessonMediaBucketName, submissionGet, contentItemGet } =
+  vi.hoisted(() => ({
     s3Send: vi.fn(),
     submissionGet: vi.fn(),
+    contentItemGet: vi.fn(),
     resolveLessonMediaBucketName: vi.fn(),
-  }),
-);
+  }));
 
 vi.mock('@discava/core-table', () => ({
   createCoreTableService: vi.fn(async () => ({
-    entities: { assignmentSubmission: { get: submissionGet } },
+    entities: {
+      assignmentSubmission: { get: submissionGet },
+      contentItem: { get: contentItemGet },
+    },
   })),
 }));
 
@@ -56,9 +59,44 @@ const buildEvent = () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   resolveLessonMediaBucketName.mockResolvedValue(BUCKET_NAME);
+  contentItemGet.mockReturnValue({
+    go: vi.fn().mockResolvedValue({ data: undefined }),
+  });
 });
 
 describe('transcodeCleanup', () => {
+  it('keeps the folder a file item still points at', async () => {
+    contentItemGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { type: 'file', submissionNonce: SUBMISSION_NONCE },
+      }),
+    });
+
+    await transcodeCleanup(buildEvent());
+
+    expect(s3Send).not.toHaveBeenCalled();
+  });
+
+  it('deletes the folder of a file item that has moved on to another', async () => {
+    contentItemGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { type: 'file', submissionNonce: 'nonce-2' },
+      }),
+    });
+    s3Send
+      .mockResolvedValueOnce({
+        Contents: [{ Key: `${PREFIX}a.pdf` }],
+        IsTruncated: false,
+      })
+      .mockResolvedValueOnce({});
+
+    await transcodeCleanup(buildEvent());
+
+    expect(s3Send).toHaveBeenCalledWith(
+      expect.objectContaining({ __command: 'DeleteObjects' }),
+    );
+  });
+
   it('deletes every object under the job’s own nonce-scoped prefix', async () => {
     s3Send
       .mockResolvedValueOnce({

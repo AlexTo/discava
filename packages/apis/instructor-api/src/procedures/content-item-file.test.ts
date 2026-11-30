@@ -578,6 +578,25 @@ describe('updateContentItemFile', () => {
     });
   });
 
+  it('treats saving the item’s current file as no replacement', async () => {
+    contentItemGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { ...fileItem, s3Key: NEW_KEY, submissionNonce: NEW_UPLOAD_ID },
+      }),
+    });
+
+    await callAs().updateContentItemFile({
+      ...itemKey,
+      title: 'Renamed',
+      objectKey: NEW_KEY,
+      fileName: 'Week 2 notes.pdf',
+    });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith({ title: 'Renamed' });
+    expect(s3Send).not.toHaveBeenCalled();
+    expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
+  });
+
   // Invariant: of two replacements racing, only one wins, and the loser's
   // copy is removed rather than left with nothing pointing at it.
   it('conflicts, deleting its copy, when another replacement landed first', async () => {
