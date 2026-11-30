@@ -104,9 +104,14 @@ test('a student requests a refund and the enrolment ends', {
     await student.getByRole('button', { name: 'Request a refund' }).click();
     const dialog = student.getByRole('dialog', { name: 'Request a refund' });
     await expect(dialog).toContainText('$19.99');
+    await expect(dialog).toContainText('refunded only once');
     await screenshot(student, 'refund-confirmation-dialog');
     await dialog.getByRole('button', { name: 'Request refund' }).click();
     await expect(student.getByText(/Refund requested on/)).toBeVisible();
+    // The Request a refund button went with the dialog: focus is on the status.
+    await expect(student.locator(':focus')).toContainText(
+      /Refund requested on/,
+    );
     await expect(
       student.getByRole('button', { name: 'Request a refund' }),
     ).toHaveCount(0);

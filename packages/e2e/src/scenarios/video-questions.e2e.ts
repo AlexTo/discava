@@ -164,6 +164,15 @@ test('a learner is asked a video question, answers it and carries on', async ({
     await screenshot(page, 'video question open');
   });
 
+  await test.step('submitting with nothing chosen asks for a choice', async () => {
+    await question.getByRole('button', { name: 'Submit answer' }).click();
+    await expect(question.getByRole('alert')).toContainText(
+      'Choose an answer first',
+    );
+    await expect(question.getByRole('radio').first()).toBeFocused();
+    await screenshot(page, 'video question asks for a choice');
+  });
+
   await test.step('a wrong answer shows the correct option and the explanation', async () => {
     await question.getByRole('radio', { name: 'A cat' }).check();
     await question.getByRole('button', { name: 'Submit answer' }).click();

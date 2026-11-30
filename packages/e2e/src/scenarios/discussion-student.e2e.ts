@@ -70,12 +70,22 @@ test.describe('lesson questions in the student portal', () => {
     await expect(questions.getByText(prompt)).toBeVisible();
     await screenshot(page, 'first-lesson-prompt');
 
+    await questions.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect(questions.getByRole('alert')).toContainText(
+      'Write an answer to post it.',
+    );
+    await expect(questions.getByLabel('Your answer')).toBeFocused();
+    await screenshot(page, 'first-lesson-prompt-asks-for-an-answer');
+
     await answerFirstLessonPrompt(page, answer);
     await expect(questions.getByText(answer).first()).toBeVisible();
     await expect(
       questions.getByText('Answer to the course prompt'),
     ).toBeVisible();
     await expect(questions.getByText(prompt)).toBeHidden();
+    await expect(
+      questions.getByRole('heading', { name: 'Questions' }),
+    ).toBeFocused();
     await screenshot(page, 'first-lesson-prompt-answered');
 
     await page.goto(

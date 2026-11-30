@@ -58,6 +58,10 @@ test('a student leaves a free course and enrols again', async ({ browser }) => {
     await expect(
       student.getByRole('button', { name: 'Enrol now' }),
     ).toBeVisible();
+    // The Leave button went with the dialog: focus is on the notice.
+    await expect(student.locator(':focus')).toContainText(
+      "You're no longer enrolled",
+    );
     await screenshot(student, 'enrolment-ended-after-leaving');
   });
 

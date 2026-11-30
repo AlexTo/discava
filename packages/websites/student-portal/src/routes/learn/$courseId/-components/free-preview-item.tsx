@@ -64,9 +64,12 @@ function PreviewVideo({
 
   // Play is replaced by the player, so the player takes focus.
   const playerRef = useRef<HTMLDivElement>(null);
+  // Only a player this visitor asked for takes focus: one that mounts from
+  // the query cache must leave focus on the page's heading.
+  const playPressed = useRef(false);
   const loaded = Boolean(video.data);
   useEffect(() => {
-    if (loaded) playerRef.current?.focus();
+    if (loaded && playPressed.current) playerRef.current?.focus();
   }, [loaded]);
 
   if (!item.playable) {
@@ -111,7 +114,10 @@ function PreviewVideo({
         type="button"
         pending={requested}
         pendingLabel="Loading video…"
-        onClick={() => setRequested(true)}
+        onClick={() => {
+          playPressed.current = true;
+          setRequested(true);
+        }}
       >
         Play
       </PendingButton>

@@ -115,6 +115,8 @@ test('My Learning pages a learner’s courses, and the home page stays short', a
     await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(
       0,
     );
+    // Show more went with the last page: focus moved to the new cards.
+    await expect(page.locator('body')).not.toBeFocused();
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'my learning after show more at phone width');
 

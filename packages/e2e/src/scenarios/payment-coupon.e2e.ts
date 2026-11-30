@@ -39,6 +39,13 @@ test('a student applies a code and pays the discounted price', async ({
       .click();
     await signIn(page, user);
     await page.getByRole('button', { name: 'Have a code?' }).click();
+    await expect(page.getByLabel('Discount code')).toBeFocused();
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Enter a discount code.',
+    );
+    await expect(page.getByLabel('Discount code')).toBeFocused();
+    await screenshot(page, 'coupon-empty-code-asked-for');
     await page.getByLabel('Discount code').fill('NOT-A-CODE');
     await page.getByRole('button', { name: 'Apply' }).click();
     await expect(
@@ -57,12 +64,18 @@ test('a student applies a code and pays the discounted price', async ({
     await expect(
       page.getByRole('button', { name: 'Pay $15.00' }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Remove code' }),
+    ).toBeFocused();
     await screenshot(page, 'coupon-applied');
   });
 
   await test.step('removing the code restores the list price', async () => {
     await page.getByRole('button', { name: 'Remove code' }).click();
     await expect(page.getByRole('button', { name: 'Buy now' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Have a code?' }),
+    ).toBeFocused();
     await screenshot(page, 'coupon-removed');
     await page.getByRole('button', { name: 'Have a code?' }).click();
     await page.getByLabel('Discount code').fill(code);
