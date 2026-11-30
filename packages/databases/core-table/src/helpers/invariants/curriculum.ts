@@ -148,8 +148,7 @@ export const checkCurriculumHasParents = (
   ];
 };
 
-// Every instructor has a user record, which course.listInstructors reads
-// their name from. Written when they sign in (#230).
+// Every instructor has a user record, which holds their name. Written when they sign in (#230).
 export const checkInstructorHasUser = (
   snapshot: TableSnapshot,
 ): Violation[] => {

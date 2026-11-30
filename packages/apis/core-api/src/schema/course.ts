@@ -56,26 +56,6 @@ export type IListCoursesByInstructorInput = z.output<
 export const ListCoursesByInstructorOutputSchema =
   createPaginatedQueryOutputSchema(ListedCourseSchema);
 
-export const InstructorSchema = z.object({
-  userId: z.string().max(128),
-  email: z.string().optional(),
-  givenName: z.string().optional(),
-  familyName: z.string().optional(),
-});
-
-export type IInstructor = z.output<typeof InstructorSchema>;
-
-export const ListInstructorsForCourseInputSchema = QueryInputSchema.extend({
-  courseId: z.string().max(128),
-});
-
-export type IListInstructorsForCourseInput = z.output<
-  typeof ListInstructorsForCourseInputSchema
->;
-
-export const ListInstructorsForCourseOutputSchema =
-  createPaginatedQueryOutputSchema(InstructorSchema);
-
 export const PublicListCoursesInputSchema = QueryInputSchema;
 
 export type IPublicListCoursesInput = z.output<
