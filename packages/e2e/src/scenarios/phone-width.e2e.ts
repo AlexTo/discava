@@ -29,6 +29,7 @@ import {
 } from '../helpers/captions.js';
 import { createCategory, setCourseCatalogue } from '../helpers/catalogue.js';
 import { createRevokableCertificateViaApi } from '../helpers/certificate.js';
+import { uniqueCode } from '../helpers/coupon.js';
 import { newPostId } from '../helpers/discussion.js';
 import { WORKSHEET_PDF } from '../helpers/files.js';
 import { createFreePreviewCourseViaApi } from '../helpers/free-preview.js';
@@ -1300,12 +1301,13 @@ test('the instructor pages fit a phone with long content', async ({
 
 // The Coupons page: its list rows, and the Create code and Edit limits dialogs.
 test('the Coupons page and its dialogs fit a phone', async ({ page }) => {
-  const title = uniqueName('E2E phone coupons');
-  const code = `P${Date.now().toString(36).toUpperCase()}`.slice(0, 12);
+  const title = longName('E2E phone coupons');
+  // The longest code the form takes: 24 characters, A-Z, 0-9 and dashes.
+  const code = uniqueCode('P').padEnd(24, 'X');
   await connectLocalPayments();
 
   await page.goto(`${PORTALS.instructor}/my-courses`);
-  await signIn(page, newUser('Cora', ['instructor']));
+  await signIn(page, newUser(longGivenName('Cora'), ['instructor']));
   await createCourse(page, { title, summary: 'A course for a phone.' });
   await page.getByLabel('Price', { exact: true }).fill('20');
   await page.getByRole('button', { name: 'Save price' }).click();
@@ -1353,7 +1355,7 @@ test('the Coupons page and its dialogs fit a phone', async ({ page }) => {
 test('the issued certificates list and the Revoke dialog fit a phone', async ({
   page,
 }) => {
-  const ivy = newUser('Ivy', ['instructor']);
+  const ivy = newUser(longGivenName('Ivy'), ['instructor']);
   const { courseTitle, learnerName } = await createRevokableCertificateViaApi(
     'E2E phone issued certificates',
     await apiUserFor(ivy),
@@ -1384,10 +1386,10 @@ test('the issued certificates list and the Revoke dialog fit a phone', async ({
 
 // The captions dialog on a phone: its track rows wrap and its form is on screen.
 test('the captions dialog fits a phone', async ({ page }) => {
-  const ivy = newUser('Ivy', ['instructor']);
+  const ivy = newUser(longGivenName('Ivy'), ['instructor']);
   const video = await createCaptionedVideoViaApi(
     await apiUserFor(ivy),
-    uniqueName('E2E phone captions'),
+    longName('E2E phone captions'),
   );
 
   await page.goto(`${PORTALS.instructor}/my-courses/${video.courseId}`);
@@ -1405,11 +1407,11 @@ test('the captions dialog fits a phone', async ({ page }) => {
 test('the video questions panel on the dashboard fits a phone', async ({
   page,
 }) => {
-  const ivy = newUser('Ivy', ['instructor']);
+  const ivy = newUser(longGivenName('Ivy'), ['instructor']);
   const instructor = await apiUserFor(ivy);
   const video = await createCaptionedVideoViaApi(
     instructor,
-    uniqueName('E2E phone video questions'),
+    longName('E2E phone video questions'),
   );
   await setVideoQuestionsViaApi(instructor, video, [
     {
