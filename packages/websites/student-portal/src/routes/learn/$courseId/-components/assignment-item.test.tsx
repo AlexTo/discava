@@ -198,8 +198,11 @@ describe('AssignmentItem', () => {
     // Nothing can be changed while it uploads.
     expect(
       screen.getByRole('button', { name: 'Remove essay.pdf' }),
-    ).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Choose file' })).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Choose file' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(upload).toHaveBeenCalledWith(
       target.uploadUrl,
       target.headers,
@@ -248,7 +251,10 @@ describe('AssignmentItem', () => {
     await user.click(submitButton());
 
     expect(await screen.findByText('Submitting your work…')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Submitting…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     finish(submission());
     expect(await screen.findByText(/^Submitted/)).toBeVisible();
   });
@@ -362,6 +368,10 @@ describe('AssignmentItem', () => {
     expect(
       await screen.findByText('This assignment is no longer available.'),
     ).toBeVisible();
+    // Submit is inert but keeps focus.
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveFocus();
     // The curriculum is read again, so the page shows what's there now.
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: [
@@ -369,9 +379,6 @@ describe('AssignmentItem', () => {
         { input: { courseId: 'course-1' }, type: 'query' },
       ],
     });
-    expect(
-      screen.getByRole('button', { name: /^(Submit|Try again)/ }),
-    ).toBeDisabled();
   });
 
   it('offers no submit in an archived course', async () => {

@@ -100,7 +100,7 @@ describe('ReviewForm', () => {
 
     expect(
       await screen.findByRole('button', { name: 'Post review' }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(screen.getByRole('radio', { name: '1 star' })).toBeInTheDocument();
     for (const n of [2, 3, 4, 5]) {
       expect(

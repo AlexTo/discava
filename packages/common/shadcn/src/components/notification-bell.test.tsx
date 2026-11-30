@@ -159,13 +159,20 @@ describe('NotificationBell', () => {
     expect(onMarkAllRead).toHaveBeenCalledOnce();
   });
 
-  it('disables Mark all as read with none unread', async () => {
-    renderBell({ unreadCount: 0, items: [item('a', { read: true })] });
+  it('keeps Mark all as read focusable but inert with none unread', async () => {
+    const { onMarkAllRead } = renderBell({
+      unreadCount: 0,
+      items: [item('a', { read: true })],
+    });
     await open();
 
-    expect(
-      await screen.findByRole('button', { name: 'Mark all as read' }),
-    ).toBeDisabled();
+    const button = await screen.findByRole('button', {
+      name: 'Mark all as read',
+    });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(onMarkAllRead).not.toHaveBeenCalled();
   });
 
   it('offers Load more only when there is more', async () => {

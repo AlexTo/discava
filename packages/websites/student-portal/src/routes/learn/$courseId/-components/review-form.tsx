@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -79,11 +80,17 @@ function ReviewFields({
   const [rating, setRating] = useState<number | undefined>(initial?.rating);
   const [text, setText] = useState(initial?.text ?? '');
   const sending = useRef(false);
+  const [missing, setMissing] = useState(false);
   const errored = error !== null && error !== undefined;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (rating === undefined || sending.current) {
+    if (rating === undefined) {
+      setMissing(true);
+      document.getElementById('review-rating-1')?.focus();
+      return;
+    }
+    if (sending.current) {
       return;
     }
     sending.current = true;
@@ -104,6 +111,10 @@ function ReviewFields({
           orientation="horizontal"
           className="flex flex-wrap gap-4"
           value={rating === undefined ? '' : String(rating)}
+          aria-invalid={missing && rating === undefined}
+          aria-describedby={
+            missing && rating === undefined ? 'review-rating-error' : undefined
+          }
           onValueChange={(value) => setRating(Number(value))}
         >
           {[1, 2, 3, 4, 5].map((n) => (
@@ -115,6 +126,11 @@ function ReviewFields({
             </div>
           ))}
         </RadioGroup>
+        {missing && rating === undefined ? (
+          <p id="review-rating-error" className="text-sm text-destructive">
+            Choose a rating from 1 to 5 stars.
+          </p>
+        ) : null}
       </fieldset>
       <div className="space-y-2">
         <Label htmlFor="review-text">Your review (optional)</Label>
@@ -135,9 +151,9 @@ function ReviewFields({
         </ErrorAlert>
       ) : null}
       <div className="flex gap-2">
-        <Button type="submit" disabled={rating === undefined || pending}>
+        <PendingButton type="submit" pending={pending} pendingLabel="Saving…">
           {submitLabel}
-        </Button>
+        </PendingButton>
         {onCancel ? (
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancel
@@ -368,7 +384,7 @@ export function ReviewForm({ courseId }: { courseId: string }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={remove.isPending}
+              aria-disabled={remove.isPending}
               onClick={(event) => {
                 event.preventDefault();
                 if (!remove.isPending) {

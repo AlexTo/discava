@@ -129,9 +129,10 @@ describe('VideoQuestionCard unanswered', () => {
 });
 
 describe('VideoQuestionCard submitting', () => {
-  it('disables the options and Submit, but not Skip', async () => {
+  it('freezes the options and Submit without disabling them, and not Skip', async () => {
     const { user, onSkip } = setup({ pending: true });
-    expect(screen.getByRole('radio', { name: 'EC2' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'EC2' })).toBeEnabled();
+    expect(screen.getByRole('group')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: 'Submitting…' })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -140,6 +141,13 @@ describe('VideoQuestionCard submitting', () => {
     expect(skip).toBeEnabled();
     await user.click(skip);
     expect(onSkip).toHaveBeenCalled();
+  });
+
+  it('ignores a new choice while the answer is being sent', async () => {
+    const { user } = setup({ pending: true });
+    const ec2 = screen.getByRole('radio', { name: 'EC2' });
+    await user.click(ec2);
+    expect(ec2).not.toBeChecked();
   });
 });
 
