@@ -200,16 +200,29 @@ export const createContentItemVideo = courseProcedure
     // The object key must be one this lesson's own upload-url procedure
     // could have issued, so a caller can't record metadata pointing at an
     // object outside this lesson's prefix (e.g. another lesson's video).
+    // The id must be the key's whole id segment, not just a substring of it.
     if (
       !objectKey.startsWith(
-        `courses/${courseId}/modules/${moduleId}/lessons/${lessonId}/content-items/`,
-      ) ||
-      !objectKey.includes(contentItemId)
+        `courses/${courseId}/modules/${moduleId}/lessons/${lessonId}/content-items/${contentItemId}/`,
+      )
     ) {
       throw new TRPCError({
         code: 'BAD_REQUEST',
         message: 'objectKey does not match this lesson and content item',
       });
+    }
+
+    // A retry (client timeout, double submit) of a create that already went
+    // through returns that item. The key's id segment is issued per upload,
+    // so an existing video item with this id is that create. It is matched on
+    // the item, not its s3Key: once the transcode finishes, s3Key is the
+    // manifest and the raw upload is gone, so neither would match the
+    // objectKey. Checked before the upload check for the same reason.
+    const { data: existing } = await coreTable.entities.contentItem
+      .get({ courseId, moduleId, lessonId, contentItemId })
+      .go();
+    if (existing?.type === 'video') {
+      return asContentItemOutput<ICreateContentItemVideoOutput>(existing);
     }
 
     const objectETag = await getVideoUploadETag(objectKey);
