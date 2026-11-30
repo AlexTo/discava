@@ -4,7 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
-import { Button } from '@discava/common-shadcn/components/ui/button';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import {
   Tabs,
@@ -16,8 +16,8 @@ import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import type { IMyEnrolment } from '@discava/core-api';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { useCoreApi } from '../../api';
 import { CertificateActions } from '../../components/certificate-actions';
 import { CourseProgressCard } from '../../components/course-progress-card';
@@ -29,6 +29,10 @@ import { requireSignIn } from '../../lib/require-sign-in';
 // /my-learning: each with its progress and what's next.
 export const Route = createFileRoute('/my-learning/')({
   beforeLoad: requireSignIn,
+  // The open tab lives in the address, so Back from a completed course
+  // returns to the Completed tab.
+  validateSearch: (search: Record<string, unknown>): { tab?: 'completed' } =>
+    search.tab === 'completed' ? { tab: 'completed' } : {},
   component: MyLearning,
 });
 
@@ -69,7 +73,13 @@ function useEnrolmentsQuery(status: 'active' | 'completed', enabled: boolean) {
   );
 }
 
-function ShowMore({ query }: { query: EnrolmentsQuery }) {
+function ShowMore({
+  query,
+  onShowMore,
+}: {
+  query: EnrolmentsQuery;
+  onShowMore: () => void;
+}) {
   return (
     <>
       {query.isFetchNextPageError ? (
@@ -82,15 +92,16 @@ function ShowMore({ query }: { query: EnrolmentsQuery }) {
         </ErrorAlert>
       ) : null}
       {query.hasNextPage && !query.isFetchNextPageError ? (
-        <Button
+        <PendingButton
           type="button"
           variant="outline"
           className="w-full sm:mx-auto sm:block sm:w-auto"
-          disabled={query.isFetchingNextPage}
-          onClick={() => query.fetchNextPage()}
+          pending={query.isFetchingNextPage}
+          pendingLabel="Loading…"
+          onClick={onShowMore}
         >
-          {query.isFetchingNextPage ? 'Loading…' : 'Show more'}
-        </Button>
+          Show more
+        </PendingButton>
       ) : null}
     </>
   );
@@ -105,10 +116,29 @@ function TabBody({
   empty: React.ReactNode;
   renderCard: (course: IMyEnrolment) => React.ReactNode;
 }) {
+  // The cards that arrive after Show more start at this index; focus moves to
+  // the first of them once they are in, since the button may go with the last
+  // page.
+  const grid = useRef<HTMLDivElement>(null);
+  const firstNew = useRef<number | undefined>(undefined);
+  const loaded = query.data?.pages.flatMap((page) => page.items).length ?? 0;
+  useEffect(() => {
+    if (firstNew.current === undefined || query.isFetchingNextPage) return;
+    const target = grid.current?.children[firstNew.current];
+    firstNew.current = undefined;
+    target
+      ?.querySelector<HTMLElement>('a, button')
+      ?.focus({ preventScroll: false });
+  }, [loaded, query.isFetchingNextPage]);
+
   if (query.isPending) {
     return (
-      <div className="flex justify-center py-16">
+      <div
+        role="status"
+        className="flex items-center justify-center gap-3 py-16 text-muted-foreground"
+      >
         <Spinner />
+        <span>Loading…</span>
       </div>
     );
   }
@@ -129,10 +159,16 @@ function TabBody({
   }
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div ref={grid} className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {courses.map(renderCard)}
       </div>
-      <ShowMore query={query} />
+      <ShowMore
+        query={query}
+        onShowMore={() => {
+          firstNew.current = courses.length;
+          void query.fetchNextPage();
+        }}
+      />
     </div>
   );
 }
@@ -140,11 +176,11 @@ function TabBody({
 function MyLearning() {
   usePageTitle('My Learning');
   const trpc = useCoreApi();
-  const [tab, setTab] = useState('in-progress');
+  const navigate = useNavigate({ from: Route.fullPath });
+  const tab = Route.useSearch().tab ?? 'in-progress';
   // The Completed tab's first page loads when it is first opened.
-  const [completedOpened, setCompletedOpened] = useState(false);
   const activeQuery = useEnrolmentsQuery('active', true);
-  const completedQuery = useEnrolmentsQuery('completed', completedOpened);
+  const completedQuery = useEnrolmentsQuery('completed', tab === 'completed');
   // Counts are exact before every card is loaded: the latest page of
   // either tab has both.
   const latest = (query: EnrolmentsQuery) =>
@@ -166,8 +202,12 @@ function MyLearning() {
         My Learning
       </h1>
       {activeQuery.isPending ? (
-        <div className="flex justify-center py-16">
+        <div
+          role="status"
+          className="flex items-center justify-center gap-3 py-16 text-muted-foreground"
+        >
           <Spinner />
+          <span>Loading…</span>
         </div>
       ) : activeQuery.isError && !activeQuery.data ? (
         <ErrorAlert
@@ -180,12 +220,11 @@ function MyLearning() {
       ) : (
         <Tabs
           value={tab}
-          onValueChange={(value) => {
-            setTab(value);
-            if (value === 'completed') {
-              setCompletedOpened(true);
-            }
-          }}
+          onValueChange={(value) =>
+            void navigate({
+              search: value === 'completed' ? { tab: 'completed' } : {},
+            })
+          }
         >
           <TabsList>
             <TabsTrigger value="in-progress">

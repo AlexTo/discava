@@ -77,18 +77,33 @@ describe('FirstLessonPrompt', () => {
     expect(container.querySelector('button svg')).toBeNull();
   });
 
-  it('disables Post while blank and while the request runs', async () => {
+  it('asks for an answer when Post is pressed blank, and holds Post while the request runs', async () => {
     const { user } = render({
       'discussion.answerPrompt': () => new Promise(() => {}),
     });
-    await screen.findByLabelText('Your answer');
-    expect(post()).toBeDisabled();
-    await user.type(screen.getByLabelText('Your answer'), '   ');
-    expect(post()).toBeDisabled();
-    await user.type(screen.getByLabelText('Your answer'), 'To code');
+    const field = await screen.findByLabelText('Your answer');
     expect(post()).toBeEnabled();
     await user.click(post());
-    await waitFor(() => expect(post()).toBeDisabled());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Write an answer to post it.',
+    );
+    expect(field).toHaveFocus();
+    expect(field).toBeInvalid();
+    await user.type(field, 'To code');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(post());
+    expect(
+      await screen.findByRole('button', { name: 'Posting…' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('ties the character counter to the field, not a live region', async () => {
+    const { user } = render();
+    const field = await screen.findByLabelText('Your answer');
+    await user.type(field, 'abc');
+    const counter = screen.getByText(/^3 \//);
+    expect(field).toHaveAttribute('aria-describedby', counter.id);
+    expect(counter).not.toHaveAttribute('aria-live');
   });
 
   it('posts the answer with a post id and marks the enrolment answered', async () => {

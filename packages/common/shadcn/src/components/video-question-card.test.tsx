@@ -80,13 +80,18 @@ describe('VideoQuestionCard unanswered', () => {
     ).toBeVisible();
   });
 
-  it('keeps Submit answer disabled until an option is chosen', async () => {
+  it('asks for a choice when Submit answer is pressed with none, without disabling it', async () => {
     const { user, onSubmit } = setup();
     const submit = screen.getByRole('button', { name: 'Submit answer' });
-    expect(submit).toBeDisabled();
+    expect(submit).toBeEnabled();
+
+    await user.click(submit);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose an answer');
+    expect(screen.getByRole('radio', { name: 'EC2' })).toHaveFocus();
 
     await user.click(screen.getByRole('radio', { name: 'Fargate' }));
-    expect(submit).toBeEnabled();
+    expect(screen.queryByRole('alert')).toBeNull();
     await user.click(submit);
     expect(onSubmit).toHaveBeenCalledWith(['b']);
   });
@@ -127,9 +132,10 @@ describe('VideoQuestionCard submitting', () => {
   it('disables the options and Submit, but not Skip', async () => {
     const { user, onSkip } = setup({ pending: true });
     expect(screen.getByRole('radio', { name: 'EC2' })).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Submit answer' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Submitting…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     const skip = screen.getByRole('button', { name: 'Skip' });
     expect(skip).toBeEnabled();
     await user.click(skip);
@@ -190,7 +196,8 @@ describe('VideoQuestionCard answered', () => {
     expect(
       screen.getByText("Practice: this answer isn't recorded"),
     ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Check answer' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Check answer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose an answer');
 
     await user.click(screen.getByRole('radio', { name: 'Fargate' }));
     await user.click(screen.getByRole('button', { name: 'Check answer' }));

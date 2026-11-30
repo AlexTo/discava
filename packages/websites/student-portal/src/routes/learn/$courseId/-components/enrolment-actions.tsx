@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
@@ -16,12 +17,13 @@ import {
   DialogTitle,
 } from '@discava/common-shadcn/components/ui/dialog';
 import { Progress } from '@discava/common-shadcn/components/ui/progress';
+import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { formatPrice, refundTerms } from '@discava/common-web-utils/price';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { CircleCheck, Sparkles } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useCoreApi } from '../../../../api';
 import { type AppliedCoupon, CouponField } from './coupon-field';
@@ -137,9 +139,17 @@ export function EnrolmentActions({
   );
 
   const [leaveOpen, setLeaveOpen] = useState(false);
+  // Leaving or asking for a refund removes the button that opened its dialog,
+  // so the dialog hands focus to what replaced it: the notice that the
+  // enrolment ended, or the refund's status line.
+  const endedRef = useRef<HTMLDivElement>(null);
+  const refundStatusRef = useRef<HTMLParagraphElement>(null);
+  const focusAfterClose = useRef<'ended' | 'refund' | undefined>(undefined);
+  const leaveReturn = useReturnFocus(leaveOpen);
   const unenrol = useMutation(
     trpc.course.unenrol.mutationOptions({
       onSuccess: (left) => {
+        focusAfterClose.current = 'ended';
         setLeaveOpen(false);
         queryClient.setQueryData(
           trpc.course.myEnrolment.queryKey({ courseId }),
@@ -187,9 +197,27 @@ export function EnrolmentActions({
   const [refundPollRound, setRefundPollRound] = useState(0);
   const [refundPollTimedOut, setRefundPollTimedOut] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
+  const refundReturn = useReturnFocus(refundOpen);
+  const afterClose =
+    (returnFocus: (event: Event) => void) => (event: Event) => {
+      const target =
+        focusAfterClose.current === 'ended'
+          ? endedRef.current
+          : focusAfterClose.current === 'refund'
+            ? refundStatusRef.current
+            : null;
+      focusAfterClose.current = undefined;
+      if (target) {
+        event.preventDefault();
+        target.focus();
+      } else {
+        returnFocus(event);
+      }
+    };
   const requestRefund = useMutation(
     trpc.payment.requestRefund.mutationOptions({
       onSuccess: ({ refundRequestedAt }) => {
+        focusAfterClose.current = 'refund';
         setRefundOpen(false);
         queryClient.setQueryData(
           trpc.payment.myOrder.queryKey({ courseId }),
@@ -319,10 +347,11 @@ export function EnrolmentActions({
         {coupon?.isFree ? (
           <p className="text-sm text-muted-foreground">No payment is needed.</p>
         ) : null}
-        <Button
+        <PendingButton
           className="w-full"
           size="lg"
-          disabled={checkout.isPending || checkout.isSuccess}
+          pending={checkout.isPending || checkout.isSuccess}
+          pendingLabel={coupon?.isFree ? 'Enrolling…' : 'Starting payment…'}
           onClick={() => {
             setAttemptWasFree(coupon?.isFree === true);
             checkout.mutate({
@@ -331,16 +360,12 @@ export function EnrolmentActions({
             });
           }}
         >
-          {checkout.isPending || checkout.isSuccess
-            ? coupon?.isFree
-              ? 'Enrolling…'
-              : 'Starting payment…'
-            : coupon?.isFree
-              ? 'Enrol for free'
-              : coupon
-                ? `Pay ${formatPrice(coupon.totalAmount, coupon.currency)}`
-                : 'Buy now'}
-        </Button>
+          {coupon?.isFree
+            ? 'Enrol for free'
+            : coupon
+              ? `Pay ${formatPrice(coupon.totalAmount, coupon.currency)}`
+              : 'Buy now'}
+        </PendingButton>
       </>
     );
   const buy = () => (
@@ -368,7 +393,12 @@ export function EnrolmentActions({
       </ErrorAlert>
     ) : order.refundRequestedAt ? (
       <>
-        <p className="text-sm text-muted-foreground">
+        <p
+          ref={refundStatusRef}
+          role="status"
+          tabIndex={-1}
+          className="text-sm text-muted-foreground outline-none"
+        >
           Refund requested on {formatDate(order.refundRequestedAt)}. Your access
           ends when it is confirmed.
         </p>
@@ -380,7 +410,11 @@ export function EnrolmentActions({
             <Button
               className="w-full"
               variant="outline"
-              onClick={() => setRefundPollRound((round) => round + 1)}
+              onClick={() => {
+                // The button hides while the next round runs.
+                refundStatusRef.current?.focus();
+                setRefundPollRound((round) => round + 1);
+              }}
             >
               Check again
             </Button>
@@ -526,23 +560,26 @@ export function EnrolmentActions({
     // again in a free one (the API restores the enrolment, progress intact).
     action = (
       <>
-        <ErrorAlert header="You're no longer enrolled">
-          Your enrolment has ended.
-          {order?.status === 'refunded' && order.refundedAt
-            ? ` Refunded on ${formatDate(order.refundedAt)}.`
-            : ''}
-        </ErrorAlert>
+        <div ref={endedRef} tabIndex={-1} className="outline-none">
+          <ErrorAlert header="You're no longer enrolled">
+            Your enrolment has ended.
+            {order?.status === 'refunded' && order.refundedAt
+              ? ` Refunded on ${formatDate(order.refundedAt)}.`
+              : ''}
+          </ErrorAlert>
+        </div>
         {priced ? (
           buy()
         ) : (
-          <Button
+          <PendingButton
             className="w-full"
             size="lg"
-            disabled={enrol.isPending}
+            pending={enrol.isPending}
+            pendingLabel="Enrolling…"
             onClick={() => enrol.mutate({ courseId })}
           >
-            {enrol.isPending ? 'Enrolling…' : 'Enrol now'}
-          </Button>
+            Enrol now
+          </PendingButton>
         )}
       </>
     );
@@ -562,14 +599,15 @@ export function EnrolmentActions({
     action = (
       <>
         {priceLine}
-        <Button
+        <PendingButton
           className="w-full"
           size="lg"
-          disabled={enrol.isPending}
+          pending={enrol.isPending}
+          pendingLabel="Enrolling…"
           onClick={() => enrol.mutate({ courseId })}
         >
-          {enrol.isPending ? 'Enrolling…' : 'Enrol now'}
-        </Button>
+          Enrol now
+        </PendingButton>
       </>
     );
   }
@@ -625,8 +663,16 @@ export function EnrolmentActions({
         </Dialog>
       ) : null}
 
-      <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
-        <DialogContent>
+      <Dialog
+        open={leaveOpen}
+        onOpenChange={(open) => {
+          setLeaveOpen(open);
+          if (!open) unenrol.reset();
+        }}
+      >
+        <DialogContent
+          onCloseAutoFocus={afterClose(leaveReturn.onCloseAutoFocus)}
+        >
           <DialogHeader>
             <DialogTitle>Leave course</DialogTitle>
             <DialogDescription>
@@ -645,18 +691,27 @@ export function EnrolmentActions({
             <DialogClose asChild>
               <Button variant="outline">Cancel</Button>
             </DialogClose>
-            <Button
-              disabled={unenrol.isPending}
+            <PendingButton
+              pending={unenrol.isPending}
+              pendingLabel="Leaving…"
               onClick={() => unenrol.mutate({ courseId })}
             >
-              {unenrol.isPending ? 'Leaving…' : 'Leave course'}
-            </Button>
+              Leave course
+            </PendingButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={refundOpen} onOpenChange={setRefundOpen}>
-        <DialogContent>
+      <Dialog
+        open={refundOpen}
+        onOpenChange={(open) => {
+          setRefundOpen(open);
+          if (!open) requestRefund.reset();
+        }}
+      >
+        <DialogContent
+          onCloseAutoFocus={afterClose(refundReturn.onCloseAutoFocus)}
+        >
           <DialogHeader>
             <DialogTitle>Request a refund</DialogTitle>
             <DialogDescription>
@@ -664,7 +719,8 @@ export function EnrolmentActions({
                 ? `You will be refunded ${formatPrice(order.amount, order.currency)}. `
                 : ''}
               Your access to {courseTitle} ends when the refund is confirmed.
-              Your progress is kept.
+              Your progress is kept. A course can be refunded only once: if you
+              buy it again after this refund, that purchase can't be refunded.
             </DialogDescription>
           </DialogHeader>
           {requestRefund.isError ? (
@@ -676,12 +732,13 @@ export function EnrolmentActions({
             <DialogClose asChild>
               <Button variant="outline">Cancel</Button>
             </DialogClose>
-            <Button
-              disabled={requestRefund.isPending}
+            <PendingButton
+              pending={requestRefund.isPending}
+              pendingLabel="Requesting…"
               onClick={() => requestRefund.mutate({ courseId })}
             >
-              {requestRefund.isPending ? 'Requesting…' : 'Request refund'}
-            </Button>
+              Request refund
+            </PendingButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

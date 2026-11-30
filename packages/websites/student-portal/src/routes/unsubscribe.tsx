@@ -4,13 +4,14 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { useRuntimeConfig } from '@discava/common-web-utils/runtime-config';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // The link in a notification email. Public: the signed token in it says whose
 // emails these are, so nobody needs to sign in. Opening the page only reads
@@ -54,6 +55,10 @@ function Unsubscribe() {
   const { apis } = useRuntimeConfig();
   const apiUrl: string = apis.CoreApi;
   const [phase, setPhase] = useState<'ask' | 'stopped' | 'resumed'>('ask');
+  // The button that changed the state is replaced by the new state's, so the
+  // heading that says what happened takes focus (and is announced).
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const changed = useRef(false);
 
   const linkQuery = useQuery({
     queryKey: ['unsubscribe', token],
@@ -65,9 +70,17 @@ function Unsubscribe() {
   const change = useMutation({
     mutationFn: (resubscribe: boolean) =>
       callUnsubscribe(apiUrl, token as string, { method: 'POST', resubscribe }),
-    onSuccess: (_info, resubscribe) =>
-      setPhase(resubscribe ? 'resumed' : 'stopped'),
+    onSuccess: (_info, resubscribe) => {
+      changed.current = true;
+      setPhase(resubscribe ? 'resumed' : 'stopped');
+    },
   });
+
+  useEffect(() => {
+    if (changed.current) {
+      headingRef.current?.focus();
+    }
+  }, [phase]);
 
   const invalid =
     !token ||
@@ -79,7 +92,11 @@ function Unsubscribe() {
   if (invalid) {
     content = (
       <>
-        <h1 className="text-balance text-2xl font-bold tracking-tight">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-balance text-2xl font-bold tracking-tight outline-none"
+        >
           This link is not valid.
         </h1>
         <Button asChild variant="outline">
@@ -89,58 +106,82 @@ function Unsubscribe() {
     );
   } else if (linkQuery.isError) {
     content = (
-      <ErrorAlert type="error" header="Couldn't open this link">
-        <p>Something went wrong. Check your connection and try again.</p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-3"
-          onClick={() => linkQuery.refetch()}
+      <>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-balance text-2xl font-bold tracking-tight outline-none"
         >
-          Try again
-        </Button>
-      </ErrorAlert>
+          Unsubscribe
+        </h1>
+        <ErrorAlert
+          type="error"
+          header="Couldn't open this link"
+          onRetry={() => void linkQuery.refetch()}
+        >
+          <p>Something went wrong. Check your connection and try again.</p>
+        </ErrorAlert>
+      </>
     );
   } else if (!name) {
     content = (
-      <div className="flex justify-center py-8">
-        <Spinner />
-      </div>
+      <>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-balance text-2xl font-bold tracking-tight outline-none"
+        >
+          Unsubscribe
+        </h1>
+        <div role="status" className="flex items-center gap-3 py-4">
+          <Spinner />
+          <span>Loading…</span>
+        </div>
+      </>
     );
   } else if (phase === 'ask') {
     content = (
       <>
-        <h1 className="text-balance text-2xl font-bold tracking-tight">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-balance text-2xl font-bold tracking-tight outline-none"
+        >
           Stop {name} emails?
         </h1>
         <p className="text-muted-foreground">
           You'll still see these notifications in the bell.
         </p>
-        <Button
+        <PendingButton
           type="button"
-          disabled={change.isPending}
+          pending={change.isPending}
+          pendingLabel="Saving…"
           onClick={() => change.mutate(false)}
         >
           Stop these emails
-        </Button>
+        </PendingButton>
       </>
     );
   } else if (phase === 'stopped') {
     content = (
       <>
-        <h1 className="text-balance text-2xl font-bold tracking-tight">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-balance text-2xl font-bold tracking-tight outline-none"
+        >
           You won't get {name} emails any more.
         </h1>
         <div className="flex flex-wrap gap-3">
-          <Button
+          <PendingButton
             type="button"
             variant="outline"
-            disabled={change.isPending}
+            pending={change.isPending}
+            pendingLabel="Saving…"
             onClick={() => change.mutate(true)}
           >
             Turn them back on
-          </Button>
+          </PendingButton>
           <Button asChild variant="ghost">
             <Link to="/settings/notifications">Notification settings</Link>
           </Button>
@@ -150,7 +191,11 @@ function Unsubscribe() {
   } else {
     content = (
       <>
-        <h1 className="text-balance text-2xl font-bold tracking-tight">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-balance text-2xl font-bold tracking-tight outline-none"
+        >
           {name} emails are back on.
         </h1>
         <Button asChild variant="ghost">

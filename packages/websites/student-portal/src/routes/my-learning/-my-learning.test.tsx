@@ -305,6 +305,22 @@ describe('/my-learning', () => {
     ).toHaveLength(1);
   });
 
+  it('keeps the open tab in the address', async () => {
+    const { user, router } = open('/my-learning?tab=completed');
+    expect(await screen.findByText('Course c3')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Completed (1)' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    await user.click(screen.getByRole('tab', { name: /^In progress/ }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await user.click(screen.getByRole('tab', { name: 'Completed (1)' }));
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ tab: 'completed' }),
+    );
+  });
+
   it('shows each course’s next lesson', async () => {
     open('/my-learning');
 
@@ -547,7 +563,7 @@ describe('/my-learning certificates', () => {
 
     expect(
       await screen.findByRole('button', { name: 'Preparing…' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('shows an error, and lets the student retry, when the download fails', async () => {

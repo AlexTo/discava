@@ -4,6 +4,8 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
+import { StatusMessage } from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useState } from 'react';
@@ -79,7 +81,7 @@ export function CertificateActions({
   const client = useCoreApiClient();
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [copied, setCopied] = useState(false);
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
 
   const download = async () => {
     setError(undefined);
@@ -97,10 +99,16 @@ export function CertificateActions({
   };
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(
-      `${window.location.origin}${certificatePath(certificateId)}`,
-    );
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}${certificatePath(certificateId)}`,
+      );
+      setCopyMessage('Link copied');
+    } catch {
+      setCopyMessage(
+        "Couldn't copy the link. Open the certificate and copy its address.",
+      );
+    }
   };
 
   if (revokedAt) {
@@ -124,14 +132,15 @@ export function CertificateActions({
             View
           </a>
         </Button>
-        <Button
+        <PendingButton
           variant="outline"
           size="sm"
-          disabled={preparing}
+          pending={preparing}
+          pendingLabel="Preparing…"
           onClick={() => void download()}
         >
-          {preparing ? 'Preparing…' : 'Download PDF'}
-        </Button>
+          Download PDF
+        </PendingButton>
         <Button variant="outline" size="sm" onClick={() => void copyLink()}>
           Copy link
         </Button>
@@ -139,11 +148,7 @@ export function CertificateActions({
           certificate={{ certificateId, courseTitle, completedAt }}
           source="my-learning"
         />
-        {copied ? (
-          <span role="status" className="text-sm text-muted-foreground">
-            Link copied
-          </span>
-        ) : null}
+        <StatusMessage message={copyMessage} />
       </div>
       {error ? (
         <ErrorAlert type="error" header="Couldn't download your certificate">

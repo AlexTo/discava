@@ -9,7 +9,7 @@ import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { PostCard } from '@discava/common-shadcn/discussion/post-card';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../../api';
 import { FirstLessonPrompt } from './first-lesson-prompt';
 import { QuestionForm } from './question-form';
@@ -44,6 +44,22 @@ export function QuestionsSection({
       getNextPageParam: (lastPage) => lastPage.cursor ?? undefined,
     }),
   );
+
+  // The prompt closes by unmounting, taking the focused button with it, so
+  // the section's heading takes focus when nothing else has.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const hadPrompt = useRef(false);
+  useEffect(() => {
+    const has = !!firstLessonPrompt && !listQuery.isPending;
+    if (
+      hadPrompt.current &&
+      !has &&
+      (!document.activeElement || document.activeElement === document.body)
+    ) {
+      headingRef.current?.focus();
+    }
+    hadPrompt.current = has;
+  }, [firstLessonPrompt, listQuery.isPending]);
 
   const questions = listQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
@@ -144,7 +160,12 @@ export function QuestionsSection({
       aria-labelledby="questions-heading"
       className="space-y-4 rounded-lg border p-4"
     >
-      <h3 id="questions-heading" className="text-lg font-semibold">
+      <h3
+        ref={headingRef}
+        id="questions-heading"
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
         Questions
       </h3>
       {readOnly ? (

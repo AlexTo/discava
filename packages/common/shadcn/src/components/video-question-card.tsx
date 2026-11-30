@@ -10,8 +10,9 @@ import {
   type VideoQuestion,
 } from '@discava/common-web-utils/video-questions';
 import { cn } from 'cn';
-import { CircleCheck, CircleX, Loader2Icon } from 'lucide-react';
+import { CircleCheck, CircleX } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { PendingButton } from './pending-button';
 import { QuestionOptions } from './quiz-question-screen';
 import { RichTextView } from './rich-text-view';
 import { Button } from './ui/button';
@@ -60,6 +61,9 @@ export function VideoQuestionCard({
   // Practising: a choice graded here against the recorded answer's key.
   const [practising, setPracticing] = useState(false);
   const [practiceChecked, setPracticeChecked] = useState(false);
+  // Submit was pressed with nothing chosen.
+  const [needChoice, setNeedChoice] = useState(false);
+  const optionsRef = useRef<HTMLFieldSetElement>(null);
   const multiple = question.kind === 'multiple';
   const optionIds = new Set(question.options.map((o) => o.optionId));
   // An edit can remove an option the learner had chosen.
@@ -84,6 +88,15 @@ export function VideoQuestionCard({
     : question.atSeconds === null
       ? 'Question at the end'
       : `Question at ${formatTime(question.atSeconds)}`;
+
+  // Pressing Submit or Check answer with nothing chosen says so and puts
+  // focus on the options, rather than the button being unavailable.
+  const askForChoice = () => {
+    setNeedChoice(true);
+    optionsRef.current
+      ?.querySelector<HTMLElement>('input, [role="radio"], [role="checkbox"]')
+      ?.focus();
+  };
 
   const startPractice = () => {
     setChosen([]);
@@ -188,7 +201,9 @@ export function VideoQuestionCard({
       ) : (
         <>
           <fieldset
+            ref={optionsRef}
             aria-labelledby={`${id}-legend`}
+            aria-describedby={needChoice ? `${id}-choose` : undefined}
             disabled={pending}
             className="space-y-3"
           >
@@ -204,9 +219,21 @@ export function VideoQuestionCard({
               options={question.options}
               answer={selected}
               disabled={pending}
-              onAnswer={setChosen}
+              onAnswer={(next) => {
+                setNeedChoice(false);
+                setChosen(next);
+              }}
             />
           </fieldset>
+          {needChoice && selected.length === 0 ? (
+            <p
+              id={`${id}-choose`}
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              Choose an answer first, or skip this question.
+            </p>
+          ) : null}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -217,8 +244,11 @@ export function VideoQuestionCard({
               <>
                 <Button
                   type="button"
-                  disabled={selected.length === 0}
-                  onClick={() => setPracticeChecked(true)}
+                  onClick={() =>
+                    selected.length === 0
+                      ? askForChoice()
+                      : setPracticeChecked(true)
+                  }
                 >
                   Check answer
                 </Button>
@@ -228,16 +258,16 @@ export function VideoQuestionCard({
               </>
             ) : (
               <>
-                <Button
+                <PendingButton
                   type="button"
-                  disabled={pending || selected.length === 0}
-                  onClick={() => onSubmit(selected)}
+                  pending={pending}
+                  pendingLabel="Submitting…"
+                  onClick={() =>
+                    selected.length === 0 ? askForChoice() : onSubmit(selected)
+                  }
                 >
-                  {pending ? (
-                    <Loader2Icon className="animate-spin" aria-hidden="true" />
-                  ) : null}
-                  {error && !pending ? 'Try again' : 'Submit answer'}
-                </Button>
+                  {error ? 'Try again' : 'Submit answer'}
+                </PendingButton>
                 <Button type="button" variant="outline" onClick={onSkip}>
                   Skip
                 </Button>

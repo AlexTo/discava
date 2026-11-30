@@ -2,9 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   renderWithCoreApi,
@@ -171,6 +171,41 @@ describe('CertificateRequirements', () => {
     expect(
       await screen.findByText('Your certificate is being prepared.'),
     ).toBeInTheDocument();
+  });
+
+  describe('when the certificate is not there after the polling window', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('says it is taking longer, and Check again looks again', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { user, calls } = render(() =>
+        answer({ allMet: true, requirements: [complete(2, 2)] }),
+      );
+      expect(
+        await screen.findByText('Your certificate is being prepared.'),
+      ).toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(61_000));
+      expect(
+        await screen.findByText(/taking longer than expected/),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Your certificate is being prepared.'),
+      ).toBeNull();
+
+      const before = calls.filter(
+        ({ path }) => path === 'certificate.requirements',
+      ).length;
+      await user.click(screen.getByRole('button', { name: 'Check again' }));
+      await vi.waitFor(() =>
+        expect(
+          calls.filter(({ path }) => path === 'certificate.requirements')
+            .length,
+        ).toBeGreaterThan(before),
+      );
+    });
   });
 
   it('shows the certificate with its actions once issued', async () => {
