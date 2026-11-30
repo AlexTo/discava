@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { formatTime } from '@discava/common-shadcn/components/video-controls';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
@@ -61,26 +60,25 @@ export function TranscriptSearchResults({
     body = (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
         <Spinner />
-        {waking && (
-          <p className="text-sm text-muted-foreground">
-            Search is starting up. This can take a minute or two.
-          </p>
-        )}
+        {/* The status line below says "Searching…" to a screen reader. */}
+        <p
+          aria-hidden={waking ? undefined : true}
+          className="text-sm text-muted-foreground"
+        >
+          {waking
+            ? 'Search is starting up. This can take a minute or two.'
+            : 'Searching…'}
+        </p>
       </div>
     );
   } else if (search.isError) {
     body = (
-      <ErrorAlert type="error" header="Couldn't search the transcripts">
+      <ErrorAlert
+        type="error"
+        header="Couldn't search the transcripts"
+        onRetry={() => void search.refetch()}
+      >
         <p>{apiErrorMessage(search.error)}</p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-3"
-          onClick={() => search.refetch()}
-        >
-          Try again
-        </Button>
       </ErrorAlert>
     );
   } else if (search.data.items.length === 0) {

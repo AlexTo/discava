@@ -112,10 +112,12 @@ describe('TranscriptSearchResults', () => {
   it('announces Searching… while loading', async () => {
     setup(() => new Promise(() => {}));
 
-    expect(await screen.findByText('Searching…')).toHaveAttribute(
-      'role',
-      'status',
-    );
+    await screen.findAllByText('Searching…');
+    const words = screen.getAllByText('Searching…');
+    // One is the status line a screen reader hears; the other is the same
+    // words beside the spinner, for a sighted visitor.
+    expect(words).toHaveLength(2);
+    expect(words.some((w) => w.getAttribute('role') === 'status')).toBe(true);
   });
 
   it('shows the prompt, and makes no request, for under 2 characters', async () => {

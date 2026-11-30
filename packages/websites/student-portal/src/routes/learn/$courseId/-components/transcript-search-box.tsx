@@ -58,6 +58,7 @@ export function TranscriptSearchBox({
         value={value}
         maxLength={MAX_LENGTH}
         placeholder="Search what was said"
+        aria-invalid={tooShort ? true : undefined}
         aria-describedby={tooShort ? hintId : undefined}
         className="min-w-0 flex-1"
         onChange={(event) => {
@@ -69,7 +70,11 @@ export function TranscriptSearchBox({
         Search
       </Button>
       {tooShort ? (
-        <p id={hintId} className="basis-full text-xs text-muted-foreground">
+        <p
+          id={hintId}
+          role="alert"
+          className="basis-full text-xs text-destructive"
+        >
           Type at least 2 characters
         </p>
       ) : null}
