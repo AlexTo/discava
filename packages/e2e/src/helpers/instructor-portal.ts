@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { expect, type Page } from '@playwright/test';
+import { apiUser } from './api.js';
 import { PORTALS } from './portals.js';
 import { screenshot } from './screenshots.js';
 import { expectToPlay } from './video.js';
@@ -100,14 +101,34 @@ export const addTextItem = async (
   ).toBeVisible();
 };
 
+// Submits the open course for review in the portal, then has a new
+// administrator approve it through admin-api (the admin portal's screens have
+// their own scenario), and waits for the editor to show it published.
 export const publishCourse = async (page: Page) => {
-  await page.getByRole('button', { name: 'Publish' }).click();
-  await page
-    .getByRole('alertdialog', { name: 'Publish course' })
-    .getByRole('button', { name: 'Publish' })
-    .click();
+  const courseId = /\/my-courses\/([0-9a-f-]+)/.exec(page.url())?.[1];
+  if (!courseId) {
+    throw new Error(`Not on a course editor: ${page.url()}`);
+  }
+  await submitCourseForReview(page);
+  const admin = await apiUser('Reviewer', ['admin']);
+  await admin.admin.course.approve.mutate({ courseId });
+  await page.reload();
   await expect(page.getByText('Published', { exact: true })).toBeVisible();
-  // The Publish button is gone, so the course's heading takes focus.
+};
+
+// Submits the open course for review from its editor, and waits for it to
+// show as waiting.
+export const submitCourseForReview = async (page: Page) => {
+  await page.getByRole('button', { name: 'Submit for review' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Submit for review' })
+    .or(page.getByRole('dialog', { name: 'Submit for review' }))
+    .getByRole('button', { name: 'Submit for review' })
+    .click();
+  await expect(
+    page.getByText('Waiting for review', { exact: true }).first(),
+  ).toBeVisible();
+  // The Submit button is gone, so the course's heading takes focus.
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 };
 

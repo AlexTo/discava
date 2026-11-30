@@ -171,6 +171,10 @@ const CAPTION_TRANSLATION_FIELDS: Record<string, FieldKind> = {
   maxLanguagesPerCourse: 'number',
 };
 
+const COURSE_REVIEW_FIELDS: Record<string, FieldKind> = {
+  required: 'boolean',
+};
+
 // Component settings live under `infra` in a stage's config, so their
 // variables carry that segment too: <STAGE>_INFRA_<COMPONENT>_<FIELD>. It
 // keeps them apart from any other kind of per-stage setting added beside
@@ -289,8 +293,20 @@ export function applyEnvOverrides(
       | number;
   }
 
+  let courseReview: Record<string, boolean> | undefined;
+  for (const [field, kind] of Object.entries(COURSE_REVIEW_FIELDS)) {
+    const envKey = `${stageSegment}_COURSE_REVIEW_${toEnvSegment(field)}`;
+    const raw = process.env[envKey];
+    if (raw === undefined) continue;
+    courseReview ??= {};
+    courseReview[field] = parseEnvValue(raw, kind, envKey) as boolean;
+  }
+
   return {
     ...base,
+    ...(courseReview
+      ? { courseReview: { ...base.courseReview, ...courseReview } }
+      : {}),
     ...(captionTranslation
       ? {
           captionTranslation: {

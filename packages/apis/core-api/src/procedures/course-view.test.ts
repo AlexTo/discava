@@ -101,6 +101,7 @@ describe('viewCourse', () => {
     expect(result).toEqual({
       ...course,
       firstLessonPrompt: DEFAULT_FIRST_LESSON_PROMPT,
+      viewer: 'learner',
       modules: [],
     });
   });
@@ -221,6 +222,7 @@ describe('viewCourse', () => {
     expect(result).toEqual({
       ...course,
       firstLessonPrompt: DEFAULT_FIRST_LESSON_PROMPT,
+      viewer: 'learner',
       modules: [
         {
           ...module1,
@@ -490,6 +492,7 @@ describe('viewCourse', () => {
     expect(result).toEqual({
       ...course,
       firstLessonPrompt: DEFAULT_FIRST_LESSON_PROMPT,
+      viewer: 'learner',
       modules: [
         {
           ...module2,
@@ -777,6 +780,7 @@ describe('viewCourse', () => {
     expect(result).toEqual({
       ...course,
       firstLessonPrompt: DEFAULT_FIRST_LESSON_PROMPT,
+      viewer: 'learner',
       modules: [
         {
           ...shownModule,

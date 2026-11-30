@@ -18,6 +18,7 @@ import {
   coursePatchWhere,
   givenCourse,
   givenPublishCommits,
+  givenReviewRequired,
   INSTRUCTOR_SUB,
   installDefaults,
   lessonCheck,
@@ -34,12 +35,16 @@ const {
   courseInstructorGet,
   courseInstructorPatch,
   courseInstructorQueryPrimary,
+  courseReviewEventQueryPrimary,
   coursePatch,
   coursePreviewGet,
+  courseReviewEventCreate,
   curriculumCollection,
   ensureProfile,
   paymentConnectionGet,
+  readReviewSettings,
   transactionWrite,
+  userGet,
 } = await vi.hoisted(async () => (await import('./course.fixtures.js')).spies);
 
 vi.mock('@discava/core-table', async (importActual) => ({
@@ -53,6 +58,8 @@ vi.mock('@discava/core-table', async (importActual) => ({
         patch: coursePatch,
       },
       coursePreview: { get: coursePreviewGet },
+      user: { get: userGet },
+      courseReviewEvent: { query: { primary: courseReviewEventQueryPrimary } },
       paymentConnection: { get: paymentConnectionGet },
       courseInstructor: {
         create: courseInstructorCreate,
@@ -70,6 +77,10 @@ vi.mock('@discava/core-table', async (importActual) => ({
       curriculum: curriculumCollection,
     },
   })),
+}));
+
+vi.mock('@discava/common-server-utils/course-review-settings', () => ({
+  readCourseReviewSettings: readReviewSettings,
 }));
 
 const router = t.router({
@@ -113,6 +124,29 @@ describe('publishCourse', () => {
     });
   });
 
+  describe('when course review is required', () => {
+    beforeEach(() => givenReviewRequired(true));
+
+    it('refuses with PRECONDITION_FAILED and writes nothing', async () => {
+      await expect(callAs().publishCourse(input)).rejects.toMatchObject({
+        code: 'PRECONDITION_FAILED',
+        message: 'Submit the course for review',
+      });
+      expect(transactionWrite).not.toHaveBeenCalled();
+      expect(coursePatch).not.toHaveBeenCalled();
+    });
+
+    it('still refuses a caller who does not teach the course first', async () => {
+      courseInstructorGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: undefined }),
+      });
+
+      await expect(callAs().publishCourse(input)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      });
+    });
+  });
+
   it('publishes a draft course that has content, recording when', async () => {
     givenPublishCommits({ publishedAt: '2024-02-01T00:00:00.000Z' });
 
@@ -122,9 +156,11 @@ describe('publishCourse', () => {
       status: 'published',
       publishedAt: expect.any(String),
     });
-    // Only a draft may be published, even if the course changes between the
-    // read and the write.
-    expect(conditionOf()).toBe('status = draft');
+    // Only a draft that isn't waiting for review may be published, even if
+    // the course changes between the read and the write.
+    expect(conditionOf()).toBe(
+      'status = draft AND attribute_not_exists(submittedForReviewAt)',
+    );
     expect(result).toMatchObject({ status: 'published' });
   });
 
@@ -265,6 +301,16 @@ describe('publishCourse', () => {
     expect(coursePatch).not.toHaveBeenCalled();
   });
 
+  it('refuses to publish a course waiting for review', async () => {
+    givenCourse({ submittedForReviewAt: '2026-03-01T00:00:00.000Z' });
+
+    await expect(callAs().publishCourse(input)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'Withdraw the course from review before publishing it',
+    });
+    expect(coursePatch).not.toHaveBeenCalled();
+  });
+
   it('writes nothing when the course is already published', async () => {
     givenCourse({
       status: 'published',
@@ -376,6 +422,23 @@ describe('publishCourse', () => {
     transactionGo.mockRejectedValue(new Error('DynamoDB is unavailable'));
 
     await expect(callAs().publishCourse(input)).rejects.toThrow();
+  });
+
+  it('records who published it, in the same transaction, as a published event', async () => {
+    givenPublishCommits({});
+
+    await callAs().publishCourse(input);
+
+    expect(courseReviewEventCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        courseId: course.courseId,
+        type: 'published',
+        actorId: INSTRUCTOR_SUB,
+        actorRole: 'instructor',
+        actorName: 'Ada Lovelace',
+      }),
+    );
+    expect(transactionWrite).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes the denormalized courseUpdatedAt on every instructor', async () => {

@@ -24,14 +24,22 @@ const clock = (seconds: number) =>
 export function CoursePreview({
   course,
   durationSeconds,
+  reviewer = false,
 }: {
   course: { courseId: string; title: string; imageKey?: string };
   durationSeconds: number;
+  // An administrator reviewing the course: the preview is signed for them
+  // by course.reviewPreviewVideoUrl, as the public one isn't for a course
+  // that isn't published.
+  reviewer?: boolean;
 }) {
   const trpc = useCoreApi();
   const [requested, setRequested] = useState(false);
   const video = useQuery({
-    ...trpc.course.previewVideoUrl.queryOptions({
+    ...(reviewer
+      ? trpc.course.reviewPreviewVideoUrl
+      : trpc.course.previewVideoUrl
+    ).queryOptions({
       courseId: course.courseId,
     }),
     enabled: requested,

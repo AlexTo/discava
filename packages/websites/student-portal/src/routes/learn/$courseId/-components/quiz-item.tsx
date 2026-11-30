@@ -55,9 +55,12 @@ export function useQuizFailed(item: PlayerItem): boolean {
 export function QuizItem({
   item,
   readOnly,
+  reviewer = false,
 }: {
   item: PlayerItem;
   readOnly: boolean;
+  // Reads the quiz as a learner first sees it: no attempts to ask for.
+  reviewer?: boolean;
 }) {
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
@@ -65,7 +68,9 @@ export function QuizItem({
   const ref = refOf(item);
   const quizQuery = useQuery(trpc.quiz.view.queryOptions(ref));
   const attemptsQuery = useQuery(
-    trpc.quiz.myAttempts.queryOptions(attemptsInput(item)),
+    trpc.quiz.myAttempts.queryOptions(attemptsInput(item), {
+      enabled: !reviewer,
+    }),
   );
   const submitAttempt = useMutation(trpc.quiz.submitAttempt.mutationOptions());
 
@@ -133,14 +138,14 @@ export function QuizItem({
     }
   };
 
-  if (quizQuery.isPending || attemptsQuery.isPending) {
+  if (quizQuery.isPending || (!reviewer && attemptsQuery.isPending)) {
     return (
       <div className="flex justify-center rounded-xl border py-10">
         <Spinner />
       </div>
     );
   }
-  if (quizQuery.isError || attemptsQuery.isError) {
+  if (quizQuery.isError || (!reviewer && attemptsQuery.isError)) {
     return (
       <ErrorAlert
         type="error"
@@ -161,16 +166,18 @@ export function QuizItem({
   return (
     <QuizCard
       quiz={quiz}
-      summary={attempts.summary}
-      lastAttempt={attempts.attempts.items[0] ?? null}
-      reveal={attempts.reveal}
+      summary={attempts?.summary ?? null}
+      lastAttempt={attempts?.attempts.items[0] ?? null}
+      reveal={attempts?.reveal ?? null}
       quizKey={`${studentId}:${item.contentItemId}`}
       onSubmit={onSubmit}
       onReview={() => void quizQuery.refetch()}
       closedReason={
-        readOnly
-          ? 'This course is archived, so its quizzes are closed.'
-          : undefined
+        reviewer
+          ? 'You are reviewing this course, so its quizzes are closed.'
+          : readOnly
+            ? 'This course is archived, so its quizzes are closed.'
+            : undefined
       }
     />
   );

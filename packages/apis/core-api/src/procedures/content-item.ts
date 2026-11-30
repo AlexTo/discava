@@ -21,6 +21,7 @@ import {
   videoQuestionsOf,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
+import { requireLearnerOrReviewer } from '../helpers/course-access.js';
 import { courseProcedure } from '../init.js';
 import {
   FileUrlInputSchema,
@@ -68,7 +69,7 @@ export const videoUrl = courseProcedure
     if (!course) {
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
-    requireEnrolment(course, enrolment);
+    const viewer = requireLearnerOrReviewer(course, enrolment, ctx.user);
     const playable = item && playableVersion(item);
     if (
       !module ||
@@ -116,9 +117,9 @@ export const videoUrl = courseProcedure
       resumeAt: resumeAt(position ?? undefined, versionId),
       captions,
       // Questions are asked where answers can be recorded: not in an archived
-      // course.
+      // course. A reviewer sees them in every reviewable state.
       questionCount:
-        course.status === 'published'
+        viewer === 'reviewer' || course.status === 'published'
           ? videoQuestionsOf(item).questions.length
           : 0,
     };
@@ -237,7 +238,7 @@ export const fileUrl = courseProcedure
     if (!course) {
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
-    requireEnrolment(course, enrolment);
+    requireLearnerOrReviewer(course, enrolment, ctx.user);
     if (
       !module ||
       !lesson ||

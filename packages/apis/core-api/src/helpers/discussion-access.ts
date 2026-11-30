@@ -6,6 +6,7 @@ import { type CoreTable, isShown } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import { getEnrolment, requireEnrolment } from '../procedures/enrolment.js';
 import type { ILessonRef } from '../schema/index.js';
+import { requireLearnerOrReviewer } from './course-access.js';
 
 const INSTRUCTOR_GROUP = 'instructor';
 const NOT_AVAILABLE = 'This lesson is not available';
@@ -18,6 +19,11 @@ const NOT_AVAILABLE = 'This lesson is not available';
  * is refused as `requireEnrolment` refuses them. A `moduleId` that does not
  * hold the lesson is NOT_FOUND.
  *
+ * `mode: 'read'` also admits an administrator reviewing the course (not
+ * enrolled, a course in a reviewable state), as a student who reads. A write
+ * keeps the default `'write'`, which refuses them as it refuses anyone who is
+ * not enrolled.
+ *
  * `lessonMustBeShown: false` is for a student's own deleting, which needs
  * only access to the course, not an open lesson.
  */
@@ -25,7 +31,10 @@ export const requireDiscussionAccess = async (
   coreTable: CoreTable,
   user: { sub: string; groups: string[] },
   { courseId, moduleId, lessonId }: ILessonRef,
-  { lessonMustBeShown = true }: { lessonMustBeShown?: boolean } = {},
+  {
+    lessonMustBeShown = true,
+    mode = 'write',
+  }: { lessonMustBeShown?: boolean; mode?: 'read' | 'write' } = {},
 ) => {
   const { sub, groups } = user;
   const [
@@ -51,7 +60,13 @@ export const requireDiscussionAccess = async (
   }
   const isInstructor = Boolean(instructorRecord);
   if (!isInstructor) {
-    requireEnrolment(course, enrolment);
+    // Only 'read' accepts an administrator reviewing the course; the lesson
+    // must then be shown, as for a student.
+    if (mode === 'read') {
+      requireLearnerOrReviewer(course, enrolment, user);
+    } else {
+      requireEnrolment(course, enrolment);
+    }
   }
   if (!module || !lesson) {
     throw new TRPCError({ code: 'NOT_FOUND', message: NOT_AVAILABLE });

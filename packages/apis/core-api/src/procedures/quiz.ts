@@ -15,6 +15,7 @@ import {
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import { v7 as uuidv7 } from 'uuid';
+import { requireLearnerOrReviewer } from '../helpers/course-access.js';
 import { courseProcedure } from '../init.js';
 import {
   type IQuizAnswerKey,
@@ -49,11 +50,17 @@ const quizUnavailable = () =>
 // course, and the quiz, its lesson and its module must all be visible and
 // not archived. A quiz in an archived course can still be read, as the rest
 // of the course can.
+//
+// `mode: 'read'` also lets an administrator reviewing the course read the
+// quiz; a write ('write', the default) is refused to them as to anyone who
+// isn't enrolled.
 const loadQuiz = async (
   coreTable: CoreTable,
   ref: IQuizRef,
-  userId: string,
+  user: { sub: string; groups: string[] },
+  mode: 'read' | 'write' = 'write',
 ) => {
+  const userId = user.sub;
   const { courseId, moduleId, lessonId, contentItemId } = ref;
   const [
     { data: course },
@@ -79,7 +86,11 @@ const loadQuiz = async (
   if (!course) {
     throw new TRPCError({ code: 'NOT_FOUND' });
   }
-  requireEnrolment(course, enrolment);
+  if (mode === 'read') {
+    requireLearnerOrReviewer(course, enrolment, user);
+  } else {
+    requireEnrolment(course, enrolment);
+  }
   if (
     !module ||
     !lesson ||
@@ -102,6 +113,8 @@ const loadQuiz = async (
     quizVersion: item.quizVersion as number,
     questionsHash: item.questionsHash as string,
   };
+  // Null only for a reviewer, who reads and never writes: every 'write' caller
+  // has an enrolment.
   return { course, quiz, enrolment: enrolment!, summary, completion };
 };
 
@@ -208,7 +221,7 @@ export const viewQuiz = courseProcedure
   .input(ViewQuizInputSchema)
   .output(ViewQuizOutputSchema)
   .query(async ({ ctx, input }) => {
-    const { quiz } = await loadQuiz(ctx.coreTable, input, ctx.user.sub);
+    const { quiz } = await loadQuiz(ctx.coreTable, input, ctx.user, 'read');
     return {
       courseId: quiz.courseId,
       moduleId: quiz.moduleId,
@@ -252,7 +265,7 @@ export const submitQuizAttempt = courseProcedure
       const { course, quiz, enrolment, summary, completion } = await loadQuiz(
         coreTable,
         input,
-        userId,
+        ctx.user,
       );
       if (course.status !== 'published') {
         throw new TRPCError({
@@ -405,7 +418,7 @@ export const myQuizAttempts = courseProcedure
   .query(async ({ ctx, input }) => {
     const coreTable = ctx.coreTable;
     const userId = ctx.user.sub;
-    const { quiz, summary } = await loadQuiz(coreTable, input, userId);
+    const { quiz, summary } = await loadQuiz(coreTable, input, ctx.user);
 
     // One page at a time: with unlimited attempts the history has no bound.
     // attemptIds are UUIDv7, so the sort key orders attempts by submission;

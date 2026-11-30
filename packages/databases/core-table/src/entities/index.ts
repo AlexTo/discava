@@ -17,6 +17,14 @@ export { createCourseInstructorEntity } from './course-instructor.js';
 export { createCourseOutlineEntity } from './course-outline.js';
 export { createCoursePreviewEntity } from './course-preview.js';
 export { createCourseRatingEntity } from './course-rating.js';
+export {
+  COURSE_REVIEW_ACTOR_ROLES,
+  COURSE_REVIEW_EVENT_TYPES,
+  type CourseReviewActorRole,
+  type CourseReviewEventType,
+  createCourseReviewEventEntity,
+} from './course-review-event.js';
+export { createCourseReviewQueueEntryEntity } from './course-review-queue-entry.js';
 export { createCourseStatsEntity } from './course-stats.js';
 export { createDiscussionPostEntity } from './discussion-post.js';
 export { createDiscussionVoteEntity } from './discussion-vote.js';

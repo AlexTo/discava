@@ -65,12 +65,6 @@ export const ALLOW_LIST: AllowedRoute[] = [
   },
   {
     portal: 'student',
-    route: '/learn/$courseId/lesson/$lessonId',
-    reason:
-      'reached by clicking through in "a lesson with long titles", not by a goto',
-  },
-  {
-    portal: 'student',
     route: '/learn/$courseId/start',
     reason: 'no phone-width step yet',
   },

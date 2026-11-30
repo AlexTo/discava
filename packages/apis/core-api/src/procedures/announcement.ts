@@ -4,12 +4,13 @@
  */
 import { AnnouncementInputError, announcementPage } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
+import { requireLearnerOrReviewer } from '../helpers/course-access.js';
 import { courseProcedure } from '../init.js';
 import {
   ListAnnouncementsInputSchema,
   ListAnnouncementsOutputSchema,
 } from '../schema/index.js';
-import { getEnrolment, requireEnrolment } from './enrolment.js';
+import { getEnrolment } from './enrolment.js';
 
 const DEFAULT_AUTHOR_NAME = 'Instructor';
 
@@ -30,7 +31,7 @@ export const listAnnouncements = courseProcedure
     if (!course) {
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
-    requireEnrolment(course, enrolment);
+    requireLearnerOrReviewer(course, enrolment, ctx.user);
 
     let page: Awaited<ReturnType<typeof announcementPage>>;
     try {

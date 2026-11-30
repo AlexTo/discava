@@ -11,14 +11,15 @@ import { useCoursePlayer } from '../../../../hooks/use-course-player';
 import { Unavailable } from './course-player';
 
 // Opens the learner's next lesson (the first shown lesson for someone new),
-// or the course home when no lesson is shown. It replaces itself in the
+// or the course home when no lesson is shown, or for a reviewer. It replaces itself in the
 // history, so Back from the lesson returns to where the learner came from.
 export function StartCourse({ courseId }: { courseId: string }) {
   const navigate = useNavigate();
-  const { course, error, isPlaceReady, nextLesson, retry } =
+  const { course, error, isPlaceReady, nextLesson, retry, reviewer } =
     useCoursePlayer(courseId);
   usePageTitle(course?.title ?? 'Course');
-  const lessonId = nextLesson?.lesson.lessonId;
+  // A reviewer has no place in the course: they open its home.
+  const lessonId = reviewer ? undefined : nextLesson?.lesson.lessonId;
 
   useEffect(() => {
     if (!isPlaceReady) return;

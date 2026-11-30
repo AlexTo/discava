@@ -1,0 +1,282 @@
+/**
+ * Copyright Discava Contributors. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useBreadcrumbLabel } from '@discava/common-shadcn/components/breadcrumb-label';
+import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { LoadingState } from '@discava/common-shadcn/components/loading-state';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
+import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import { Badge } from '@discava/common-shadcn/components/ui/badge';
+import { Button } from '@discava/common-shadcn/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@discava/common-shadcn/components/ui/dialog';
+import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
+import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
+import { useRuntimeConfig } from '@discava/common-web-utils/runtime-config';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from '@tanstack/react-router';
+import { useRef, useState } from 'react';
+import { useAdminApi } from '../../../api';
+import { date, price, STATE_LABELS } from './courses-screen';
+
+const EVENT_LABELS = {
+  submitted: 'Submitted for review',
+  withdrawn: 'Withdrawn from review',
+  approved: 'Approved',
+  changes_requested: 'Changes requested',
+  taken_down: 'Taken down',
+  restored: 'Restored',
+  published: 'Published',
+} as const;
+
+// Asks before approving. A failed approval, a CONFLICT included, stays in the
+// dialog and the course is read again.
+function ApproveDialog({
+  courseId,
+  open,
+  onClose,
+  onApproved,
+}: {
+  courseId: string;
+  open: boolean;
+  onClose: () => void;
+  onApproved: () => void;
+}) {
+  const trpc = useAdminApi();
+  const queryClient = useQueryClient();
+  const approve = useMutation(trpc.course.approve.mutationOptions());
+
+  const close = () => {
+    approve.reset();
+    onClose();
+  };
+  const submit = async () => {
+    if (approve.isPending) {
+      return;
+    }
+    try {
+      const updated = await approve.mutateAsync({ courseId });
+      queryClient.setQueryData(trpc.course.get.queryKey({ courseId }), updated);
+    } catch {
+      // Shown in the dialog.
+      void queryClient.invalidateQueries(
+        trpc.course.get.queryFilter({ courseId }),
+      );
+      return;
+    } finally {
+      void queryClient.invalidateQueries(trpc.course.list.pathFilter());
+      void queryClient.invalidateQueries(trpc.course.queueSummary.pathFilter());
+    }
+    onApproved();
+    close();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Approve this course</DialogTitle>
+          <DialogDescription>
+            The course is published and learners can find and buy it. Its
+            instructors are told.
+          </DialogDescription>
+        </DialogHeader>
+        {approve.isError && (
+          <ErrorAlert type="error" header="Couldn't approve the course">
+            {apiErrorMessage(approve.error)}
+          </ErrorAlert>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={close}>
+            Cancel
+          </Button>
+          <PendingButton
+            type="button"
+            pending={approve.isPending}
+            pendingLabel="Approving…"
+            onClick={() => void submit()}
+          >
+            Approve course
+          </PendingButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** One course for an administrator to check, and decide on. */
+export function CourseReviewScreen() {
+  const { courseId } = useParams({ strict: false }) as { courseId: string };
+  const trpc = useAdminApi();
+  const { portals } = useRuntimeConfig();
+  const query = useQuery(trpc.course.get.queryOptions({ courseId }));
+  const course = query.data;
+  const [approving, setApproving] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  usePageTitle(course?.title ?? 'Course', 'Courses');
+  useBreadcrumbLabel(course?.title);
+
+  const learnerLink = portals?.StudentPortal
+    ? `${portals.StudentPortal}/learn/${courseId}`
+    : undefined;
+
+  return (
+    <div className="space-y-6">
+      <header className="space-y-1">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="break-words text-2xl font-semibold focus-visible:outline-none"
+        >
+          {course?.title ?? 'Course'}
+        </h1>
+        <Link
+          to="/courses"
+          search={{ state: 'in_review' }}
+          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
+          Back to courses
+        </Link>
+      </header>
+
+      <StatusMessage message={announcement} visuallyHidden />
+
+      {query.isPending && <LoadingState label="Loading the course…" />}
+      {query.isError && (
+        <ErrorAlert
+          type="error"
+          header="Couldn't load the course"
+          onRetry={() => query.refetch()}
+        >
+          {apiErrorMessage(query.error)}
+        </ErrorAlert>
+      )}
+
+      {course && (
+        <>
+          <section aria-labelledby="summary" className="space-y-3">
+            <h2 id="summary" className="text-lg font-semibold">
+              Summary
+            </h2>
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              <Badge variant="outline">{STATE_LABELS[course.state]}</Badge>
+              {course.takenDown && course.state === 'in_review' && (
+                <Badge variant="outline">Taken down earlier</Badge>
+              )}
+            </p>
+            <p className="whitespace-pre-line break-words text-sm [overflow-wrap:anywhere]">
+              {course.description}
+            </p>
+            <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
+              <dt className="text-muted-foreground">Instructors</dt>
+              <dd className="break-words">
+                {course.instructorNames.join(', ')}
+              </dd>
+              <dt className="text-muted-foreground">Price</dt>
+              <dd>{price(course.priceAmount, course.currency)}</dd>
+              <dt className="text-muted-foreground">Content</dt>
+              <dd>
+                {`${course.moduleCount} modules, ${course.lessonCount} lessons, ${course.itemCount} items`}
+              </dd>
+              {course.submittedAt && (
+                <>
+                  <dt className="text-muted-foreground">Submitted</dt>
+                  <dd>{date(course.submittedAt)}</dd>
+                </>
+              )}
+              <dt className="text-muted-foreground">Last change</dt>
+              <dd>{date(course.updatedAt)}</dd>
+            </dl>
+            {course.takedown && (
+              <p className="break-words text-sm">
+                {`Taken down by ${course.takedown.byName} on ${date(course.takedown.at)}: `}
+                <span className="whitespace-pre-line [overflow-wrap:anywhere]">
+                  {course.takedown.reason}
+                </span>
+              </p>
+            )}
+            {learnerLink && (
+              <a
+                href={learnerLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block text-sm underline underline-offset-4"
+              >
+                Open as a learner (new tab)
+              </a>
+            )}
+          </section>
+
+          <section aria-labelledby="decision" className="space-y-2">
+            <h2 id="decision" className="text-lg font-semibold">
+              Decision
+            </h2>
+            {course.teachesCourse ? (
+              <p className="text-sm text-muted-foreground">
+                You teach this course, so another administrator must review it.
+              </p>
+            ) : course.state === 'in_review' ? (
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={() => setApproving(true)}>
+                  Approve
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                This course isn't waiting for review.
+              </p>
+            )}
+          </section>
+
+          <section aria-labelledby="history" className="space-y-2">
+            <h2 id="history" className="text-lg font-semibold">
+              History
+            </h2>
+            {course.history.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No history yet.</p>
+            ) : (
+              <ul aria-label="History" className="divide-y rounded-xl border">
+                {course.history.map((event) => (
+                  <li key={event.eventId} className="space-y-1 p-3 text-sm">
+                    <p className="break-words font-medium">
+                      {`${EVENT_LABELS[event.type]} · ${event.actorName}`}
+                      <span className="font-normal text-muted-foreground">
+                        {` · ${date(event.occurredAt)}`}
+                      </span>
+                    </p>
+                    {event.message && (
+                      <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">
+                        {event.message}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+
+      <ApproveDialog
+        courseId={courseId}
+        open={approving}
+        onClose={() => setApproving(false)}
+        onApproved={() => {
+          setAnnouncement('Course approved.');
+          // The Approve button is gone, so focus goes to the page's heading.
+          requestAnimationFrame(() => heading.current?.focus());
+        }}
+      />
+    </div>
+  );
+}

@@ -48,6 +48,7 @@ const layout: Record<string, Handler> = {
 
 const course = {
   status: 'published',
+  review: { state: 'published', required: false },
   title: 'Linear Algebra',
   description: '',
   modules: [],

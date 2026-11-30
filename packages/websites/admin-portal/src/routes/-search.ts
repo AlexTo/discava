@@ -24,3 +24,19 @@ export const certificatesSearch = (
   const id = typeof search.id === 'string' ? search.id.trim() : '';
   return { id: id !== '' && id.length <= 100 ? id : undefined };
 };
+
+export const COURSE_STATES = [
+  'in_review',
+  'draft',
+  'published',
+  'taken_down',
+  'archived',
+] as const;
+export type CourseState = (typeof COURSE_STATES)[number];
+
+// The queue is the default, so it isn't written to the address.
+export const coursesSearch = (
+  search: Record<string, unknown>,
+): { state: CourseState } => ({
+  state: COURSE_STATES.find((state) => state === search.state) ?? 'in_review',
+});

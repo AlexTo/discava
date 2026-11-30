@@ -284,6 +284,7 @@ export function ContentItem({
   done,
   isNew = false,
   readOnly,
+  reviewer = false,
   startAt,
 }: {
   item: PlayerItem;
@@ -291,6 +292,9 @@ export function ContentItem({
   // Added since the student completed its lesson.
   isNew?: boolean;
   readOnly: boolean;
+  // An administrator reviewing the course: nothing of a learner's own is
+  // read or shown.
+  reviewer?: boolean;
   // For a video: the second to open at, from a transcript search result.
   startAt?: number;
 }) {
@@ -328,14 +332,19 @@ export function ContentItem({
       ) : null}
       {item.type === 'file' ? <FileDownload item={item} /> : null}
       {item.type === 'quiz' ? (
-        <QuizItem item={item} readOnly={readOnly} />
+        <QuizItem item={item} readOnly={readOnly} reviewer={reviewer} />
       ) : null}
 
       {item.type === 'assignment' ? (
-        <AssignmentItem item={item} done={done} readOnly={readOnly} />
+        <AssignmentItem
+          item={item}
+          done={done}
+          readOnly={readOnly}
+          reviewer={reviewer}
+        />
       ) : null}
 
-      {item.type === 'quiz' || item.type === 'assignment' ? null : (
+      {item.type === 'quiz' || item.type === 'assignment' || reviewer ? null : (
         <div className="flex justify-end">
           <MarkAsDone item={item} done={done} readOnly={readOnly} />
         </div>

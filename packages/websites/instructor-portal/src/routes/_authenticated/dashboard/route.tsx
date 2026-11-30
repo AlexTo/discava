@@ -20,19 +20,13 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { BarChart3, BookOpen } from 'lucide-react';
 import { useInstructorApi } from '../../../api';
 import {
-  type CourseStatus,
   courseStatusStyles,
+  reviewStateLabels,
 } from '../../../lib/course-status';
 
 export const Route = createFileRoute('/_authenticated/dashboard')({
   component: RouteComponent,
 });
-
-const courseStatusLabels: Record<string, CourseStatus> = {
-  draft: 'Draft',
-  published: 'Published',
-  archived: 'Archived',
-};
 
 const lastUpdated = new Intl.DateTimeFormat('en-AU', {
   dateStyle: 'medium',
@@ -106,7 +100,7 @@ function RouteComponent() {
           aria-label="Your courses"
         >
           {courses.map((course) => {
-            const status = courseStatusLabels[course.status] ?? 'Draft';
+            const status = reviewStateLabels[course.reviewState];
             return (
               <Card
                 key={course.courseId}

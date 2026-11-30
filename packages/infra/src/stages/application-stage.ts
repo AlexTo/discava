@@ -4,6 +4,7 @@
  */
 import type {
   CaptionTranslationSettings,
+  CourseReviewSettings,
   PayoutSettings,
   StageComponents,
 } from '@discava/common-infra-config';
@@ -27,6 +28,8 @@ export type ApplicationStageProps = StageProps &
       Partial<Pick<PayoutSettings, 'minimumPayoutMinor'>>;
     /** The stage's caption translation settings. @default translation on, up to nine languages a course */
     captionTranslation?: CaptionTranslationSettings;
+    /** The stage's course review settings. @default review required */
+    courseReview?: CourseReviewSettings;
   };
 
 /**
@@ -71,6 +74,7 @@ export class ApplicationStage extends Stage {
       notifications,
       payouts = { platformFeeBasisPoints: 2000, holdDays: 14 },
       captionTranslation,
+      courseReview,
       ...props
     }: ApplicationStageProps,
   ) {
@@ -172,6 +176,7 @@ export class ApplicationStage extends Stage {
       stripeSecrets: data.stripeSecrets,
       instructorPortal: websites.instructorPortal,
       captionTranslation,
+      courseReview,
     });
 
     new AdminApiStack(this, 'AdminApi', {

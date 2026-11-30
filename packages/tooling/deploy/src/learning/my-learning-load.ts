@@ -2,7 +2,10 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import type { createCoreTableService } from '@discava/core-table';
+import {
+  type createCoreTableService,
+  systemPublishedEvent,
+} from '@discava/core-table';
 
 type CoreTable = Awaited<ReturnType<typeof createCoreTableService>>;
 type Rec = Record<string, unknown>;
@@ -11,6 +14,9 @@ export const LOAD_COURSE_PREFIX = 'load-';
 export const LOAD_INSTRUCTOR_ID = 'load-instructor';
 // The instructor's public handle, claimed with their profile.
 export const LOAD_INSTRUCTOR_HANDLE = 'load-instructor';
+// When each seeded course's `published` event happened. Fixed, so `--clean`
+// finds the events by key, as it finds everything else.
+export const LOAD_PUBLISHED_AT = '2026-01-01T00:00:00.000Z';
 
 export interface LoadSeedOptions {
   userId: string;
@@ -27,6 +33,7 @@ export interface LoadSeedOptions {
 export interface LoadSeed {
   courses: Rec[];
   courseInstructors: Rec[];
+  courseReviewEvents: Rec[];
   modules: Rec[];
   lessons: Rec[];
   contentItems: Rec[];
@@ -58,6 +65,7 @@ export const buildLoadSeed = ({
   const seed: LoadSeed = {
     courses: [],
     courseInstructors: [],
+    courseReviewEvents: [],
     modules: [],
     lessons: [],
     contentItems: [],
@@ -91,6 +99,14 @@ export const buildLoadSeed = ({
       instructorId: LOAD_INSTRUCTOR_ID,
       courseUpdatedAt: stamp,
     });
+    // A published course has a publishing event (course-published-has-approval).
+    seed.courseReviewEvents.push(
+      systemPublishedEvent({
+        courseId,
+        eventId: `${courseId}-published`,
+        occurredAt: LOAD_PUBLISHED_AT,
+      }),
+    );
     for (let m = 0; m < modulesPerCourse; m++) {
       const moduleId = `${courseId}-m${pad(m, 2)}`;
       seed.modules.push({
@@ -170,6 +186,7 @@ export const buildLoadSeed = ({
 export const KEY_FIELDS = {
   course: ['courseId'],
   courseInstructor: ['courseId', 'instructorId'],
+  courseReviewEvent: ['courseId', 'occurredAt', 'eventId'],
   module: ['courseId', 'moduleId'],
   lesson: ['courseId', 'moduleId', 'lessonId'],
   contentItem: ['courseId', 'moduleId', 'lessonId', 'contentItemId'],
@@ -232,6 +249,7 @@ const PROFILE_ENTITIES = ['instructorProfile', 'profileHandleClaim'] as const;
 const WRITE_ORDER = [
   'course',
   'courseInstructor',
+  'courseReviewEvent',
   'module',
   'lesson',
   'contentItem',
@@ -241,6 +259,7 @@ const STUDENT_ORDER = ['enrolment', 'progress', 'itemCompletion'] as const;
 const recordsOf = (seed: LoadSeed): Record<EntityName, Rec[]> => ({
   course: seed.courses,
   courseInstructor: seed.courseInstructors,
+  courseReviewEvent: seed.courseReviewEvents,
   module: seed.modules,
   lesson: seed.lessons,
   contentItem: seed.contentItems,

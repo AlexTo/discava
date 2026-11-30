@@ -28,6 +28,10 @@ describe('NOTIFICATION_TYPES', () => {
       'certificate.reminder',
       'certificate.restored',
       'certificate.revoked',
+      'course_review.approved',
+      'course_review.changes_requested',
+      'course_review.restored',
+      'course_review.taken_down',
       'discussion.accepted',
       'discussion.answered',
       'discussion.reply',
@@ -40,7 +44,7 @@ describe('NOTIFICATION_TYPES', () => {
 
   it.each(ids)('%s is keyed by its own <area>.<event> id', (id) => {
     expect(NOTIFICATION_TYPES[id].id).toBe(id);
-    expect(id).toMatch(/^[a-z]+\.[a-z_]+$/);
+    expect(id).toMatch(/^[a-z_]+\.[a-z_]+$/);
   });
 
   it('sets the email policies', () => {
@@ -57,6 +61,10 @@ describe('NOTIFICATION_TYPES', () => {
       'certificate.reminder': 'default-on',
       'certificate.revoked': 'default-on',
       'certificate.restored': 'default-on',
+      'course_review.approved': 'default-on',
+      'course_review.changes_requested': 'default-on',
+      'course_review.taken_down': 'default-on',
+      'course_review.restored': 'default-on',
       'announcement.posted': 'default-on',
       'discussion.reply': 'default-on',
       'discussion.answered': 'default-on',
@@ -155,6 +163,49 @@ describe('buildNotification', () => {
     expect(restored.title).toBe('Your certificate for History was restored');
     expect(restored.body).toContain('History');
     expect(restored.link).toEqual({ portal: 'student', path: '/my-learning' });
+  });
+
+  it('builds the four course review notifications, linking to the course editor', () => {
+    const base = { courseId: 'c1', courseTitle: 'History' };
+    const link = { portal: 'instructor', path: '/my-courses/c1' };
+    const approved = buildNotification('course_review.approved', base);
+    expect(approved.title).toContain('History');
+    expect(approved.link).toEqual(link);
+    const restored = buildNotification('course_review.restored', base);
+    expect(restored.title).toContain('History');
+    expect(restored.link).toEqual(link);
+    for (const id of [
+      'course_review.changes_requested',
+      'course_review.taken_down',
+    ]) {
+      const built = buildNotification(id, { ...base, message: 'Add a lesson' });
+      expect(built.title).toContain('History');
+      expect(built.body).toContain('Add a lesson');
+      expect(built.link).toEqual(link);
+    }
+  });
+
+  it('has its own email preference for each course review type', () => {
+    for (const id of ids.filter((i) => i.startsWith('course_review.'))) {
+      expect(NOTIFICATION_TYPES[id].emailPolicy).toBe('default-on');
+      expect(NOTIFICATION_TYPES[id].emailPreferenceType).toBeUndefined();
+    }
+  });
+
+  it('puts a message with markup and a link into the body as plain text', () => {
+    const message = 'See <b>this</b> at https://example.com/x?a=1&b=2';
+    for (const id of [
+      'course_review.changes_requested',
+      'course_review.taken_down',
+    ]) {
+      const built = buildNotification(id, {
+        courseId: 'c1',
+        courseTitle: 'History',
+        message,
+      });
+      expect(built.body).toContain(message);
+      expect(NOTIFICATION_TYPES[id].params).toContain('message');
+    }
   });
 
   it.each(['certificate.revoked', 'certificate.restored'])(

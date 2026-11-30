@@ -114,6 +114,7 @@ const course = (overrides: Record<string, unknown> = {}) => ({
   title: 'Linear Algebra',
   description: 'Vectors, matrices and the four subspaces.',
   status: 'published',
+  viewer: 'learner',
   createdAt: AT,
   updatedAt: AT,
   modules: [
@@ -1537,5 +1538,104 @@ describe('the page title and main heading', () => {
     await outlineLink('Lecture 1');
     expect(document.title).toBe('Linear Algebra · Discava');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+});
+
+// An administrator reading the course to review it: course.view says so, and
+// each of the learner's own reads would throw for them.
+const LEARNER_OWN_READS = [
+  'course.myEnrolment',
+  'course.myLessonProgress',
+  'course.myItemCompletions',
+  'quiz.myAttempts',
+  'assignment.mySubmission',
+  'certificate.requirements',
+  'review.mine',
+  'payment.myOrder',
+];
+const BANNER =
+  "You're reviewing this course as an administrator. Nothing you do here is saved.";
+
+const reviewerHandlers = (overrides: Record<string, Handler> = {}) =>
+  handlers({
+    'course.view': () => ({
+      ...courseWithAssignment(assignmentItem()),
+      viewer: 'reviewer',
+    }),
+    ...Object.fromEntries(
+      LEARNER_OWN_READS.map((path) => [
+        path,
+        () => {
+          throw new ApiError('FORBIDDEN', 'Enrol in the course to view it');
+        },
+      ]),
+    ),
+    ...overrides,
+  });
+
+describe('reviewer mode', () => {
+  it('shows the banner and no way to complete, submit or post on a lesson', async () => {
+    const { calls } = renderWithCoreApi(
+      <LessonPage courseId="course-1" lessonId="lesson-1" />,
+      { handlers: reviewerHandlers() },
+    );
+
+    expect(await screen.findByText(BANNER)).toBeInTheDocument();
+    await item('Notes');
+    await item('Check yourself');
+    expect(await screen.findByText(/quizzes are closed/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as done' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /submit/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Post question' })).toBeNull();
+    expect(
+      screen.queryByText('This course is archived'),
+    ).not.toBeInTheDocument();
+    const paths = calls.map((call) => call.path);
+    for (const path of LEARNER_OWN_READS) {
+      expect(paths).not.toContain(path);
+    }
+  });
+
+  it('shows no upload form on an assignment', async () => {
+    const { calls } = renderWithCoreApi(
+      <LessonPage courseId="course-1" lessonId="lesson-3" />,
+      { handlers: reviewerHandlers() },
+    );
+
+    expect(await screen.findByText(BANNER)).toBeInTheDocument();
+    expect(
+      await screen.findByText('You are reviewing this course'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/file/i)).toBeNull();
+    expect(calls.map((call) => call.path)).not.toContain(
+      'assignment.mySubmission',
+    );
+  });
+
+  it('shows the banner on the course home, without the learner’s own reads', async () => {
+    const { calls } = renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: reviewerHandlers(),
+    });
+
+    expect(await screen.findByText(BANNER)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'Start' }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(calls.map((call) => call.path)).toContain('announcement.list'),
+    );
+    const paths = calls.map((call) => call.path);
+    for (const path of LEARNER_OWN_READS) {
+      expect(paths).not.toContain(path);
+    }
+  });
+
+  it('shows no banner to a learner', async () => {
+    renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: handlers(),
+    });
+
+    await screen.findByRole('link', { name: /Start|Continue/ });
+    expect(screen.queryByText(BANNER)).toBeNull();
   });
 });

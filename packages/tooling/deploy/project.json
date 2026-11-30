@@ -36,6 +36,13 @@
         "cwd": "{projectRoot}"
       }
     },
+    "backfill-course-review-events": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsx src/learning/backfill-course-review-events.ts",
+        "cwd": "{projectRoot}"
+      }
+    },
     "seed-my-learning-load": {
       "executor": "nx:run-commands",
       "options": {

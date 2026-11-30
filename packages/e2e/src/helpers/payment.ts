@@ -6,7 +6,13 @@ import type { AppRouter as CoreApi } from '@discava/core-api';
 import { createCoreTableService } from '@discava/core-table';
 import { expect } from '@playwright/test';
 import { createTRPCClient, httpLink } from '@trpc/client';
-import { type ApiUser, accessTokenFor, apiClients, textBody } from './api.js';
+import {
+  type ApiUser,
+  accessTokenFor,
+  apiClients,
+  publishThroughReview,
+  textBody,
+} from './api.js';
 import { PORTALS, SERVICES } from './portals.js';
 import { actOnHostedPage, sessionIdOf } from './stripe-stand-in.js';
 
@@ -52,7 +58,7 @@ export const createPricedCourseViaApi = async (
   if (priceAmount > 0) {
     await api.course.setPrice.mutate({ courseId, priceAmount, priceCurrency });
   }
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
   return { courseId, reading: { courseId, moduleId, lessonId, contentItemId } };
 };
 

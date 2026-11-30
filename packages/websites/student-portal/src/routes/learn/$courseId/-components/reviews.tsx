@@ -73,14 +73,20 @@ function ReviewSummary({ courseId }: { courseId: string }) {
   );
 }
 
-function ReviewList({ courseId }: { courseId: string }) {
+function ReviewList({
+  courseId,
+  reviewer,
+}: {
+  courseId: string;
+  reviewer: boolean;
+}) {
   const trpc = useCoreApi();
   const { isAuthenticated } = useAuth();
   // Shares the cache with the enrolment action; only a signed-in student has one.
   const enrolmentQuery = useQuery(
     trpc.course.myEnrolment.queryOptions(
       { courseId },
-      { enabled: isAuthenticated },
+      { enabled: isAuthenticated && !reviewer },
     ),
   );
   const enrolled =
@@ -182,7 +188,15 @@ function ReviewList({ courseId }: { courseId: string }) {
 // The course page's Reviews section: the rating summary and breakdown, the
 // student's own review form, and the reviews newest first. Signed-out visitors
 // see the summary and list too: both are public calls.
-export function CourseReviews({ courseId }: { courseId: string }) {
+export function CourseReviews({
+  courseId,
+  reviewer = false,
+}: {
+  courseId: string;
+  // An administrator reviewing the course can't review it, and has no
+  // enrolment to read.
+  reviewer?: boolean;
+}) {
   return (
     <section
       id="reviews"
@@ -194,8 +208,8 @@ export function CourseReviews({ courseId }: { courseId: string }) {
         Reviews
       </h2>
       <ReviewSummary courseId={courseId} />
-      <ReviewForm courseId={courseId} />
-      <ReviewList courseId={courseId} />
+      {reviewer ? null : <ReviewForm courseId={courseId} />}
+      <ReviewList courseId={courseId} reviewer={reviewer} />
     </section>
   );
 }
