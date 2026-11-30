@@ -483,6 +483,49 @@ test('transcript search results fit a phone, even for a 70-character word', asyn
   });
 });
 
+test('the course home and the Up next lines fit a phone with long names', async ({
+  page,
+}) => {
+  const instructor = await apiUser('Ivy', ['instructor']);
+  const title = uniqueName('E2E phone enrolled');
+  const { courseId } = await createPublishedCourseViaApi(
+    instructor,
+    title,
+    'A long description of the course. '.repeat(15).slice(0, 500),
+    { long: true },
+  );
+
+  await openCourse(page, title);
+  await enrolAndLand(page, newUser(longGivenName('Una'), ['student']));
+
+  await test.step('the course home fits a phone', async () => {
+    await page.goto(`${PORTALS.student}/learn/${courseId}/home`);
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'About this course' }),
+    ).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'course home with long names at phone width', {
+      fullPage: true,
+    });
+  });
+
+  await test.step('the Up next line on the home page and My Learning fits a phone', async () => {
+    for (const [path, name] of [
+      ['/', 'home page up next at phone width'],
+      ['/my-learning', 'my learning up next at phone width'],
+    ] as const) {
+      await page.goto(`${PORTALS.student}${path}`);
+      await expectAfterReloads(page, async () => {
+        await expect(page.getByText(/Up next · Module 1/).first()).toBeVisible(
+          { timeout: 2_000 },
+        );
+      });
+      await expectNoSidewaysScroll(page);
+      await screenshot(page, name);
+    }
+  });
+});
+
 test('a free preview lesson fits a phone and has its own title', async ({
   page,
 }) => {
