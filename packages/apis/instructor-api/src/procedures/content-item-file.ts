@@ -86,6 +86,24 @@ const getEditableFileItem = async (coreTable: CoreTable, key: ItemKey) => {
   return existing;
 };
 
+// Whether the item's file is `s3Key`, read consistently. An unreadable item
+// counts as pointing at it: leaving a stray copy is safer than deleting a
+// live file.
+const itemPointsAt = async (
+  coreTable: CoreTable,
+  key: ItemKey,
+  s3Key: string,
+) => {
+  try {
+    const { data } = await coreTable.entities.contentItem
+      .get(key)
+      .go({ consistent: true });
+    return data?.s3Key === s3Key;
+  } catch {
+    return true;
+  }
+};
+
 // Checks an upload is one createContentItemFileUploadUrl issued for this item
 // and file name, and that it's there with the type and size the upload URL
 // held it to, then copies it into the lesson media bucket. Returns what the
@@ -265,7 +283,9 @@ export const updateContentItemFile = courseInstructorProcedure(
         },
       );
     } catch (error) {
-      if (file) {
+      // A duplicate of a request that won (a double-click, a retry) lost the
+      // race for the same key: that copy is now the item's live file.
+      if (file && !(await itemPointsAt(coreTable, key, file.s3Key))) {
         await bestEffortDeleteLessonFileCopy(ctx.logger, file.s3Key);
       }
       throw error;
