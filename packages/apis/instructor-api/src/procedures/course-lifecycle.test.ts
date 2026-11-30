@@ -15,6 +15,7 @@ import {
   coursePatchSet,
   coursePatchWhere,
   givenCourse,
+  givenReviewRequired,
   INSTRUCTOR_SUB,
   installDefaults,
   transactionGo,
@@ -28,6 +29,7 @@ import {
   setCourseFirstLessonPrompt,
   viewCourse,
 } from './course.js';
+import { submitCourseForReview as submitForReviewProcedure } from './course-review.js';
 
 const {
   courseCreate,
@@ -36,18 +38,23 @@ const {
   courseInstructorGet,
   courseInstructorPatch,
   courseInstructorQueryPrimary,
+  courseReviewEventQueryPrimary,
   coursePatch,
   coursePatchRemove,
   coursePreviewGet,
   curriculumCollection,
   ensureProfile,
   paymentConnectionGet,
+  readReviewSettings,
+  submitForReview,
   transactionWrite,
+  userGet,
 } = await vi.hoisted(async () => (await import('./course.fixtures.js')).spies);
 
 vi.mock('@discava/core-table', async (importActual) => ({
   ...(await importActual<typeof import('@discava/core-table')>()),
   ensureInstructorProfile: ensureProfile,
+  submitCourseForReview: submitForReview,
   createCoreTableService: vi.fn(async () => ({
     entities: {
       course: {
@@ -56,6 +63,8 @@ vi.mock('@discava/core-table', async (importActual) => ({
         patch: coursePatch,
       },
       coursePreview: { get: coursePreviewGet },
+      user: { get: userGet },
+      courseReviewEvent: { query: { primary: courseReviewEventQueryPrimary } },
       paymentConnection: { get: paymentConnectionGet },
       courseInstructor: {
         create: courseInstructorCreate,
@@ -75,6 +84,10 @@ vi.mock('@discava/core-table', async (importActual) => ({
   })),
 }));
 
+vi.mock('@discava/common-server-utils/course-review-settings', () => ({
+  readCourseReviewSettings: readReviewSettings,
+}));
+
 const router = t.router({
   createCourse,
   archiveCourse,
@@ -82,6 +95,7 @@ const router = t.router({
   setCourseCertificates,
   setCourseCertificateCriteria,
   setCourseFirstLessonPrompt,
+  submitForReviewProcedure,
   viewCourse,
 });
 
@@ -967,6 +981,7 @@ describe('viewCourse', () => {
     expect(result).toEqual({
       ...course,
       defaultFirstLessonPrompt: DEFAULT_FIRST_LESSON_PROMPT,
+      review: { state: 'draft', required: false },
       modules: [
         {
           ...module,
@@ -1066,6 +1081,343 @@ describe('viewCourse', () => {
 
     await expect(
       callAs().viewCourse({ courseId: 'missing' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('archiveCourse while a course is in review', () => {
+  it('conditions the archive on the course not waiting for review', async () => {
+    await callAs().archiveCourse({ courseId: course.courseId });
+
+    const condition = coursePatchWhere.mock.calls[0][0] as (
+      attr: Record<string, string>,
+      op: Record<string, (...args: string[]) => string>,
+    ) => string;
+    expect(
+      condition(
+        { submittedForReviewAt: 'submittedForReviewAt' },
+        { notExists: (attribute) => `attribute_not_exists(${attribute})` },
+      ),
+    ).toBe('attribute_not_exists(submittedForReviewAt)');
+  });
+
+  it('refuses with CONFLICT when the course is waiting, and writes nothing', async () => {
+    coursePatchGo.mockRejectedValue(conditionalCheckFailed());
+    givenCourse({ submittedForReviewAt: '2024-02-01T00:00:00.000Z' });
+
+    await expect(
+      callAs().archiveCourse({ courseId: course.courseId }),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'Withdraw the course from review before archiving it',
+    });
+    expect(courseInstructorPatch).not.toHaveBeenCalled();
+  });
+
+  it.each(['draft', 'published'] as const)(
+    'archives a %s course as before',
+    async (status) => {
+      givenCourse({ status });
+
+      const result = await callAs().archiveCourse({
+        courseId: course.courseId,
+      });
+
+      expect(coursePatchSet).toHaveBeenCalledWith({ status: 'archived' });
+      expect(result).toMatchObject({ status: 'archived' });
+    },
+  );
+
+  it('rethrows a failed condition that is not about review', async () => {
+    coursePatchGo.mockRejectedValue(conditionalCheckFailed());
+
+    await expect(
+      callAs().archiveCourse({ courseId: course.courseId }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('viewCourse review', () => {
+  const view = () => callAs().viewCourse({ courseId: course.courseId });
+  const givenCourseRecord = (data: Record<string, unknown>) =>
+    curriculumCollection.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: {
+          course: [{ ...course, ...data }],
+          module: [],
+          lesson: [],
+          contentItem: [],
+        },
+      }),
+    });
+  beforeEach(() => givenCourseRecord({}));
+  const givenEvents = (events: Record<string, unknown>[]) =>
+    courseReviewEventQueryPrimary.mockReturnValue({
+      go: vi.fn().mockResolvedValue({ data: events }),
+    });
+  const event = (type: string, occurredAt: string, extra = {}) => ({
+    courseId: course.courseId,
+    eventId: occurredAt,
+    type,
+    occurredAt,
+    actorId: 'admin-1',
+    actorName: 'Grace Hopper',
+    actorRole: 'admin',
+    ...extra,
+  });
+
+  it('shows a draft, with whether review is required', async () => {
+    givenReviewRequired(true);
+
+    expect((await view()).review).toEqual({ state: 'draft', required: true });
+  });
+
+  it('shows a course waiting for review, and since when', async () => {
+    givenCourseRecord({ submittedForReviewAt: '2024-02-01T00:00:00.000Z' });
+
+    expect((await view()).review).toEqual({
+      state: 'in_review',
+      required: false,
+      submittedAt: '2024-02-01T00:00:00.000Z',
+    });
+  });
+
+  it('shows a published course', async () => {
+    givenCourseRecord({ status: 'published' });
+
+    expect((await view()).review).toMatchObject({ state: 'published' });
+  });
+
+  it('shows a course an administrator took down', async () => {
+    givenCourseRecord({
+      status: 'archived',
+      takedown: {
+        at: '2024-03-01T00:00:00.000Z',
+        byUserId: 'admin-1',
+        byName: 'Grace Hopper',
+        reason: 'Policy',
+        priorStatus: 'published',
+      },
+    });
+
+    expect((await view()).review).toMatchObject({ state: 'taken_down' });
+  });
+
+  it('shows a plain archived course', async () => {
+    givenCourseRecord({ status: 'archived' });
+
+    expect((await view()).review).toMatchObject({ state: 'archived' });
+  });
+
+  it('gives the newest decision with the actor and message, ignoring other events', async () => {
+    givenEvents([
+      event('changes_requested', '2024-02-01T00:00:00.000Z', {
+        message: 'Add a lesson',
+      }),
+      event('submitted', '2024-03-02T00:00:00.000Z', {
+        actorName: 'Ada',
+        actorRole: 'instructor',
+      }),
+      event('approved', '2024-02-15T00:00:00.000Z'),
+      event('published', '2024-03-05T00:00:00.000Z'),
+    ]);
+
+    expect((await view()).review.latestDecision).toEqual({
+      type: 'approved',
+      at: '2024-02-15T00:00:00.000Z',
+      byName: 'Grace Hopper',
+    });
+    expect(courseReviewEventQueryPrimary).toHaveBeenCalledWith({
+      courseId: course.courseId,
+    });
+  });
+
+  it('includes the message of a decision that has one', async () => {
+    givenEvents([
+      event('changes_requested', '2024-02-01T00:00:00.000Z', {
+        message: 'Add a lesson',
+      }),
+    ]);
+
+    expect((await view()).review.latestDecision).toEqual({
+      type: 'changes_requested',
+      at: '2024-02-01T00:00:00.000Z',
+      byName: 'Grace Hopper',
+      message: 'Add a lesson',
+    });
+  });
+
+  it('has no latest decision without one', async () => {
+    givenEvents([event('submitted', '2024-02-01T00:00:00.000Z')]);
+
+    expect((await view()).review).not.toHaveProperty('latestDecision');
+  });
+});
+
+describe('submitForReview', () => {
+  const input = { courseId: course.courseId };
+  const submitted = {
+    ...course,
+    submittedForReviewAt: '2024-02-01T00:00:00.000Z',
+  };
+
+  // An empty curriculum, so the view the procedure returns is small.
+  beforeEach(() =>
+    curriculumCollection.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { course: [course], module: [], lesson: [], contentItem: [] },
+      }),
+    }),
+  );
+
+  it('rejects callers who are not in the instructor group', async () => {
+    await expect(
+      callAs(['student']).submitForReviewProcedure(input),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(submitForReview).not.toHaveBeenCalled();
+  });
+
+  it('throws FORBIDDEN when the caller does not teach the course', async () => {
+    courseInstructorGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({ data: undefined }),
+    });
+
+    await expect(
+      callAs().submitForReviewProcedure(input),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(submitForReview).not.toHaveBeenCalled();
+  });
+
+  it('submits as the instructor, by name, and returns the course as course.view', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'ok', course: submitted });
+    givenReviewRequired(true);
+    curriculumCollection.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { course: [submitted], module: [], lesson: [], contentItem: [] },
+      }),
+    });
+
+    const result = await callAs().submitForReviewProcedure(input);
+
+    expect(submitForReview).toHaveBeenCalledWith({
+      coreTable: expect.anything(),
+      courseId: course.courseId,
+      actor: { id: INSTRUCTOR_SUB, name: 'Ada Lovelace', role: 'instructor' },
+    });
+    expect(result).toMatchObject({
+      courseId: course.courseId,
+      defaultFirstLessonPrompt: DEFAULT_FIRST_LESSON_PROMPT,
+      modules: [],
+      review: {
+        state: 'in_review',
+        required: true,
+        submittedAt: '2024-02-01T00:00:00.000Z',
+      },
+    });
+  });
+
+  it('lets a co-instructor submit', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'ok', course: submitted });
+    courseInstructorGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { courseId: course.courseId, instructorId: 'co-instructor' },
+      }),
+    });
+
+    await callerFor(router, {
+      sub: 'co-instructor',
+      groups: ['instructor'],
+    }).submitForReviewProcedure(input);
+
+    expect(submitForReview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: expect.objectContaining({ id: 'co-instructor' }),
+      }),
+    );
+  });
+
+  it('falls back to the identity in the token when the user has no name', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'ok', course: submitted });
+    userGet.mockReturnValue({ go: vi.fn().mockResolvedValue({ data: null }) });
+
+    await callAs().submitForReviewProcedure(input);
+
+    expect(submitForReview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: expect.objectContaining({
+          id: INSTRUCTOR_SUB,
+          name: INSTRUCTOR_SUB,
+        }),
+      }),
+    );
+  });
+
+  it('refuses a course without visible content', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'no_visible_content' });
+
+    await expect(
+      callAs().submitForReviewProcedure(input),
+    ).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message:
+        'Add at least one visible content item before publishing the course',
+    });
+  });
+
+  it('refuses a course already waiting with CONFLICT', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'wrong_state' });
+    givenCourse({ submittedForReviewAt: '2024-02-01T00:00:00.000Z' });
+
+    await expect(
+      callAs().submitForReviewProcedure(input),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'The course is already waiting for review',
+    });
+  });
+
+  it('refuses a plain archived course', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'wrong_state' });
+    givenCourse({ status: 'archived' });
+
+    await expect(
+      callAs().submitForReviewProcedure(input),
+    ).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message: 'Restore the course before submitting it',
+    });
+  });
+
+  it('refuses a published course', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'wrong_state' });
+    givenCourse({ status: 'published' });
+
+    await expect(
+      callAs().submitForReviewProcedure(input),
+    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+  });
+
+  it('is CONFLICT when another request moved the course first', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'already_decided' });
+
+    await expect(
+      callAs().submitForReviewProcedure(input),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('is CONFLICT when the content changed meanwhile', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'content_changed' });
+
+    await expect(
+      callAs().submitForReviewProcedure(input),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('is NOT_FOUND when the course is gone', async () => {
+    submitForReview.mockResolvedValue({ outcome: 'not_found' });
+
+    await expect(
+      callAs().submitForReviewProcedure(input),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });

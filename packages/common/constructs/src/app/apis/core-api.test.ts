@@ -204,6 +204,7 @@ describe('CoreApi free preview operations', () => {
       [
         'contentItem.videoUrl',
         'course.previewVideoUrl',
+        'course.reviewPreviewVideoUrl',
         'contentItem.fileUrl',
         'assignment.submissionFileUrl',
         'freePreview.videoUrl',

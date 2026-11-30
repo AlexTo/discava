@@ -36,11 +36,17 @@ import { useCoreApi, useInstructorApi } from '../../../api';
 import { CreateCourseDialog } from '../../../components/create-course-dialog';
 import { correctSearch } from '../../../lib/canonical-search';
 import {
-  type CourseStatus,
   courseStatusStyles,
+  reviewStateLabels,
 } from '../../../lib/course-status';
 
-const statuses = ['all', 'published', 'draft', 'archived'] as const;
+const statuses = [
+  'all',
+  'published',
+  'draft',
+  'in_review',
+  'archived',
+] as const;
 type StatusFilter = (typeof statuses)[number];
 const defaultSearch = { status: 'all' as StatusFilter, q: '' };
 const MAX_QUERY_LENGTH = 200;
@@ -74,16 +80,11 @@ const courseSurface =
 
 const updatedFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
 
-const courseStatusLabels: Record<string, CourseStatus> = {
-  draft: 'Draft',
-  published: 'Published',
-  archived: 'Archived',
-};
-
 const filterLabels: Record<StatusFilter, string> = {
   all: 'All',
   published: 'Published',
   draft: 'Draft',
+  in_review: 'Waiting for review',
   archived: 'Archived',
 };
 
@@ -147,7 +148,8 @@ function RouteComponent() {
     title: course.title,
     description: course.description,
     imageUrl: publicMediaUrl(course.imageKey),
-    status: courseStatusLabels[course.status] ?? 'Draft',
+    reviewState: course.reviewState,
+    status: reviewStateLabels[course.reviewState],
     enrolments: enrolmentsByCourse.get(course.courseId),
     updatedAt: course.updatedAt,
   }));
@@ -169,7 +171,7 @@ function RouteComponent() {
 
   const visibleCourses = courses.filter(
     (course) =>
-      (status === 'all' || course.status.toLocaleLowerCase() === status) &&
+      (status === 'all' || course.reviewState === status) &&
       (!normalisedQuery ||
         course.title.toLocaleLowerCase().includes(normalisedQuery)),
   );
@@ -276,7 +278,7 @@ function RouteComponent() {
                 <ToggleGroupItem
                   key={item}
                   value={item}
-                  aria-label={`Show ${item} courses`}
+                  aria-label={`Show ${filterLabels[item].toLowerCase()} courses`}
                 >
                   {filterLabels[item]}
                 </ToggleGroupItem>

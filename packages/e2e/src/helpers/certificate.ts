@@ -11,6 +11,7 @@ import {
   accessTokenForClaims,
   apiClients,
   apiUser,
+  publishThroughReview,
   textBody,
 } from './api.js';
 import { createPublishedCourse } from './instructor-portal.js';
@@ -204,7 +205,7 @@ export const createRevokableCertificateViaApi = async (
     title: 'Only reading',
     body: textBody('Only reading'),
   });
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
 
   // The student's name is the claim the certificate prints.
   const learner = newUser('Bartholomew-Maximilian', ['student']);

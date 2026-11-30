@@ -40,6 +40,7 @@ const ENV_KEYS = [
   'DISCAVA_TEST_STAGE_INFRA_PAYMENTS_ENABLE_WAF',
   'DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_ENABLED',
   'DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_MAX_LANGUAGES_PER_COURSE',
+  'DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED',
 ];
 
 afterEach(() => {
@@ -47,6 +48,27 @@ afterEach(() => {
 });
 
 describe('applyEnvOverrides', () => {
+  it('overrides the course review setting', () => {
+    process.env.DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED = 'false';
+
+    expect(
+      applyEnvOverrides(STAGE, { courseReview: { required: true } })
+        .courseReview,
+    ).toEqual({ required: false });
+  });
+
+  it('rejects a course review value that is not a boolean', () => {
+    process.env.DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED = 'yes';
+
+    expect(() => applyEnvOverrides(STAGE, {})).toThrow(
+      /DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED/,
+    );
+  });
+
+  it('leaves courseReview unset without overrides', () => {
+    expect(applyEnvOverrides(STAGE, {}).courseReview).toBeUndefined();
+  });
+
   it('overrides the caption translation settings', () => {
     process.env.DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_ENABLED = 'false';
     process.env.DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_MAX_LANGUAGES_PER_COURSE =

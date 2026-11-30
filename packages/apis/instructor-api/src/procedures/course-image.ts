@@ -11,8 +11,8 @@ import {
   isCourseImageKey,
   presignJpegUpload,
 } from '@discava/common-server-utils/public-media';
+import { refreshInstructorCourseUpdatedAt } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
-import { refreshInstructorCourseUpdatedAt } from '../helpers/course-access.js';
 import { requireActiveCourse } from '../helpers/curriculum-guards.js';
 import { courseInstructorProcedure } from '../init.js';
 import {

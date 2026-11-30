@@ -41,6 +41,7 @@ import {
   useCoursePlayer,
 } from '../../../../hooks/use-course-player';
 
+import { ReviewerBanner } from './reviewer-banner';
 import { TranscriptSearchBox } from './transcript-search-box';
 
 export type { CoursePlayer };
@@ -370,13 +371,19 @@ export function CoursePlayerLayout({
         ) : null}
       </div>
 
-      {enrolment ? (
+      {enrolment || player.reviewer ? (
         <div className="mt-4">
           <TranscriptSearchBox courseId={courseId} query={query} />
         </div>
       ) : null}
 
-      {player.readOnly ? (
+      {player.reviewer ? (
+        <div className="mt-6">
+          <ReviewerBanner />
+        </div>
+      ) : null}
+
+      {course.status === 'archived' ? (
         <div className="mt-6">
           <ErrorAlert header="This course is archived">
             You can still review it, but nothing in it can be completed now.

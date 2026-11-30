@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { z } from 'zod';
-import { CourseStatusSchema } from './course.js';
+import { CourseReviewStateSchema, CourseStatusSchema } from './course.js';
 
 // What the instructor dashboard shows (specs/20261115-210425-instructor-
 // dashboard/contracts/instructor-api-analytics.md). Aggregates only: no
@@ -18,6 +18,8 @@ export const CourseSummarySchema = z.object({
   courseId: z.string(),
   title: z.string(),
   status: CourseStatusSchema,
+  /** Where the course is in review: the state only, never feedback or a reason. */
+  reviewState: CourseReviewStateSchema,
   /** All-time enrolments. */
   enrolments: z.number().int().nonnegative(),
   /** Learners active in the current UTC calendar week. */

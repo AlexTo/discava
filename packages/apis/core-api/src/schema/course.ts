@@ -28,6 +28,23 @@ export const CourseSchema = z.object({
 
 export type ICourse = z.output<typeof CourseSchema>;
 
+// Where a course is in review, from its status, submission and takedown. Only
+// the state is ever listed: never the feedback or the takedown reason.
+export const CourseReviewStateSchema = z.enum([
+  'draft',
+  'in_review',
+  'published',
+  'taken_down',
+  'archived',
+]);
+
+export type ICourseReviewState = z.output<typeof CourseReviewStateSchema>;
+
+// A course as an instructor's list shows it, with its badge's state.
+export const ListedCourseSchema = CourseSchema.extend({
+  reviewState: CourseReviewStateSchema,
+});
+
 export const ListCoursesByInstructorInputSchema = QueryInputSchema.extend({
   instructorId: z.string(),
 });
@@ -37,7 +54,7 @@ export type IListCoursesByInstructorInput = z.output<
 >;
 
 export const ListCoursesByInstructorOutputSchema =
-  createPaginatedQueryOutputSchema(CourseSchema);
+  createPaginatedQueryOutputSchema(ListedCourseSchema);
 
 export const InstructorSchema = z.object({
   userId: z.string(),
@@ -170,6 +187,9 @@ export type IModule = z.output<typeof ModuleSchema>;
 export const ViewCourseOutputSchema = CourseSchema.extend({
   // The text to show in the first lesson: the course's own, else the default.
   firstLessonPrompt: z.string(),
+  // Whether the caller reads the course as a student or as an administrator
+  // reviewing it. A reviewer's reading is read-only and records nothing.
+  viewer: z.enum(['learner', 'reviewer']),
   modules: z.array(ModuleSchema),
 });
 

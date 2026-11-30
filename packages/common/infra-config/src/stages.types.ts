@@ -580,6 +580,17 @@ export type CaptionTranslationSettings = {
   maxLanguagesPerCourse?: number;
 };
 
+/** Administrator review of a course before it is published. */
+export type CourseReviewSettings = {
+  /**
+   * Whether an instructor submits a course for review rather than
+   * publishing it directly. Approval, takedown and restore work either way.
+   *
+   * @default true
+   */
+  required?: boolean;
+};
+
 /**
  * Configuration for a single CDK stage.
  * Credentials/region/account are optional — omit them to fall back to the
@@ -598,6 +609,8 @@ export type StageConfig = {
   payouts?: PayoutSettings;
   /** Caption translation settings for this stage */
   captionTranslation?: CaptionTranslationSettings;
+  /** Course review settings for this stage */
+  courseReview?: CourseReviewSettings;
 };
 
 /**

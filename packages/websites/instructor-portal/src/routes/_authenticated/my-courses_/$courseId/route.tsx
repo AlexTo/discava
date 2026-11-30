@@ -32,8 +32,8 @@ import {
 } from 'lucide-react';
 import { useInstructorApi } from '../../../../api';
 import {
-  type CourseStatus,
   courseStatusStyles,
+  reviewStateLabels,
 } from '../../../../lib/course-status';
 import { AnnouncementsSection } from './-components/announcements/announcements-section';
 import {
@@ -58,12 +58,6 @@ import { SectionLinks } from './-components/section-links';
 export const Route = createFileRoute('/_authenticated/my-courses_/$courseId')({
   component: RouteComponent,
 });
-
-const courseStatusLabels: Record<string, CourseStatus> = {
-  draft: 'Draft',
-  published: 'Published',
-  archived: 'Archived',
-};
 
 const withoutArchived = <
   T extends {
@@ -168,7 +162,7 @@ function RouteComponent() {
   // Archived records move out of the editor into the Archived section below;
   // students' data for them is kept and they can be restored from there.
   const course = withoutArchived(fullCourse);
-  const status = courseStatusLabels[course.status] ?? 'Draft';
+  const status = reviewStateLabels[course.review.state];
   // Outside a draft course, delete archives instead of destroying anything.
   const archiveOnDelete = course.status !== 'draft';
   // An archived course is read-only until it's restored.
@@ -207,7 +201,7 @@ function RouteComponent() {
               <CourseStatusActions
                 courseId={course.courseId}
                 title={course.title}
-                status={course.status}
+                review={course.review}
               />
             </div>
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-sm text-muted-foreground">

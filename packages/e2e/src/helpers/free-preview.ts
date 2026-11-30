@@ -4,7 +4,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
-import { type ApiUser, textBody } from './api.js';
+import { type ApiUser, publishThroughReview, textBody } from './api.js';
 import { WORKSHEET_PDF } from './files.js';
 import { longName } from './users.js';
 import { THREE_SECOND_VIDEO } from './video.js';
@@ -195,6 +195,6 @@ export const createFreePreviewCourseViaApi = async (
     lessonId: open.lessonId,
     freePreview: true,
   });
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
   return { courseId, moduleId, open, locked, openTitle };
 };

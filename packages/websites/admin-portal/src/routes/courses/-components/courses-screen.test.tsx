@@ -1,0 +1,175 @@
+/**
+ * Copyright Discava Contributors. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { RouterProvider } from '@tanstack/react-router';
+import { screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import {
+  type Handler,
+  renderWithAdminApi,
+} from '../../../test/render-with-admin-api';
+import { routerFor } from '../../../test/router-for';
+import { coursesSearch } from '../../-search';
+import { parseCourseRef } from './course-ref';
+import { CoursesScreen } from './courses-screen';
+
+const ID = '3f2b8c1e-5a47-4d0e-9b61-0c2d7e9a1f34';
+
+const physics = {
+  courseId: ID,
+  title: 'Physics',
+  state: 'in_review',
+  takenDown: false,
+  instructorNames: ['Ada L.', 'Bo K.'],
+  priceAmount: 1999,
+  currency: 'USD',
+  submittedAt: '2026-11-20T10:00:00.000Z',
+  updatedAt: '2026-11-21T10:00:00.000Z',
+};
+const maths = {
+  ...physics,
+  courseId: '4f2b8c1e-5a47-4d0e-9b61-0c2d7e9a1f35',
+  title: 'Maths',
+  state: 'published',
+  priceAmount: 0,
+  submittedAt: undefined,
+};
+
+const render = async (
+  handlers: Record<string, Handler> = {},
+  entry = '/courses',
+) => {
+  const router = routerFor(
+    '/courses',
+    { component: CoursesScreen, validateSearch: coursesSearch },
+    entry,
+  );
+  await router.load();
+  const rendered = renderWithAdminApi(<RouterProvider router={router} />, {
+    handlers: {
+      'course.list': () => ({ items: [physics], cursor: null }),
+      ...handlers,
+    },
+  });
+  return { ...rendered, router };
+};
+
+describe('parseCourseRef', () => {
+  it('takes a student link, an instructor link and a bare ID', () => {
+    expect(parseCourseRef(`https://learn.example.com/learn/${ID}`)).toBe(ID);
+    expect(
+      parseCourseRef(`https://teach.example.com/my-courses/${ID}/edit`),
+    ).toBe(ID);
+    expect(parseCourseRef(`  ${ID.toUpperCase()} `)).toBe(ID);
+  });
+
+  it('rejects anything else', () => {
+    expect(parseCourseRef('')).toBeUndefined();
+    expect(parseCourseRef('physics')).toBeUndefined();
+    expect(parseCourseRef('https://example.com/learn/abc')).toBeUndefined();
+  });
+});
+
+describe('the Courses screen', () => {
+  it('lists the waiting courses by default', async () => {
+    const rendered = await render();
+
+    const link = await screen.findByRole('link', { name: 'Physics' });
+    expect(link).toHaveAttribute('href', `/courses/${ID}`);
+    const row = link.closest('tr') as HTMLElement;
+    expect(within(row).getByText('Ada L., Bo K.')).toBeInTheDocument();
+    expect(within(row).getByText('$19.99')).toBeInTheDocument();
+    expect(rendered.calls.find((c) => c.path === 'course.list')?.input).toEqual(
+      expect.objectContaining({ state: 'in_review', limit: 20 }),
+    );
+  });
+
+  it('shows each state the picker offers, and keeps it in the address', async () => {
+    const rendered = await render({
+      'course.list': () => ({ items: [maths], cursor: null }),
+    });
+
+    await rendered.user.selectOptions(
+      await screen.findByLabelText('Show'),
+      'published',
+    );
+
+    expect(await screen.findByText('Free')).toBeInTheDocument();
+    expect(rendered.router.state.location.search).toEqual({
+      state: 'published',
+    });
+  });
+
+  it('starts from the state in the address', async () => {
+    const rendered = await render({}, '/courses?state=taken_down');
+
+    await screen.findByRole('link', { name: 'Physics' });
+    expect(screen.getByLabelText('Show')).toHaveValue('taken_down');
+    expect(
+      rendered.calls.find((c) => c.path === 'course.list')?.input,
+    ).toMatchObject({ state: 'taken_down' });
+  });
+
+  it('says when no course is waiting for review', async () => {
+    await render({ 'course.list': () => ({ items: [], cursor: null }) });
+
+    expect(
+      await screen.findByText('No courses are waiting for review'),
+    ).toBeInTheDocument();
+  });
+
+  it('pages with Show more', async () => {
+    const rendered = await render({
+      'course.list': (input: unknown) =>
+        (input as { cursor?: string }).cursor
+          ? { items: [maths], cursor: null }
+          : { items: [physics], cursor: 'next' },
+    });
+
+    await rendered.user.click(
+      await screen.findByRole('button', { name: 'Show more' }),
+    );
+
+    expect(await screen.findByRole('link', { name: 'Maths' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Physics' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
+  it('shows a failed load with a way to retry', async () => {
+    await render({
+      'course.list': () => {
+        throw new Error('x');
+      },
+    });
+
+    expect(
+      await screen.findByRole('button', { name: /Try again/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens a course from a pasted link', async () => {
+    const rendered = await render();
+
+    await rendered.user.type(
+      await screen.findByLabelText('Open a course'),
+      `https://learn.example.com/learn/${ID}{Enter}`,
+    );
+
+    await waitFor(() =>
+      expect(rendered.router.state.location.pathname).toBe(`/courses/${ID}`),
+    );
+  });
+
+  it('asks again when the text is not a course', async () => {
+    const rendered = await render();
+
+    await rendered.user.type(
+      await screen.findByLabelText('Open a course'),
+      'nonsense{Enter}',
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/link or ID/);
+    expect(rendered.router.state.location.pathname).toBe('/courses');
+  });
+});

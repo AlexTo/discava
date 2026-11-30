@@ -13,6 +13,7 @@ import {
   type Level,
   normaliseTags,
 } from './catalogue-vocabulary.js';
+import { refreshInstructorCourseUpdatedAt } from './course-instructor.js';
 import {
   failedConditions,
   InvalidRequestError,
@@ -45,31 +46,6 @@ const FIELDS = [
   'language',
   'durationHours',
 ] as const;
-
-// Every writer of a course copies its new updatedAt to its instructors'
-// records (the by-recency listing sorts on it; checked by
-// checkInstructorCourseUpdatedAt). ElectroDB sets updatedAt at write time and
-// a transaction doesn't return it, so read the course back.
-const refreshInstructorCourseUpdatedAt = async (
-  service: CoreTable,
-  courseId: string,
-) => {
-  const { data: course } = await service.entities.course.get({ courseId }).go();
-  if (!course) {
-    return;
-  }
-  const { data: instructors } = await service.entities.courseInstructor.query
-    .primary({ courseId })
-    .go({ pages: 'all' });
-  await Promise.all(
-    instructors.map(({ instructorId }) =>
-      service.entities.courseInstructor
-        .patch({ courseId, instructorId })
-        .set({ courseUpdatedAt: course.updatedAt })
-        .go(),
-    ),
-  );
-};
 
 /**
  * Replaces a course's catalogue fields: an omitted field is removed. A

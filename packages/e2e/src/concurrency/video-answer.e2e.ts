@@ -9,6 +9,7 @@ import {
   addCourseInstructor,
   apiUser,
   createCaptionedVideoViaApi,
+  publishThroughReview,
 } from '../helpers/api.js';
 import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
@@ -45,9 +46,7 @@ test.beforeEach(async () => {
       atSeconds: 1,
     },
   ]);
-  await instructor.instructor.course.publish.mutate({
-    courseId: video.courseId,
-  });
+  await publishThroughReview(instructor, video.courseId);
   student = await apiUser('Sam', ['student']);
   await student.core.course.enrol.mutate({ courseId: video.courseId });
   const { questions } = await student.core.videoQuestion.view.query(video);

@@ -8,12 +8,20 @@ import {
   PortalShell,
 } from '@discava/common-shadcn/components/portal-shell';
 import type { UserMenuItem } from '@discava/common-shadcn/components/user-menu';
-import { Award, CreditCard, Home, MessageSquareText, Tags } from 'lucide-react';
+import {
+  Award,
+  BookCheck,
+  CreditCard,
+  Home,
+  MessageSquareText,
+  Tags,
+} from 'lucide-react';
 import type * as React from 'react';
 
 const navItems: PortalNavItem[] = [
   { label: 'Home', to: '/', icon: Home },
   { label: 'Categories', to: '/categories', icon: Tags },
+  { label: 'Courses', to: '/courses', icon: BookCheck },
   { label: 'Reviews', to: '/reviews', icon: MessageSquareText },
   { label: 'Certificates', to: '/certificates', icon: Award },
   { label: 'Payments', to: '/payments', icon: CreditCard },
@@ -23,6 +31,7 @@ const navItems: PortalNavItem[] = [
 // as the raw URL segment.
 export const segmentLabels = {
   categories: 'Categories',
+  courses: 'Courses',
   reviews: 'Reviews',
   certificates: 'Certificates',
   payments: 'Payments',

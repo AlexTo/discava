@@ -51,6 +51,7 @@ const course = (lessons: ReturnType<typeof lesson>[]) => ({
   courseId: 'course-1',
   title: 'Linear Algebra',
   status: 'published',
+  viewer: 'learner',
   createdAt: AT,
   updatedAt: AT,
   modules: [
@@ -200,4 +201,28 @@ describe('StartCourse', () => {
       await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     },
   );
+});
+
+describe('StartCourse as a reviewer', () => {
+  it('opens the course home, never a lesson, without saying they enrolled, and asks for nothing of the learner’s', async () => {
+    const { calls } = render({
+      'course.view': () => ({ ...threeLessons, viewer: 'reviewer' }),
+    });
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(navigate).toHaveBeenCalledWith({
+      to: '/learn/$courseId/home',
+      params: { courseId: 'course-1' },
+      replace: true,
+      state: { enrolled: false },
+    });
+    const paths = calls.map((call) => call.path);
+    for (const path of [
+      'course.myItemCompletions',
+      'course.myLessonProgress',
+      'course.myEnrolment',
+    ]) {
+      expect(paths).not.toContain(path);
+    }
+  });
 });

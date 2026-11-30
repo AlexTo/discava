@@ -223,16 +223,28 @@ export const connectLocalStripe = async () => {
 
 export type ApiUser = Awaited<ReturnType<typeof apiUser>>;
 
+// Publishes a course the way the product does while review is required: the
+// course's instructor submits it, then a new administrator approves it. Fails
+// if the course doesn't end up published.
+export const publishThroughReview = async (
+  instructor: ApiUser,
+  courseId: string,
+) => {
+  await instructor.instructor.course.submitForReview.mutate({ courseId });
+  const admin = await apiUser('Reviewer', ['admin']);
+  await admin.admin.course.approve.mutate({ courseId });
+};
+
 export const textBody = (text: string) =>
   JSON.stringify({
     type: 'doc',
     content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
   });
 
-// A published course with one module and lesson holding two text items and
+// A draft course with one module and lesson holding two text items and
 // a one-question quiz (pass mark 100%, two attempts), built through
 // instructor-api.
-export const createPublishedCourseViaApi = async (
+export const createDraftCourseViaApi = async (
   instructor: ApiUser,
   title: string,
   description?: string,
@@ -283,8 +295,18 @@ export const createPublishedCourseViaApi = async (
       revealAnswers: 'never',
     },
   });
-  await api.course.publish.mutate({ courseId });
   return { ...lesson, texts, quiz: { ...lesson, contentItemId: quizId } };
+};
+
+// The same course, published through review.
+export const createPublishedCourseViaApi = async (
+  instructor: ApiUser,
+  title: string,
+  description?: string,
+) => {
+  const course = await createDraftCourseViaApi(instructor, title, description);
+  await publishThroughReview(instructor, course.courseId);
+  return course;
 };
 
 // A published course with one lesson holding a three-question quiz titled
@@ -329,7 +351,7 @@ export const createPublishedQuizCourseViaApi = async (
       revealAnswers: 'never',
     },
   });
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
 };
 
 // A published course whose module and two lessons have titles over 60
@@ -364,7 +386,7 @@ export const createLongTitledCourseViaApi = async (
       body: textBody(lessonTitle),
     });
   }
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
   return { courseId, moduleTitle, lessonTitles };
 };
 

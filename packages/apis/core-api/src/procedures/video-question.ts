@@ -19,6 +19,7 @@ import {
   videoQuestionsOf,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
+import { requireLearnerOrReviewer } from '../helpers/course-access.js';
 import { courseProcedure } from '../init.js';
 import {
   AnswerVideoQuestionInputSchema,
@@ -42,8 +43,10 @@ const MAX_ANSWER_TRIES = 3;
 const loadVideo = async (
   coreTable: CoreTable,
   ref: IContentItemRef,
-  userId: string,
+  user: { sub: string; groups: string[] },
+  mode: 'read' | 'write' = 'write',
 ) => {
+  const userId = user.sub;
   const { courseId, moduleId, lessonId, contentItemId } = ref;
   const [
     { data: course },
@@ -71,7 +74,11 @@ const loadVideo = async (
   if (!course) {
     throw new TRPCError({ code: 'NOT_FOUND' });
   }
-  requireEnrolment(course, enrolment);
+  // Only 'read' accepts an administrator reviewing the course.
+  const viewer =
+    mode === 'read'
+      ? requireLearnerOrReviewer(course, enrolment, user)
+      : (requireEnrolment(course, enrolment), 'learner' as const);
   if (
     !module ||
     !lesson ||
@@ -89,6 +96,8 @@ const loadVideo = async (
   }
   return {
     course,
+    viewer,
+    // Null only for a reviewer, who reads and never writes.
     enrolment: enrolment!,
     sheet,
     completion,
@@ -132,9 +141,14 @@ export const viewVideoQuestions = courseProcedure
   .input(ViewVideoQuestionsInputSchema)
   .output(ViewVideoQuestionsOutputSchema)
   .query(async ({ ctx, input }): Promise<IViewVideoQuestionsOutput> => {
-    const { course, sheet, questions, answerKey, quizVersion } =
-      await loadVideo(ctx.coreTable, input, ctx.user.sub);
-    if (course.status !== 'published' || questions.length === 0) {
+    const { course, viewer, sheet, questions, answerKey, quizVersion } =
+      await loadVideo(ctx.coreTable, input, ctx.user, 'read');
+    // A reviewer sees the questions in every reviewable state, as a learner
+    // sees them before answering.
+    if (
+      (viewer !== 'reviewer' && course.status !== 'published') ||
+      questions.length === 0
+    ) {
       return { quizVersion: 0, questions: [], answers: {} };
     }
     const recorded = (sheet?.answers ?? {}) as Record<string, VideoAnswerEntry>;
@@ -181,7 +195,7 @@ export const answerVideoQuestion = courseProcedure
         questions,
         answerKey,
         quizVersion,
-      } = await loadVideo(coreTable, input, userId);
+      } = await loadVideo(coreTable, input, ctx.user);
       if (course.status !== 'published') {
         throw new TRPCError({
           code: 'PRECONDITION_FAILED',

@@ -11,6 +11,7 @@ import {
 import { previewManifestNonce } from '@discava/common-server-utils/media-keys';
 import {
   type CoreTable,
+  courseReviewState,
   filterEffectivelyVisible,
   isOpenFreePreview,
   REFUND_PROGRESS_LIMIT_PERCENT,
@@ -19,6 +20,10 @@ import {
   tracksForPlayback,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
+import {
+  isReviewableState,
+  requireLearnerOrReviewer,
+} from '../helpers/course-access.js';
 import { playablePreviewManifest } from '../helpers/course-preview.js';
 import { asStudentContentItem } from '../helpers/playback.js';
 import { ratingFigures } from '../helpers/rating.js';
@@ -37,7 +42,7 @@ import {
   ViewCourseInputSchema,
   ViewCourseOutputSchema,
 } from '../schema/index.js';
-import { getEnrolment, requireEnrolment } from './enrolment.js';
+import { getEnrolment } from './enrolment.js';
 
 // How often a page's ratings are asked for again when DynamoDB leaves some
 // unprocessed, before the call fails rather than show them as unrated.
@@ -67,8 +72,14 @@ export const listCoursesByInstructor = courseProcedure
       .get(memberships.map(({ courseId }) => ({ courseId })))
       .go({ preserveBatchOrder: true });
 
+    // The state only: the schema strips the feedback and the takedown reason.
     return {
-      items: courses.filter((course) => course !== null),
+      items: courses
+        .filter((course) => course !== null)
+        .map((course) => ({
+          ...course,
+          reviewState: courseReviewState(course),
+        })),
       cursor: nextCursor,
     };
   });
@@ -204,127 +215,192 @@ const readPublicInstructors = async (
 // Unlike viewCourse, this never returns content items and only ever resolves
 // published courses: a draft or archived course is NOT_FOUND, the same as a
 // courseId that doesn't exist, so its existence isn't leaked.
+const readPublicView = async (
+  coreTable: CoreTable,
+  logger: Pick<Logger, 'warn'> | undefined,
+  courseId: string,
+  { reviewer }: { reviewer: boolean },
+) => {
+  // Every page: a course's curriculum can exceed a single 1 MB query page.
+  const { data } = await coreTable.collections
+    .curriculum({ courseId })
+    .go({ pages: 'all' });
+  const [course] = data.course;
+  // A reviewer reads a course in any reviewable state, a visitor only a
+  // published one.
+  if (
+    !course ||
+    (reviewer
+      ? !isReviewableState(courseReviewState(course))
+      : course.status !== 'published')
+  ) {
+    throw new TRPCError({ code: 'NOT_FOUND' });
+  }
+  // Only what a student may see, so a hidden or archived module or lesson
+  // isn't leaked to anonymous callers either.
+  const { modules, lessons } = filterEffectivelyVisible({
+    modules: data.module,
+    lessons: data.lesson,
+    contentItems: [],
+  });
+
+  const lessonsByModuleId = new Map<string, typeof lessons>();
+  for (const lesson of lessons) {
+    const moduleLessons = lessonsByModuleId.get(lesson.moduleId) ?? [];
+    moduleLessons.push(lesson);
+    lessonsByModuleId.set(lesson.moduleId, moduleLessons);
+  }
+
+  const [instructors, category, { data: preview }] = await Promise.all([
+    readPublicInstructors(coreTable, course.courseId, logger),
+    course.categoryId
+      ? coreTable.entities.category
+          .get({ categoryId: course.categoryId })
+          .go()
+          .then(({ data }) => data)
+      : undefined,
+    coreTable.entities.coursePreview.get({ courseId: course.courseId }).go(),
+  ]);
+
+  return {
+    ...course,
+    learningOutcomes: course.learningOutcomes ?? [],
+    requirements: course.requirements ?? [],
+    category:
+      category?.status === 'active'
+        ? { slug: category.slug, name: category.name }
+        : undefined,
+    instructors,
+    preview: playablePreviewManifest(course, preview, { reviewer })
+      ? { durationSeconds: preview!.durationSeconds }
+      : undefined,
+    ...(course.priceAmount > 0
+      ? {
+          refundWindowDays: REFUND_WINDOW_DAYS,
+          refundProgressLimitPercent: REFUND_PROGRESS_LIMIT_PERCENT,
+        }
+      : {}),
+    modules: modules
+      .slice()
+      .sort((a, b) => a.order - b.order)
+      .map((module) => ({
+        ...module,
+        lessons: (lessonsByModuleId.get(module.moduleId) ?? [])
+          .slice()
+          .sort((a, b) => a.order - b.order)
+          .map((lesson) => ({
+            ...lesson,
+            freePreview: isOpenFreePreview({ course, module, lesson }),
+          })),
+      })),
+  };
+};
+
 export const publicViewCourse = publicCourseProcedure
   .input(ViewCourseInputSchema)
   .output(PublicViewCourseOutputSchema)
-  .query(async ({ ctx, input }) => {
-    const coreTable = ctx.coreTable;
+  .query(({ ctx, input }) =>
+    readPublicView(ctx.coreTable, ctx.logger, input.courseId, {
+      reviewer: false,
+    }),
+  );
 
-    // Every page: a course's curriculum can exceed a single 1 MB query page.
-    const { data } = await coreTable.collections
-      .curriculum({ courseId: input.courseId })
-      .go({ pages: 'all' });
-    const [course] = data.course;
-    if (!course || course.status !== 'published') {
+// The landing page for an administrator reviewing a course: what publicView
+// shows, for a course in any reviewable state. Signed in and for reviewers
+// only, since publicView has no authorizer and can't know who asks. Anyone
+// else, and a draft, is NOT_FOUND.
+export const reviewLandingCourse = courseProcedure
+  .input(ViewCourseInputSchema)
+  .output(PublicViewCourseOutputSchema)
+  .query(async ({ ctx, input }) => {
+    if (!ctx.user.groups.includes('admin')) {
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
-    // Only what a student may see, so a hidden or archived module or lesson
-    // isn't leaked to anonymous callers either.
-    const { modules, lessons } = filterEffectivelyVisible({
-      modules: data.module,
-      lessons: data.lesson,
-      contentItems: [],
+    return readPublicView(ctx.coreTable, ctx.logger, input.courseId, {
+      reviewer: true,
     });
-
-    const lessonsByModuleId = new Map<string, typeof lessons>();
-    for (const lesson of lessons) {
-      const moduleLessons = lessonsByModuleId.get(lesson.moduleId) ?? [];
-      moduleLessons.push(lesson);
-      lessonsByModuleId.set(lesson.moduleId, moduleLessons);
-    }
-
-    const [instructors, category, { data: preview }] = await Promise.all([
-      readPublicInstructors(coreTable, course.courseId, ctx.logger),
-      course.categoryId
-        ? coreTable.entities.category
-            .get({ categoryId: course.categoryId })
-            .go()
-            .then(({ data }) => data)
-        : undefined,
-      coreTable.entities.coursePreview.get({ courseId: course.courseId }).go(),
-    ]);
-
-    return {
-      ...course,
-      learningOutcomes: course.learningOutcomes ?? [],
-      requirements: course.requirements ?? [],
-      category:
-        category?.status === 'active'
-          ? { slug: category.slug, name: category.name }
-          : undefined,
-      instructors,
-      preview: playablePreviewManifest(course, preview)
-        ? { durationSeconds: preview!.durationSeconds }
-        : undefined,
-      ...(course.priceAmount > 0
-        ? {
-            refundWindowDays: REFUND_WINDOW_DAYS,
-            refundProgressLimitPercent: REFUND_PROGRESS_LIMIT_PERCENT,
-          }
-        : {}),
-      modules: modules
-        .slice()
-        .sort((a, b) => a.order - b.order)
-        .map((module) => ({
-          ...module,
-          lessons: (lessonsByModuleId.get(module.moduleId) ?? [])
-            .slice()
-            .sort((a, b) => a.order - b.order)
-            .map((lesson) => ({
-              ...lesson,
-              freePreview: isOpenFreePreview({ course, module, lesson }),
-            })),
-        })),
-    };
   });
 
 // A published course's preview video, for anyone including signed-out
 // visitors. Signed as contentItem.videoUrl does, with cookies scoped to the
 // played version's folder only, so no lesson video of the course is reachable
 // with them. Anything not playable is the same NOT_FOUND.
+const signPreviewVideo = async (
+  coreTable: CoreTable,
+  responseCookies: string[] | undefined,
+  courseId: string,
+  { reviewer }: { reviewer: boolean },
+) => {
+  const [{ data: course }, { data: preview }] = await Promise.all([
+    coreTable.entities.course.get({ courseId }).go(),
+    coreTable.entities.coursePreview.get({ courseId }).go(),
+  ]);
+  // A reviewer's preview is of a course in a reviewable state only.
+  const manifest =
+    reviewer && (!course || !isReviewableState(courseReviewState(course)))
+      ? undefined
+      : playablePreviewManifest(course, preview, { reviewer });
+  if (!manifest) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: 'This preview is not available',
+    });
+  }
+
+  // The played version's folder: everything up to the slash before
+  // master.m3u8.
+  const prefixKey = manifest.slice(0, manifest.lastIndexOf('/') + 1);
+  const [url, cookies] = await Promise.all([
+    getCloudFrontVideoUrl(manifest),
+    getSignedCloudFrontCookies(prefixKey),
+  ]);
+  responseCookies?.push(...cookies);
+
+  // The folder name is the version's identity; only its tracks play.
+  const versionId = previewManifestNonce(manifest) ?? '';
+  const captions = await Promise.all(
+    tracksForPlayback(preview!.captionTracks, versionId).map(async (track) => ({
+      trackId: track.trackId,
+      language: track.language,
+      label: track.label,
+      isDefault: track.isDefault,
+      machineTranslated: track.source === 'translated',
+      url: await getCloudFrontVideoUrl(track.key),
+    })),
+  );
+  return { url, withCredentials: cookies.length > 0, versionId, captions };
+};
+
 export const previewVideoUrl = publicCourseProcedure
   .input(PreviewVideoUrlInputSchema)
   .output(PreviewVideoUrlOutputSchema)
-  .query(async ({ ctx, input }) => {
-    const coreTable = ctx.coreTable!;
-    const { courseId } = input;
+  .query(({ ctx, input }) =>
+    signPreviewVideo(ctx.coreTable!, ctx.responseCookies, input.courseId, {
+      reviewer: false,
+    }),
+  );
 
-    const [{ data: course }, { data: preview }] = await Promise.all([
-      coreTable.entities.course.get({ courseId }).go(),
-      coreTable.entities.coursePreview.get({ courseId }).go(),
-    ]);
-    const manifest = playablePreviewManifest(course, preview);
-    if (!manifest) {
+// The preview video of a course in any reviewable state, for an
+// administrator reviewing it: as previewVideoUrl, in the same dedicated
+// signing function. Anyone else, and a draft, is NOT_FOUND.
+export const reviewPreviewVideoUrl = courseProcedure
+  .input(PreviewVideoUrlInputSchema)
+  .output(PreviewVideoUrlOutputSchema)
+  .query(({ ctx, input }) => {
+    if (!ctx.user.groups.includes('admin')) {
       throw new TRPCError({
         code: 'NOT_FOUND',
         message: 'This preview is not available',
       });
     }
-
-    // The played version's folder: everything up to the slash before
-    // master.m3u8.
-    const prefixKey = manifest.slice(0, manifest.lastIndexOf('/') + 1);
-    const [url, cookies] = await Promise.all([
-      getCloudFrontVideoUrl(manifest),
-      getSignedCloudFrontCookies(prefixKey),
-    ]);
-    ctx.responseCookies?.push(...cookies);
-
-    // The folder name is the version's identity; only its tracks play.
-    const versionId = previewManifestNonce(manifest) ?? '';
-    const captions = await Promise.all(
-      tracksForPlayback(preview!.captionTracks, versionId).map(
-        async (track) => ({
-          trackId: track.trackId,
-          language: track.language,
-          label: track.label,
-          isDefault: track.isDefault,
-          machineTranslated: track.source === 'translated',
-          url: await getCloudFrontVideoUrl(track.key),
-        }),
-      ),
+    return signPreviewVideo(
+      ctx.coreTable,
+      ctx.responseCookies,
+      input.courseId,
+      {
+        reviewer: true,
+      },
     );
-    return { url, withCredentials: cookies.length > 0, versionId, captions };
   });
 
 export const viewCourse = courseProcedure
@@ -348,7 +424,7 @@ export const viewCourse = courseProcedure
     if (!course) {
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
-    requireEnrolment(course, enrolment);
+    const viewer = requireLearnerOrReviewer(course, enrolment, ctx.user);
     // Students only see a module, lesson or content item that is visible, not
     // archived, and not under a hidden or archived ancestor. Instructors edit
     // the full curriculum through instructor-api's course.view instead.
@@ -381,6 +457,7 @@ export const viewCourse = courseProcedure
     return {
       ...course,
       firstLessonPrompt: resolveFirstLessonPrompt(course),
+      viewer,
       modules: modules
         .slice()
         .sort((a, b) => a.order - b.order)

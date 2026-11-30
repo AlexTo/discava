@@ -1,0 +1,569 @@
+/**
+ * Copyright Discava Contributors. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { callerFor } from '@discava/common-server-utils/trpc-testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../init.js';
+import { approve, getCourse, listCourses, queueSummary } from './course.js';
+
+const {
+  approveCourse,
+  courseGet,
+  courseQueryByStatus,
+  courseInstructorQueryPrimary,
+  instructorProfileGet,
+  userGet,
+  queueQueryPrimary,
+  eventQueryPrimary,
+  curriculumGo,
+  byStatusWhere,
+} = vi.hoisted(() => ({
+  approveCourse: vi.fn(),
+  courseGet: vi.fn(),
+  courseQueryByStatus: vi.fn(),
+  courseInstructorQueryPrimary: vi.fn(),
+  instructorProfileGet: vi.fn(),
+  userGet: vi.fn(),
+  queueQueryPrimary: vi.fn(),
+  eventQueryPrimary: vi.fn(),
+  curriculumGo: vi.fn(),
+  byStatusWhere: vi.fn(),
+}));
+
+vi.mock('@discava/core-table', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@discava/core-table')>()),
+  approveCourse,
+  createCoreTableService: vi.fn(async () => ({
+    entities: {
+      course: { get: courseGet, query: { byStatus: courseQueryByStatus } },
+      courseInstructor: { query: { primary: courseInstructorQueryPrimary } },
+      instructorProfile: { get: instructorProfileGet },
+      user: { get: userGet },
+      courseReviewQueueEntry: { query: { primary: queueQueryPrimary } },
+      courseReviewEvent: { query: { primary: eventQueryPrimary } },
+    },
+    collections: { curriculum: () => ({ go: curriculumGo }) },
+  })),
+}));
+
+const router = t.router({
+  list: listCourses,
+  get: getCourse,
+  queueSummary,
+  approve,
+});
+
+const callAs = (groups: string[] | null = ['admin'], sub = 'admin-1') =>
+  callerFor(router, groups ? { sub, groups } : {});
+
+const ID_1 = '0197c0a0-0000-7000-8000-000000000001';
+const ID_2 = '0197c0a0-0000-7000-8000-000000000002';
+
+const aStoredCourse = (overrides: Record<string, unknown> = {}) => ({
+  courseId: ID_1,
+  title: 'Course 1',
+  description: 'About it',
+  status: 'draft',
+  priceAmount: 1500,
+  priceCurrency: 'usd',
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-02T00:00:00.000Z',
+  ...overrides,
+});
+
+const resolves = (data: unknown, cursor: string | null = null) => ({
+  go: vi.fn().mockResolvedValue({ data, cursor }),
+});
+
+// What `where` receives, so a test can read the filter it built.
+const attrs = {
+  submittedForReviewAt: 'SUBMITTED',
+  takedown: 'TAKEDOWN',
+};
+const ops = {
+  exists: (a: string) => `exists(${a})`,
+  notExists: (a: string) => `notExists(${a})`,
+};
+
+const byStatusPage = (data: unknown, cursor: string | null = null) => {
+  const go = vi.fn().mockResolvedValue({ data, cursor });
+  courseQueryByStatus.mockReturnValue({
+    where: (cb: (a: unknown, o: unknown) => string) => {
+      byStatusWhere(cb(attrs, ops));
+      return { go };
+    },
+  });
+  return go;
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  courseInstructorQueryPrimary.mockImplementation(
+    ({ courseId }: { courseId: string }) =>
+      resolves([
+        {
+          courseId,
+          instructorId: 'teacher-1',
+          createdAt: '2026-11-01T00:00:00.000Z',
+        },
+      ]),
+  );
+  instructorProfileGet.mockReturnValue({
+    go: vi.fn().mockResolvedValue({
+      data: [{ instructorId: 'teacher-1', displayName: 'Tess Teacher' }],
+      unprocessed: [],
+    }),
+  });
+  eventQueryPrimary.mockReturnValue(resolves([]));
+  curriculumGo.mockResolvedValue({
+    data: { module: [], lesson: [], contentItem: [] },
+  });
+});
+
+describe('course.list', () => {
+  it('reads the waiting courses from the queue, oldest first, and pages', async () => {
+    const go = vi.fn().mockResolvedValue({
+      data: [
+        { courseId: ID_1, submittedAt: '2026-11-10T00:00:00.000Z' },
+        { courseId: ID_2, submittedAt: '2026-11-11T00:00:00.000Z' },
+      ],
+      cursor: 'next-page',
+    });
+    queueQueryPrimary.mockReturnValue({ go });
+    courseGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        // Returned out of order: the queue's order wins.
+        data: [
+          aStoredCourse({
+            courseId: ID_2,
+            title: 'Second',
+            submittedForReviewAt: '2026-11-11T00:00:00.000Z',
+          }),
+          aStoredCourse({
+            courseId: ID_1,
+            submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+            status: 'archived',
+            takedown: { at: 'x', byName: 'a', reason: 'r' },
+          }),
+        ],
+        unprocessed: [],
+      }),
+    });
+
+    const result = await callAs().list({
+      state: 'in_review',
+      cursor: 'prev',
+      limit: 2,
+    });
+
+    expect(queueQueryPrimary).toHaveBeenCalledWith({});
+    expect(go).toHaveBeenCalledWith({ cursor: 'prev', limit: 2 });
+    expect(result.cursor).toBe('next-page');
+    expect(result.items.map(({ courseId }) => courseId)).toEqual([ID_1, ID_2]);
+    expect(result.items[0]).toEqual({
+      courseId: ID_1,
+      title: 'Course 1',
+      state: 'in_review',
+      takenDown: true,
+      instructorNames: ['Tess Teacher'],
+      priceAmount: 1500,
+      currency: 'usd',
+      submittedAt: '2026-11-10T00:00:00.000Z',
+      updatedAt: '2026-11-02T00:00:00.000Z',
+    });
+    expect(result.items[1]?.takenDown).toBe(false);
+  });
+
+  it('returns a null cursor on the last page', async () => {
+    queueQueryPrimary.mockReturnValue(resolves([]));
+    expect(await callAs().list({ state: 'in_review' })).toEqual({
+      items: [],
+      cursor: null,
+    });
+  });
+
+  it('defaults to 20 and refuses a limit outside 1 to 50', async () => {
+    const go = byStatusPage([]);
+    await callAs().list({ state: 'published' });
+    expect(go).toHaveBeenCalledWith(expect.objectContaining({ limit: 20 }));
+    await expect(
+      callAs().list({ state: 'published', limit: 51 }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      callAs().list({ state: 'published', limit: 0 }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it.each([
+    ['published', 'published', 'notExists(SUBMITTED)'],
+    ['draft', 'draft', 'notExists(SUBMITTED)'],
+    ['archived', 'archived', 'notExists(SUBMITTED) AND notExists(TAKEDOWN)'],
+    ['taken_down', 'archived', 'notExists(SUBMITTED) AND exists(TAKEDOWN)'],
+  ] as const)(
+    'lists %s newest first from the %s status',
+    async (state, status, filter) => {
+      const go = byStatusPage([aStoredCourse({ status })], 'more');
+
+      const result = await callAs().list({
+        state,
+        cursor: 'c1',
+        limit: 5,
+      });
+
+      expect(courseQueryByStatus).toHaveBeenCalledWith({ status });
+      expect(byStatusWhere).toHaveBeenCalledWith(filter);
+      expect(go).toHaveBeenCalledWith({
+        cursor: 'c1',
+        limit: 5,
+        order: 'desc',
+      });
+      expect(result.cursor).toBe('more');
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]?.state).toBe(state);
+      expect(result.items[0]?.submittedAt).toBeUndefined();
+    },
+  );
+
+  it('marks a taken-down course', async () => {
+    byStatusPage([
+      aStoredCourse({
+        status: 'archived',
+        takedown: { at: 'x', byName: 'a', reason: 'r' },
+      }),
+    ]);
+    const { items } = await callAs().list({ state: 'taken_down' });
+    expect(items[0]?.takenDown).toBe(true);
+  });
+
+  it('omits a course with no instructor profile from its names', async () => {
+    byStatusPage([aStoredCourse({ status: 'published' })]);
+    instructorProfileGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({ data: [], unprocessed: [] }),
+    });
+    const { items } = await callAs().list({ state: 'published' });
+    expect(items[0]?.instructorNames).toEqual([]);
+  });
+
+  it.each([
+    ['queue', 'in_review'],
+    ['status index', 'published'],
+  ] as const)(
+    'refuses a malformed cursor on the %s as BAD_REQUEST',
+    async (_, state) => {
+      const failing = {
+        go: vi
+          .fn()
+          .mockRejectedValue(
+            Object.assign(new Error('bad'), { isElectroError: true }),
+          ),
+      };
+      queueQueryPrimary.mockReturnValue(failing);
+      courseQueryByStatus.mockReturnValue({ where: () => failing });
+
+      await expect(
+        callAs().list({ state, cursor: 'garbage' }),
+      ).rejects.toMatchObject({
+        code: 'BAD_REQUEST',
+        message: 'Invalid cursor',
+      });
+    },
+  );
+
+  it('does not hide a failure when no cursor was given', async () => {
+    queueQueryPrimary.mockReturnValue({
+      go: vi.fn().mockRejectedValue(new Error('boom')),
+    });
+    await expect(callAs().list({ state: 'in_review' })).rejects.toMatchObject({
+      code: 'INTERNAL_SERVER_ERROR',
+    });
+  });
+
+  it('refuses an empty cursor', async () => {
+    await expect(
+      callAs().list({ state: 'draft', cursor: '' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+});
+
+describe('course.queueSummary', () => {
+  it('counts the queue and gives the oldest submission', async () => {
+    queueQueryPrimary.mockReturnValue(
+      resolves([
+        { courseId: ID_1, submittedAt: '2026-11-10T00:00:00.000Z' },
+        { courseId: ID_2, submittedAt: '2026-11-11T00:00:00.000Z' },
+      ]),
+    );
+    expect(await callAs().queueSummary()).toEqual({
+      waiting: 2,
+      oldestSubmittedAt: '2026-11-10T00:00:00.000Z',
+    });
+  });
+
+  it('is zero and null for an empty queue', async () => {
+    queueQueryPrimary.mockReturnValue(resolves([]));
+    expect(await callAs().queueSummary()).toEqual({
+      waiting: 0,
+      oldestSubmittedAt: null,
+    });
+  });
+});
+
+describe('course.get', () => {
+  const events = [
+    {
+      eventId: 'e2',
+      type: 'taken_down',
+      occurredAt: '2026-11-20T00:00:00.000Z',
+      actorId: 'admin-9',
+      actorName: 'Ada Admin',
+      actorRole: 'admin',
+      message: 'Plagiarised',
+    },
+    {
+      eventId: 'e1',
+      type: 'published',
+      occurredAt: '2026-11-05T00:00:00.000Z',
+      actorId: 'system',
+      actorName: 'System',
+      actorRole: 'system',
+    },
+  ];
+
+  it('gives the summary, visible counts, history and takedown', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({
+          status: 'archived',
+          takedown: {
+            at: '2026-11-20T00:00:00.000Z',
+            byUserId: 'admin-9',
+            byName: 'Ada Admin',
+            reason: 'Plagiarised',
+            priorStatus: 'published',
+          },
+        }),
+      ),
+    );
+    eventQueryPrimary.mockReturnValue(resolves(events));
+    curriculumGo.mockResolvedValue({
+      data: {
+        module: [
+          { moduleId: 'm1', visibility: 'visible' },
+          { moduleId: 'm2', visibility: 'hidden' },
+        ],
+        lesson: [
+          { moduleId: 'm1', lessonId: 'l1', visibility: 'visible' },
+          { moduleId: 'm2', lessonId: 'l2', visibility: 'visible' },
+        ],
+        contentItem: [
+          {
+            moduleId: 'm1',
+            lessonId: 'l1',
+            contentItemId: 'c1',
+            visibility: 'visible',
+          },
+          {
+            moduleId: 'm1',
+            lessonId: 'l1',
+            contentItemId: 'c2',
+            visibility: 'hidden',
+          },
+          {
+            moduleId: 'm2',
+            lessonId: 'l2',
+            contentItemId: 'c3',
+            visibility: 'visible',
+          },
+        ],
+      },
+    });
+
+    const result = await callAs().get({ courseId: ID_1 });
+
+    expect(eventQueryPrimary).toHaveBeenCalledWith({ courseId: ID_1 });
+    expect(result).toEqual({
+      courseId: ID_1,
+      title: 'Course 1',
+      state: 'taken_down',
+      takenDown: true,
+      instructorNames: ['Tess Teacher'],
+      priceAmount: 1500,
+      currency: 'usd',
+      updatedAt: '2026-11-02T00:00:00.000Z',
+      description: 'About it',
+      moduleCount: 1,
+      lessonCount: 1,
+      itemCount: 1,
+      takedown: {
+        at: '2026-11-20T00:00:00.000Z',
+        byName: 'Ada Admin',
+        reason: 'Plagiarised',
+      },
+      history: [
+        {
+          eventId: 'e2',
+          type: 'taken_down',
+          occurredAt: '2026-11-20T00:00:00.000Z',
+          actorName: 'Ada Admin',
+          actorRole: 'admin',
+          message: 'Plagiarised',
+        },
+        {
+          eventId: 'e1',
+          type: 'published',
+          occurredAt: '2026-11-05T00:00:00.000Z',
+          actorName: 'System',
+          actorRole: 'system',
+        },
+      ],
+      teachesCourse: false,
+    });
+  });
+
+  it('reads the history newest first and in full', async () => {
+    courseGet.mockReturnValue(resolves(aStoredCourse()));
+    const go = vi.fn().mockResolvedValue({ data: [] });
+    eventQueryPrimary.mockReturnValue({ go });
+    await callAs().get({ courseId: ID_1 });
+    expect(go).toHaveBeenCalledWith({ pages: 'all', order: 'desc' });
+  });
+
+  it('says whether the caller teaches the course', async () => {
+    courseGet.mockReturnValue(resolves(aStoredCourse()));
+    expect(
+      (await callAs(['admin'], 'teacher-1').get({ courseId: ID_1 }))
+        .teachesCourse,
+    ).toBe(true);
+    expect(
+      (await callAs(['admin'], 'admin-1').get({ courseId: ID_1 }))
+        .teachesCourse,
+    ).toBe(false);
+  });
+
+  it('shows the waiting course with its submission time', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({ submittedForReviewAt: '2026-11-10T00:00:00.000Z' }),
+      ),
+    );
+    const result = await callAs().get({ courseId: ID_1 });
+    expect(result.state).toBe('in_review');
+    expect(result.submittedAt).toBe('2026-11-10T00:00:00.000Z');
+    expect(result.takenDown).toBe(false);
+  });
+
+  it('is NOT_FOUND for an unknown course and BAD_REQUEST for a bad ID', async () => {
+    courseGet.mockReturnValue(resolves(null));
+    await expect(callAs().get({ courseId: ID_1 })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      callAs().get({ courseId: 'not-a-uuid' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+});
+
+describe('course.approve', () => {
+  beforeEach(() => {
+    userGet.mockReturnValue(resolves(null));
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({
+          status: 'published',
+          publishedAt: '2026-11-12T00:00:00.000Z',
+        }),
+      ),
+    );
+  });
+
+  it('approves as the calling admin, by their name, and returns the course', async () => {
+    approveCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+    userGet.mockReturnValue(
+      resolves({ userId: 'admin-1', givenName: 'Ada', familyName: 'Admin' }),
+    );
+
+    const result = await callAs().approve({ courseId: ID_1 });
+
+    expect(userGet).toHaveBeenCalledWith({ userId: 'admin-1' });
+    expect(approveCourse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        courseId: ID_1,
+        actor: { id: 'admin-1', name: 'Ada Admin', role: 'admin' },
+      }),
+    );
+    expect(result.state).toBe('published');
+    expect(result.courseId).toBe(ID_1);
+  });
+
+  it('names the admin by their ID when they have no user record', async () => {
+    approveCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+    userGet.mockReturnValue(resolves(null));
+
+    await callAs().approve({ courseId: ID_1 });
+
+    expect(approveCourse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: { id: 'admin-1', name: 'admin-1', role: 'admin' },
+      }),
+    );
+  });
+
+  it.each([
+    ['not_found', 'NOT_FOUND', undefined],
+    ['teaches_course', 'FORBIDDEN', "You can't review a course you teach"],
+    ['wrong_state', 'CONFLICT', 'The course is no longer waiting for review'],
+    [
+      'already_decided',
+      'CONFLICT',
+      'The course is no longer waiting for review',
+    ],
+    [
+      'no_visible_content',
+      'PRECONDITION_FAILED',
+      'Add at least one visible content item before publishing the course',
+    ],
+    ['content_changed', 'CONFLICT', undefined],
+  ] as const)('refuses %s as %s', async (outcome, code, message) => {
+    approveCourse.mockResolvedValue({ outcome });
+    await expect(callAs().approve({ courseId: ID_1 })).rejects.toMatchObject({
+      code,
+      ...(message && { message }),
+    });
+  });
+
+  it('refuses a bad course ID', async () => {
+    await expect(callAs().approve({ courseId: 'x' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    expect(approveCourse).not.toHaveBeenCalled();
+  });
+});
+
+describe('access', () => {
+  it.each([
+    ['an instructor who is not an admin', ['instructor']],
+    ['a user in no group', []],
+  ])('refuses %s', async (_, groups) => {
+    const caller = callAs(groups);
+    await expect(caller.list({ state: 'draft' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(caller.queueSummary()).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(caller.get({ courseId: ID_1 })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(caller.approve({ courseId: ID_1 })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    expect(approveCourse).not.toHaveBeenCalled();
+  });
+
+  it('refuses an anonymous caller', async () => {
+    await expect(
+      callAs(null).approve({ courseId: ID_1 }),
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+});

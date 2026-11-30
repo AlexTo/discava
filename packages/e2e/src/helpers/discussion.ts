@@ -4,7 +4,12 @@
  */
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { type ApiUser, apiUser, createPublishedCourseViaApi } from './api.js';
+import {
+  type ApiUser,
+  apiUser,
+  createPublishedCourseViaApi,
+  publishThroughReview,
+} from './api.js';
 
 // A UUID v7 minted now, the id the discussion API wants for a new post: its
 // first 48 bits are the milliseconds, which the API checks are recent.
@@ -70,7 +75,7 @@ export const createTwoLessonCourse = async (title: string) => {
     });
     lessonIds.push(lessonId);
   }
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
   return { instructor, courseId, moduleId, lessonIds };
 };
 

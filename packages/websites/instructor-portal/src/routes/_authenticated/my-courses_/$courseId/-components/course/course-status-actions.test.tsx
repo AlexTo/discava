@@ -19,37 +19,144 @@ const course = (status: string) => ({
   updatedAt: '2024-01-01T00:00:00.000Z',
 });
 
+type State = 'draft' | 'in_review' | 'published' | 'taken_down' | 'archived';
+
 const renderActions = (
-  status: 'draft' | 'published' | 'archived',
+  state: State | 'draft_review_required',
   handlers = {},
+  submittedAt?: string,
 ) =>
   renderWithInstructorApi(
     <CourseStatusActions
       courseId={COURSE_ID}
       title="Intro to DynamoDB"
-      status={status}
+      review={{
+        state: state === 'draft_review_required' ? 'draft' : state,
+        required: state === 'draft_review_required' || state === 'taken_down',
+        submittedAt,
+      }}
     />,
     { handlers },
   );
 
 describe('CourseStatusActions', () => {
   it.each([
-    ['draft', true, false],
-    ['published', false, false],
-    ['archived', false, true],
+    ['draft', true, false, false],
+    ['draft_review_required', false, true, false],
+    ['in_review', false, false, false],
+    ['published', false, false, false],
+    ['taken_down', false, true, false],
+    ['archived', false, false, true],
   ] as const)(
-    'for a %s course shows Publish: %s, Restore: %s',
-    (status, publish, restore) => {
-      renderActions(status);
+    'for a %s course shows Publish: %s, Submit for review: %s, Restore: %s',
+    (state, publish, submit, restore) => {
+      renderActions(state);
 
       expect(screen.queryByRole('button', { name: 'Publish' }) !== null).toBe(
         publish,
       );
+      expect(
+        screen.queryByRole('button', { name: 'Submit for review' }) !== null,
+      ).toBe(submit);
       expect(screen.queryByRole('button', { name: 'Restore' }) !== null).toBe(
         restore,
       );
     },
   );
+
+  it('says since when a course has been waiting for review', () => {
+    renderActions('in_review', {}, '2026-11-20T10:00:00.000Z');
+
+    expect(screen.getByText(/^Waiting for review since /)).toHaveTextContent(
+      /2026/,
+    );
+  });
+
+  describe('Submit for review', () => {
+    it('explains the review, and Cancel submits nothing', async () => {
+      const { calls, user } = renderActions('draft_review_required');
+
+      await user.click(
+        screen.getByRole('button', { name: 'Submit for review' }),
+      );
+      expect(screen.getByRole('alertdialog')).toHaveTextContent(
+        'An administrator checks your course before learners can see it. You can keep editing while you wait.',
+      );
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(calls).toEqual([]);
+    });
+
+    it('submits on confirm, closes, and refreshes the course view', async () => {
+      const { calls, queryClient, optionsProxy, user } = renderActions(
+        'draft_review_required',
+        { 'course.submitForReview': () => ({}) },
+      );
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+      await user.click(
+        screen.getByRole('button', { name: 'Submit for review' }),
+      );
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Submit for review',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(calls).toEqual([
+        { path: 'course.submitForReview', input: { courseId: COURSE_ID } },
+      ]);
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: optionsProxy.course.view.queryKey({ courseId: COURSE_ID }),
+      });
+    });
+
+    it("hands focus to the course's heading once submitted, as the trigger goes", async () => {
+      const heading = document.createElement('h1');
+      heading.tabIndex = -1;
+      document.body.append(heading);
+      const { user } = renderActions('draft_review_required', {
+        'course.submitForReview': () => ({}),
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: 'Submit for review' }),
+      );
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Submit for review',
+        }),
+      );
+
+      await waitFor(() => expect(heading).toHaveFocus());
+      heading.remove();
+    });
+
+    it('shows a refusal inside the dialog, which stays open', async () => {
+      const { user } = renderActions('draft_review_required', {
+        'course.submitForReview': () => {
+          throw new ApiError('PRECONDITION_FAILED', 'Add a lesson first');
+        },
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: 'Submit for review' }),
+      );
+      await user.click(
+        screen.getAllByRole('button', { name: 'Submit for review' }).at(-1)!,
+      );
+
+      const dialog = screen.getByRole('alertdialog');
+      await waitFor(() =>
+        expect(dialog).toHaveTextContent("Couldn't submit the course"),
+      );
+      expect(dialog).toHaveTextContent('Add a lesson first');
+    });
+  });
 
   describe('Publish', () => {
     it('explains what publishing means, and Cancel publishes nothing', async () => {
