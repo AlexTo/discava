@@ -80,7 +80,8 @@ export function Unavailable({
   }
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-24 text-center lg:px-8">
-      {code === 'NOT_FOUND' ? (
+      {/* An over-long course id is refused with BAD_REQUEST: it can't exist. */}
+      {code === 'NOT_FOUND' || code === 'BAD_REQUEST' ? (
         <>
           <Search className="mx-auto size-8 text-muted-foreground" />
           <h1 className="text-balance mt-4 text-xl font-semibold">
