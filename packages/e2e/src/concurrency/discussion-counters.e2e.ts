@@ -10,7 +10,7 @@ import {
   readThread,
   reply,
 } from '../helpers/discussion.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Replies, votes and reports from several students at the same moment, with

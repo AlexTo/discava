@@ -12,7 +12,7 @@ import {
 } from '../helpers/instructor-portal.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 
 // A list's filter, a page's tab and a report's period are in the address, so a

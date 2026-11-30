@@ -72,6 +72,23 @@ export interface RestApiProps<
    */
   readonly enableWaf?: boolean;
   /**
+   * Rules appended to the Web ACL after the managed rule groups. Only used
+   * when `enableWaf` is `true`.
+   *
+   * @default none
+   */
+  readonly extraWafRules?: readonly CfnWebACL.RuleProperty[];
+  /**
+   * Bodies the Web ACL's rules may return, by key (see a rule's
+   * `customResponse.customResponseBodyKey`).
+   *
+   * @default none
+   */
+  readonly wafCustomResponseBodies?: Record<
+    string,
+    CfnWebACL.CustomResponseBodyProperty
+  >;
+  /**
    * Default throttling limits applied to all methods on the API's default stage.
    *
    * @default { rateLimit: 10000, burstLimit: 5000 }
@@ -131,6 +148,8 @@ export class RestApi<
       operations,
       integrations,
       enableWaf = true,
+      extraWafRules = [],
+      wafCustomResponseBodies,
       throttle = { rateLimit: 10000, burstLimit: 5000 },
       enableKmsEncryption = true,
       enableKeyRotation = true,
@@ -219,6 +238,7 @@ export class RestApi<
       this.webAcl = new CfnWebACL(this, 'WebAcl', {
         defaultAction: { allow: {} },
         scope: 'REGIONAL',
+        customResponseBodies: wafCustomResponseBodies,
         visibilityConfig: {
           cloudWatchMetricsEnabled: true,
           metricName: `${apiName}WebAcl`,
@@ -268,6 +288,7 @@ export class RestApi<
               none: {},
             },
           },
+          ...extraWafRules,
         ],
       });
 

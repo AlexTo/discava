@@ -21,6 +21,12 @@ import {
   revokeCertificate,
 } from './procedures/certificate.js';
 import {
+  approve as approveCourse,
+  getCourse,
+  listCourses,
+  queueSummary,
+} from './procedures/course.js';
+import {
   connectPayment,
   disconnectPayment,
   paymentStatus,
@@ -50,6 +56,12 @@ export const appRouter = router({
     get: getCertificate,
     revoke: revokeCertificate,
     restore: restoreCertificate,
+  }),
+  course: router({
+    list: listCourses,
+    get: getCourse,
+    queueSummary,
+    approve: approveCourse,
   }),
   payment: router({
     status: paymentStatus,

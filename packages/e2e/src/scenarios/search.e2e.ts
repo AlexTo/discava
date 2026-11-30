@@ -12,7 +12,7 @@ import {
   searchWithSiteSearch,
   suggestInSiteSearch,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Publish -> searchable -> archive -> gone (#267): course.publicSearch is

@@ -24,7 +24,7 @@ import { BookOpen, CirclePlus } from 'lucide-react';
 import { useAuth } from 'react-oidc-context';
 import { useCoreApi, useInstructorApi } from '../../api';
 import { CreateCourseDialog } from '../../components/create-course-dialog';
-import { type CourseStatus, courseStatusStyles } from '../../lib/course-status';
+import { courseStatusStyles, reviewStateLabels } from '../../lib/course-status';
 
 export const Route = createFileRoute('/_authenticated/')({
   component: RouteComponent,
@@ -32,12 +32,6 @@ export const Route = createFileRoute('/_authenticated/')({
 
 const HOME_COURSE_LIMIT = 6;
 const HOME_QUEUE_LIMIT = 10;
-
-const courseStatusLabels: Record<string, CourseStatus> = {
-  draft: 'Draft',
-  published: 'Published',
-  archived: 'Archived',
-};
 
 function RouteComponent() {
   usePageTitle('Home');
@@ -202,7 +196,7 @@ function RouteComponent() {
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {activeCourses.slice(0, HOME_COURSE_LIMIT).map((course) => {
               const imageUrl = publicMediaUrl(course.imageKey);
-              const status = courseStatusLabels[course.status] ?? 'Draft';
+              const status = reviewStateLabels[course.reviewState];
               return (
                 <Link
                   key={course.courseId}

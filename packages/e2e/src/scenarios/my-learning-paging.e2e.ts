@@ -6,13 +6,14 @@ import {
   accessTokenForClaims,
   apiClients,
   apiUser,
+  publishThroughReview,
   textBody,
 } from '../helpers/api.js';
 import { localSubFor } from '../helpers/notification.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { expectAfterReloads } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 import { expectNoSidewaysScroll, PHONE } from '../helpers/viewport.js';
 
@@ -41,7 +42,7 @@ const createOneLessonCourse = async (
     title: 'Only reading',
     body: textBody('Only reading'),
   });
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
   return { courseId, moduleId, lessonId, contentItemId };
 };
 

@@ -246,6 +246,10 @@ export {
   setCourseCaptionLanguages,
 } from './helpers/course-catalogue.js';
 export {
+  refreshInstructorCourseUpdatedAt,
+  refreshInstructorCourseUpdatedAtWrites,
+} from './helpers/course-instructor.js';
+export {
   type CourseLandingSet,
   courseLandingWrites,
   LANDING_ITEM_MAX_LENGTH,
@@ -272,6 +276,32 @@ export {
   matchesCourseOutlineStreamFilters,
   type ParsedStreamRecord,
 } from './helpers/course-outline-stream.js';
+export {
+  approveCourse,
+  COURSE_REVIEW_MESSAGE_MAX,
+  type CourseReviewActor,
+  type CourseReviewInput,
+  type CourseReviewMessageInput,
+  type CourseReviewOutcome,
+  type CourseReviewState,
+  courseReviewState,
+  PUBLISH_COURSE_INDEX,
+  PUBLISH_WITNESS_INDEXES,
+  type PublishCourseInput,
+  type PublishCourseOutcome,
+  type PublishCourseWritesInput,
+  publishCourse,
+  publishCourseWrites,
+  publishFailure,
+  recordPublishedEvent,
+  requestCourseChanges,
+  restoreTakenDownCourse,
+  SYSTEM_ACTOR,
+  submitCourseForReview,
+  systemPublishedEvent,
+  takeDownCourse,
+  withdrawCourseFromReview,
+} from './helpers/course-review.js';
 export {
   CURRICULUM_ENTITIES,
   filterEffectivelyVisible,

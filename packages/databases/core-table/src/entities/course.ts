@@ -56,6 +56,30 @@ export const createCourseEntity = async () =>
         publishedAt: {
           type: 'string',
         },
+        // Set while the course waits for an administrator's review: on a
+        // draft, or on an archived course that was taken down and is
+        // resubmitted. Absent otherwise. Written only by helpers/course-review.ts,
+        // which removes it in every transition out of the waiting state.
+        submittedForReviewAt: {
+          type: 'string',
+        },
+        // Set while an administrator has the course taken down (it is
+        // archived, so learners see it as archived). `priorStatus` is the
+        // status the course had then, which a restore returns it to. Written
+        // only by helpers/course-review.ts.
+        takedown: {
+          type: 'map',
+          properties: {
+            at: { type: 'string', required: true },
+            byUserId: { type: 'string', required: true },
+            byName: { type: 'string', required: true },
+            reason: { type: 'string', required: true },
+            priorStatus: {
+              type: ['published', 'archived'] as const,
+              required: true,
+            },
+          },
+        },
         // The last `order` handed to one of its modules. Adding or restoring
         // one claims the next in the same transaction, conditioned on this,
         // so two added at once can't share an `order` (#71). Absent until the

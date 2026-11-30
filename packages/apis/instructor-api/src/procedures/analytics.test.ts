@@ -58,10 +58,15 @@ const router = t.router({
 const callAs = (sub = 'instructor-1', groups = ['instructor']) =>
   callerFor(router, { sub, groups });
 
-const course = (courseId: string, status = 'published') => ({
+const course = (
+  courseId: string,
+  status = 'published',
+  extra: Record<string, unknown> = {},
+) => ({
   courseId,
   title: `Course ${courseId}`,
   status,
+  ...extra,
 });
 
 // Who teaches what: course-1 by instructor-1 and co-instructor-1; instructor-2
@@ -240,6 +245,31 @@ describe('analytics.courseSummaries', () => {
     });
   });
 
+  it.each([
+    ['draft', {}, 'draft'],
+    [
+      'draft',
+      { submittedForReviewAt: '2026-11-20T00:00:00.000Z' },
+      'in_review',
+    ],
+    ['published', {}, 'published'],
+    ['archived', {}, 'archived'],
+    ['archived', { takedown: { reason: 'secret reason' } }, 'taken_down'],
+  ])(
+    'gives the review state of a %s course with %j: %s, and nothing else about the review',
+    async (status, extra, expected) => {
+      memberships('c1');
+      courses(course('c1', status, extra));
+      figures({ courseId: 'c1' });
+
+      const [summary] = await callAs().courseSummaries();
+
+      expect(summary.reviewState).toBe(expected);
+      expect(JSON.stringify(summary)).not.toContain('secret reason');
+      expect(summary).not.toHaveProperty('takedown');
+    },
+  );
+
   it('shows no one else’s course', async () => {
     memberships('course-1');
     courses(course('course-1'));
@@ -288,6 +318,7 @@ describe('analytics.courseSummaries', () => {
       courseId: 'c1',
       title: 'Course c1',
       status: 'published',
+      reviewState: 'published',
       enrolments: 12,
       activeThisWeek: 5,
       completionRate: 30,
@@ -401,6 +432,7 @@ describe('analytics.courseSummaries', () => {
       'completionRate',
       'courseId',
       'enrolments',
+      'reviewState',
       'status',
       'title',
       'updatedAt',

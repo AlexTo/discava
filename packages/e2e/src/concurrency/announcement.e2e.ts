@@ -13,7 +13,7 @@ import {
   createPublishedCourseViaApi,
 } from '../helpers/api.js';
 import { waitForQueuesToDrain } from '../helpers/router.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // An announcement is posted once however many identical requests arrive at

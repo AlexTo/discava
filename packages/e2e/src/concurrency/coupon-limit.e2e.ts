@@ -11,7 +11,7 @@ import {
   newStudent,
 } from '../helpers/coupon.js';
 import { ordersFor } from '../helpers/payment.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 
 // A code's limit under requests fired at the same moment (#71): the claim is
 // one conditional write, so the count never passes the limit.

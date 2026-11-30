@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { type ApiUser, apiUser, createPublishedCourseViaApi } from './api.js';
-import { expect } from './table-invariants.js';
+import { expect } from './test.js';
 import { uniqueName } from './users.js';
 
 // Setting up and waiting on course reviews for the review scenarios (#279),

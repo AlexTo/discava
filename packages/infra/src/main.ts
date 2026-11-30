@@ -33,6 +33,7 @@ for (const stageName of listStageNames(PROJECT_PATH)) {
     ...config?.infra,
     payouts: config?.payouts,
     captionTranslation: config?.captionTranslation,
+    courseReview: config?.courseReview,
   });
 }
 

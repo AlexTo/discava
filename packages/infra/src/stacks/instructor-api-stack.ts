@@ -16,12 +16,14 @@ import {
 } from '@discava/common-constructs';
 import type {
   CaptionTranslationSettings,
+  CourseReviewSettings,
   InstructorApiComponentConfig,
 } from '@discava/common-infra-config';
 import { localPortalOrigins } from '@discava/common-infra-config/local-portals';
 import { Stack, StackProps } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { captionTranslationSetting } from './caption-translation-settings.js';
+import { courseReviewSetting } from './course-review-settings.js';
 import type { MediaPipelineStack } from './media-pipeline-stack.js';
 import { privilegedHandler, trpcApiProps } from './trpc-api-props.js';
 
@@ -62,6 +64,8 @@ export interface InstructorApiStackProps extends StackProps {
   readonly instructorPortal: InstructorPortal;
   /** The stage's caption translation settings. @default translation on, up to nine languages a course */
   readonly captionTranslation?: CaptionTranslationSettings;
+  /** The stage's course review settings. @default review required */
+  readonly courseReview?: CourseReviewSettings;
 }
 
 /**
@@ -88,6 +92,7 @@ export class InstructorApiStack extends Stack {
       stripeSecrets,
       instructorPortal,
       captionTranslation,
+      courseReview,
       ...props
     }: InstructorApiStackProps,
   ) {
@@ -131,6 +136,15 @@ export class InstructorApiStack extends Stack {
         captionTranslationSetting(captionTranslation),
       );
     }
+
+    // course.publish and course.submitForReview decide between publishing and
+    // review from the stage setting; both are on the shared router function.
+    addSetting(
+      this.integrations['course.captionLanguages'].handler,
+      'courseReview',
+      'Settings',
+      courseReviewSetting(courseReview),
+    );
 
     this.bindMediaSettings(
       lessonMediaBucket,

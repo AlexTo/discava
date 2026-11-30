@@ -415,3 +415,90 @@ describe('CoursePage', () => {
     });
   });
 });
+
+describe('CoursePage as a reviewer', () => {
+  const unpublished = {
+    ...course,
+    status: 'in_review',
+    priceAmount: 4900,
+    priceCurrency: 'USD',
+    preview: { durationSeconds: 75 },
+  };
+  const OWN_READS = [
+    'course.myEnrolment',
+    'payment.myOrder',
+    'review.mine',
+    'course.publicView',
+    'course.previewVideoUrl',
+  ];
+  const admin = {
+    user: {
+      access_token: 'test-token',
+      profile: { sub: 'admin-1', 'cognito:groups': ['admin'] },
+    },
+  } as never;
+  const renderReviewer = (viewer: 'reviewer' | 'learner' = 'reviewer') =>
+    renderWithCoreApi(<CoursePage courseId="course-1" />, {
+      auth: admin,
+      handlers: {
+        'course.view': () => ({ ...course, viewer }),
+        'course.reviewLanding': () => unpublished,
+        'course.publicView': () => course,
+        'course.reviewPreviewVideoUrl': () => ({
+          url: 'https://media.test/preview.m3u8',
+          withCredentials: true,
+        }),
+      },
+    });
+
+  it('shows the banner, the price and Start reviewing in place of Enrol or Buy', async () => {
+    const { calls } = renderReviewer();
+
+    expect(
+      await screen.findByText(
+        "You're reviewing this course as an administrator. Nothing you do here is saved.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('$49.00')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Start reviewing' }),
+    ).toHaveAttribute('href', '/learn/course-1/start');
+    expect(screen.queryByRole('button', { name: /Enrol|Buy/ })).toBeNull();
+    expect(screen.queryByText(/Sign in to/)).toBeNull();
+    const paths = calls.map((call) => call.path);
+    for (const path of OWN_READS) {
+      expect(paths).not.toContain(path);
+    }
+  });
+
+  it('plays the preview through the reviewer’s signing procedure', async () => {
+    const { calls, user } = renderReviewer();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Play preview' }),
+    );
+
+    expect(await screen.findByTestId('player')).toHaveTextContent(
+      'https://media.test/preview.m3u8',
+    );
+    expect(calls.map((call) => call.path)).not.toContain(
+      'course.previewVideoUrl',
+    );
+  });
+
+  it('shows the public page, with Enrol, to an administrator who is a learner', async () => {
+    renderReviewer('learner');
+
+    expect(
+      await screen.findByRole('button', { name: 'Enrol now' }),
+    ).toBeEnabled();
+    expect(screen.queryByText(/You're reviewing/)).toBeNull();
+  });
+
+  it('asks nobody but an administrator who is looking', async () => {
+    const { calls } = renderPage();
+
+    await screen.findByRole('heading', { level: 1, name: 'Linear Algebra' });
+    expect(calls.map((call) => call.path)).not.toContain('course.view');
+  });
+});

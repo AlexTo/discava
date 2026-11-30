@@ -27,6 +27,8 @@ const ENV_KEYS = [
   'DISCAVA_TEST_STAGE_INFRA_CORE_API_THROTTLE_RATE_LIMIT',
   'DISCAVA_TEST_STAGE_INFRA_CORE_API_PUBLIC_SUGGEST_THROTTLE_RATE_LIMIT',
   'DISCAVA_TEST_STAGE_INFRA_CORE_API_LOG_LEVEL',
+  'DISCAVA_TEST_STAGE_INFRA_CORE_API_PUBLIC_RATE_LIMIT_PER_IP',
+  'DISCAVA_TEST_STAGE_INFRA_CORE_API_RATE_LIMIT_MODE',
   'DISCAVA_TEST_STAGE_INFRA_INSTRUCTOR_API_RESERVED_CONCURRENCY',
   'DISCAVA_TEST_STAGE_INFRA_CORE_TABLE_MAX_READ_REQUEST_UNITS',
   'DISCAVA_TEST_STAGE_INFRA_IDENTITY_ENABLE_SELF_SIGN_UP',
@@ -38,6 +40,7 @@ const ENV_KEYS = [
   'DISCAVA_TEST_STAGE_INFRA_PAYMENTS_ENABLE_WAF',
   'DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_ENABLED',
   'DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_MAX_LANGUAGES_PER_COURSE',
+  'DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED',
 ];
 
 afterEach(() => {
@@ -45,6 +48,27 @@ afterEach(() => {
 });
 
 describe('applyEnvOverrides', () => {
+  it('overrides the course review setting', () => {
+    process.env.DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED = 'false';
+
+    expect(
+      applyEnvOverrides(STAGE, { courseReview: { required: true } })
+        .courseReview,
+    ).toEqual({ required: false });
+  });
+
+  it('rejects a course review value that is not a boolean', () => {
+    process.env.DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED = 'yes';
+
+    expect(() => applyEnvOverrides(STAGE, {})).toThrow(
+      /DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED/,
+    );
+  });
+
+  it('leaves courseReview unset without overrides', () => {
+    expect(applyEnvOverrides(STAGE, {}).courseReview).toBeUndefined();
+  });
+
   it('overrides the caption translation settings', () => {
     process.env.DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_ENABLED = 'false';
     process.env.DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_MAX_LANGUAGES_PER_COURSE =
@@ -190,6 +214,11 @@ describe('applyEnvOverrides', () => {
       'lots',
     ],
     [
+      'an unknown rate limit mode',
+      'DISCAVA_TEST_STAGE_INFRA_CORE_API_RATE_LIMIT_MODE',
+      'maybe',
+    ],
+    [
       'an unknown log level',
       'DISCAVA_TEST_STAGE_INFRA_CORE_API_LOG_LEVEL',
       'verbose',
@@ -198,6 +227,16 @@ describe('applyEnvOverrides', () => {
     process.env[key] = value;
 
     expect(() => applyEnvOverrides(STAGE, {})).toThrow(new RegExp(key));
+  });
+
+  it('overrides the per-IP rate limit settings', () => {
+    process.env.DISCAVA_TEST_STAGE_INFRA_CORE_API_PUBLIC_RATE_LIMIT_PER_IP =
+      '10';
+    process.env.DISCAVA_TEST_STAGE_INFRA_CORE_API_RATE_LIMIT_MODE = 'block';
+
+    expect(applyEnvOverrides(STAGE, {})).toEqual({
+      infra: { coreApi: { publicRateLimitPerIp: 10, rateLimitMode: 'block' } },
+    });
   });
 
   it('overrides a string[] field as a comma-separated, trimmed list', () => {

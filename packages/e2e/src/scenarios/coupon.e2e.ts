@@ -16,7 +16,7 @@ import {
 } from '../helpers/coupon.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { openCourse } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // The learner flow end to end on the local stack alone, with no Stripe: an

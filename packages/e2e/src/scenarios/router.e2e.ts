@@ -5,7 +5,7 @@
 import { STREAM_FEATURES } from '@discava/core-table';
 import { apiUser, createPublishedCourseViaApi } from '../helpers/api.js';
 import { routerQueues, waitForQueuesToDrain } from '../helpers/router.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Both stream features run through the router and their own queues locally,

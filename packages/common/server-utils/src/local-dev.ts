@@ -238,6 +238,9 @@ export const LOCAL_CAPTION_TRANSLATION = {
   maxLanguagesPerCourse: 9,
 };
 
+/** The course review setting in local dev, where there is no deploy-time setting: review required, so local dev and e2e run the production flow. */
+export const LOCAL_COURSE_REVIEW = { required: true };
+
 /** The unsubscribe-token secret in local dev, where there is no Secrets Manager. */
 export const LOCAL_UNSUBSCRIBE_SECRET = 'local-dev-unsubscribe-secret';
 

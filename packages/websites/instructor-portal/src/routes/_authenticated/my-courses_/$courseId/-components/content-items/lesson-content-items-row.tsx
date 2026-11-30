@@ -433,6 +433,7 @@ export function LessonContentItemsRow({
         renderItem={(item, _index, row) => (
           <div
             ref={row?.ref}
+            data-content-row=""
             className={cn(
               ROW_CLASS,
               row?.isDragging && 'relative z-10 bg-background shadow-md',

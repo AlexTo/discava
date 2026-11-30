@@ -4,6 +4,7 @@
  */
 import { resolveIndexName } from '@discava/search';
 import { TRPCError } from '@trpc/server';
+import { requireLearnerOrReviewer } from '../helpers/course-access.js';
 import { watchableVideos } from '../helpers/transcript-access.js';
 import { buildTranscriptSearchRequest } from '../helpers/transcript-query.js';
 import { transcriptSnippet } from '../helpers/transcript-snippet.js';
@@ -12,7 +13,7 @@ import {
   TranscriptSearchInputSchema,
   TranscriptSearchOutputSchema,
 } from '../schema/index.js';
-import { getEnrolment, requireEnrolment } from './enrolment.js';
+import { getEnrolment } from './enrolment.js';
 import { mapSearchError } from './search.js';
 
 // As the course search's: a cold collection must answer with a retriable
@@ -57,7 +58,7 @@ export const searchTranscripts = courseSearchProcedure
     if (!course) {
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
-    requireEnrolment(course, enrolment);
+    requireLearnerOrReviewer(course, enrolment, ctx.user!);
 
     const videos = watchableVideos({
       modules: data.module,

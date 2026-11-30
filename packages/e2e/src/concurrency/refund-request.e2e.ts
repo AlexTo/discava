@@ -17,7 +17,7 @@ import {
   refundSession,
   sessionRefunds,
 } from '../helpers/stripe-stand-in.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // A student's refund request and an operator's refund can arrive together,

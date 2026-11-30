@@ -38,6 +38,7 @@ const course = {
   courseId: 'course-1',
   title: 'Linear Algebra',
   status: 'published',
+  viewer: 'learner',
   createdAt: AT,
   updatedAt: AT,
   modules: [

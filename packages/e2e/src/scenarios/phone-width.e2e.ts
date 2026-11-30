@@ -9,8 +9,10 @@ import {
   connectLocalPayments,
   connectLocalStripe,
   createCaptionedVideoViaApi,
+  createDraftCourseViaApi,
   createLongTitledCourseViaApi,
   createPublishedCourseViaApi,
+  publishThroughReview,
   textBody,
 } from '../helpers/api.js';
 import {
@@ -42,7 +44,7 @@ import {
   openCourse,
   searchTranscripts,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 import {
   openVideoQuestions,
@@ -403,9 +405,7 @@ test('transcript search results fit a phone, even for a 70-character word', asyn
     uploadId: target.uploadId,
     language: 'en-US',
   });
-  await instructor.instructor.course.publish.mutate({
-    courseId: video.courseId,
-  });
+  await publishThroughReview(instructor, video.courseId);
 
   await openCourse(page, title);
   await enrol(page, newUser('Pia', ['student']));
@@ -716,7 +716,7 @@ test('the course editor fits a phone', async ({ page }) => {
       });
     }
   }
-  await api.course.publish.mutate({ courseId });
+  await publishThroughReview(instructor, courseId);
   const archived = [
     await api.lesson.create.mutate({
       courseId,
@@ -1368,9 +1368,7 @@ test('the video questions panel on the dashboard fits a phone', async ({
       atSeconds: 1,
     },
   ]);
-  await instructor.instructor.course.publish.mutate({
-    courseId: video.courseId,
-  });
+  await publishThroughReview(instructor, video.courseId);
   // The panel shows once someone is enrolled.
   const student = await apiUser('Sam', ['student']);
   await student.core.course.enrol.mutate({ courseId: video.courseId });
@@ -1400,5 +1398,57 @@ test('the video questions panel on the dashboard fits a phone', async ({
     await expect(region).toBeFocused();
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'dashboard video questions at phone width');
+  });
+});
+
+test('the admin course review screens and the reviewer banner fit a phone', async ({
+  page,
+}) => {
+  const title = `${uniqueName('E2E phone review')} ${'r'.repeat(70)}`.slice(
+    -90,
+  );
+  const ivy = newUser('Ivy', ['instructor']);
+  const hana = newUser('Hana', ['admin']);
+  const course = await createDraftCourseViaApi(await apiUserFor(ivy), title);
+  const { courseId } = course;
+  await (await apiUserFor(ivy)).instructor.course.submitForReview.mutate({
+    courseId,
+  });
+
+  await test.step('the queue stacks and fits', async () => {
+    await page.goto(`${PORTALS.admin}/courses`);
+    await signIn(page, hana);
+    await expect(page.getByRole('link', { name: title })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'admin course queue at phone width');
+  });
+
+  await test.step('the course screen fits and Approve is reachable', async () => {
+    await page.goto(`${PORTALS.admin}/courses/${courseId}`);
+    const approve = page.getByRole('button', { name: 'Approve' });
+    await expect(approve).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectTargetAtLeast24(approve);
+    await screenshot(page, 'admin course review at phone width');
+    await approve.click();
+    await expectDialogFits(
+      page
+        .getByRole('alertdialog', { name: /Approve/ })
+        .or(page.getByRole('dialog', { name: /Approve/ })),
+    );
+    await screenshot(page, 'approve dialog at phone width');
+    await page.keyboard.press('Escape');
+  });
+
+  await test.step('the reviewer banner fits the lesson', async () => {
+    await page.goto(
+      `${PORTALS.student}/learn/${courseId}/lesson/${course.lessonId}`,
+    );
+    await signIn(page, hana);
+    await expect(
+      page.getByText("You're reviewing this course as an administrator."),
+    ).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'reviewer banner at phone width');
   });
 });

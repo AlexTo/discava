@@ -5,7 +5,7 @@
 
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { signIn, testUser } from '../helpers/users.js';
 
 // Each portal sends a signed-out visitor to the local OIDC server (#226), and

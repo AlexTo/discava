@@ -89,7 +89,7 @@ export function CreateCouponDialog({
     dirty,
     discard,
   });
-  // Opened from state, so Radix has no trigger to send focus back to.
+  // The dialog has no trigger of its own, so it hands focus back itself.
   const { onCloseAutoFocus } = useReturnFocus(open);
 
   const submit = async () => {

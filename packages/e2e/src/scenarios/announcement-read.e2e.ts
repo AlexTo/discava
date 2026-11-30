@@ -7,7 +7,7 @@ import { apiUser } from '../helpers/api.js';
 import { createUploadAssignmentCourse } from '../helpers/assignment.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { enrol, openCourse } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, uniqueName } from '../helpers/users.js';
 
 // A UUID v7 for now, as the instructor portal mints for a new announcement.

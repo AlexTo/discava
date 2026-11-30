@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { transactionConflict } from '@discava/common-server-utils/trpc-api-base';
-import type { CoreTable } from '@discava/core-table';
+import {
+  type CoreTable,
+  refreshInstructorCourseUpdatedAt,
+} from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import {
   type AncestorKey,
@@ -13,10 +16,7 @@ import {
   writeInActiveCourse,
   writeUnderActiveAncestors,
 } from './ancestor-writes.js';
-import {
-  getCourseOrThrow,
-  refreshInstructorCourseUpdatedAt,
-} from './course-access.js';
+import { getCourseOrThrow } from './course-access.js';
 
 // Enough for a handful of records added at once: each try, one of them lands.
 const MAX_ORDER_TRIES = 5;

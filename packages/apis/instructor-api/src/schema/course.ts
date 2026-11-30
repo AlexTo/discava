@@ -188,6 +188,45 @@ export const SetCoursePriceOutputSchema = CourseSchema;
 
 export type ISetCoursePriceOutput = z.output<typeof SetCoursePriceOutputSchema>;
 
+// Where a course is in review (core-table's `courseReviewState`).
+export const CourseReviewStateSchema = z.enum([
+  'draft',
+  'in_review',
+  'published',
+  'taken_down',
+  'archived',
+]);
+
+export type ICourseReviewState = z.output<typeof CourseReviewStateSchema>;
+
+export const CourseReviewDecisionSchema = z.object({
+  type: z.enum(['approved', 'changes_requested', 'taken_down', 'restored']),
+  at: z.string(),
+  byName: z.string(),
+  message: z.string().optional(),
+});
+
+export const CourseReviewSummarySchema = z.object({
+  state: CourseReviewStateSchema,
+  // Whether the stage makes an instructor submit a course instead of
+  // publishing it.
+  required: z.boolean(),
+  // When the course was submitted; only while it is waiting.
+  submittedAt: z.string().optional(),
+  // The newest decision an administrator made on the course.
+  latestDecision: CourseReviewDecisionSchema.optional(),
+});
+
+export type ICourseReviewSummary = z.output<typeof CourseReviewSummarySchema>;
+
+export const SubmitCourseForReviewInputSchema = z.object({
+  courseId: z.string(),
+});
+
+export type ISubmitCourseForReviewInput = z.output<
+  typeof SubmitCourseForReviewInputSchema
+>;
+
 export const ViewCourseInputSchema = z.object({
   courseId: z.string(),
 });
@@ -207,6 +246,7 @@ export const ViewCourseOutputSchema = CourseSchema.extend({
     .optional(),
   // Absent when the course has no preview video.
   preview: CoursePreviewSummarySchema.optional(),
+  review: CourseReviewSummarySchema,
   modules: z.array(
     ModuleSchema.extend({
       lessons: z.array(
@@ -219,3 +259,9 @@ export const ViewCourseOutputSchema = CourseSchema.extend({
 });
 
 export type IViewCourseOutput = z.output<typeof ViewCourseOutputSchema>;
+
+export const SubmitCourseForReviewOutputSchema = ViewCourseOutputSchema;
+
+export type ISubmitCourseForReviewOutput = z.output<
+  typeof SubmitCourseForReviewOutputSchema
+>;

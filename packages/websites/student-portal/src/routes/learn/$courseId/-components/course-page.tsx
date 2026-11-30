@@ -19,6 +19,8 @@ import {
   LANGUAGE_LABELS,
   LEVEL_LABELS,
 } from '@discava/common-web-utils/catalogue-labels';
+import { isInGroup } from '@discava/common-web-utils/groups';
+import { formatPrice } from '@discava/common-web-utils/price';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import {
@@ -29,6 +31,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useAuth } from 'react-oidc-context';
 import { useCoreApi } from '../../../../api';
 import { CourseThumbnail } from '../../../../components/course-thumbnail';
 import { PageBreadcrumbs } from '../../../../components/page-breadcrumbs';
@@ -37,6 +40,7 @@ import { formatDuration } from '../../../../lib/catalogue-filters';
 import { CoursePreview } from './course-preview';
 import { EnrolmentActions } from './enrolment-actions';
 import { InstructorCard } from './instructor-card';
+import { ReviewerBanner } from './reviewer-banner';
 import { CourseReviews } from './reviews';
 
 const count = (n: number, one: string, many: string) =>
@@ -67,8 +71,20 @@ const sectionsOf = (present: {
 // only the enrolment action depends on who is looking.
 export function CoursePage({ courseId }: { courseId: string }) {
   const trpc = useCoreApi();
+  // Only an administrator can be a reviewer, so only they ask course.view who
+  // is looking: for anyone else it would answer FORBIDDEN or NOT_FOUND.
+  const { user } = useAuth();
+  const mayReview = isInGroup(user?.profile, 'admin');
+  const viewerQuery = useQuery(
+    trpc.course.view.queryOptions({ courseId }, { enabled: mayReview }),
+  );
+  const viewerKnown = !mayReview || !viewerQuery.isPending;
+  const reviewer = viewerQuery.data?.viewer === 'reviewer';
   const courseQuery = useQuery(
-    trpc.course.publicView.queryOptions({ courseId }),
+    (reviewer
+      ? trpc.course.reviewLanding
+      : trpc.course.publicView
+    ).queryOptions({ courseId }, { enabled: viewerKnown }),
   );
   const [expandedModuleId, setExpandedModuleId] = useState<string>();
   usePageTitle(courseQuery.data?.title ?? 'Course');
@@ -99,7 +115,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
     target.focus({ preventScroll: true });
   }, [loaded, hash]);
 
-  if (courseQuery.isLoading) {
+  if (!viewerKnown || courseQuery.isLoading) {
     return (
       <main
         className="mx-auto flex w-full max-w-3xl items-center justify-center gap-3 px-6 py-24 text-sm text-muted-foreground lg:px-8"
@@ -180,6 +196,11 @@ export function CoursePage({ courseId }: { courseId: string }) {
 
   return (
     <main className="w-full">
+      {reviewer ? (
+        <div className="mx-auto max-w-7xl px-6 pt-6 lg:px-8">
+          <ReviewerBanner />
+        </div>
+      ) : null}
       <section className="border-b bg-muted/40">
         <div className={PAGE_CONTAINER_CLASS}>
           <PageBreadcrumbs
@@ -192,20 +213,39 @@ export function CoursePage({ courseId }: { courseId: string }) {
                 {course.title}
               </h1>
               <div className="mt-6 max-w-sm space-y-3">
-                <EnrolmentActions
-                  courseId={courseId}
-                  courseTitle={course.title}
-                  priceAmount={course.priceAmount}
-                  priceCurrency={course.priceCurrency}
-                  refundWindowDays={course.refundWindowDays}
-                  refundProgressLimitPercent={course.refundProgressLimitPercent}
-                />
+                {reviewer ? (
+                  <>
+                    <p className="text-lg font-semibold">
+                      {formatPrice(
+                        course.priceAmount ?? 0,
+                        course.priceCurrency ?? 'USD',
+                      )}
+                    </p>
+                    <Button asChild>
+                      <Link to="/learn/$courseId/start" params={{ courseId }}>
+                        Start reviewing
+                      </Link>
+                    </Button>
+                  </>
+                ) : (
+                  <EnrolmentActions
+                    courseId={courseId}
+                    courseTitle={course.title}
+                    priceAmount={course.priceAmount}
+                    priceCurrency={course.priceCurrency}
+                    refundWindowDays={course.refundWindowDays}
+                    refundProgressLimitPercent={
+                      course.refundProgressLimitPercent
+                    }
+                  />
+                )}
               </div>
             </div>
             {course.preview ? (
               <CoursePreview
                 course={course}
                 durationSeconds={course.preview.durationSeconds}
+                reviewer={reviewer}
               />
             ) : (
               <CourseThumbnail
@@ -467,7 +507,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
             </section>
           ) : null}
 
-          <CourseReviews courseId={courseId} />
+          <CourseReviews courseId={courseId} reviewer={reviewer} />
         </div>
       </div>
     </main>

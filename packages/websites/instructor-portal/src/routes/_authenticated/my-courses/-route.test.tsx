@@ -74,7 +74,7 @@ const validate = Route.options.validateSearch as (
 const course = (
   courseId: string,
   title: string,
-  status: 'draft' | 'published' | 'archived',
+  status: 'draft' | 'in_review' | 'published' | 'taken_down' | 'archived',
   updatedAt = '2026-03-04T10:00:00.000Z',
 ) => ({
   courseId,
@@ -82,6 +82,7 @@ const course = (
   description: '',
   imageKey: undefined,
   status,
+  reviewState: status,
   updatedAt,
 });
 
@@ -195,6 +196,7 @@ const summary = (courseId: string, enrolments: number) => ({
 describe('My courses', () => {
   it('validates the filter and search from the address', () => {
     expect(validate({})).toEqual({ status: 'all', q: '' });
+    expect(validate({ status: 'in_review' }).status).toBe('in_review');
     expect(validate({ status: 'draft', q: ' react ' })).toEqual({
       status: 'draft',
       q: 'react',
@@ -265,6 +267,31 @@ describe('My courses', () => {
     expect(screen.getByLabelText('Search courses')).toHaveValue('advanced');
     expect(
       screen.getByRole('radio', { name: 'Show draft courses' }),
+    ).toBeChecked();
+  });
+
+  it('has a Waiting for review tab that shows only courses in review, with their badge', async () => {
+    search = { status: 'in_review', q: '' };
+    renderPage({
+      'course.listByInstructor': () => ({
+        items: [
+          { ...course('c1', 'Intro to DynamoDB', 'published') },
+          {
+            ...course('c2', 'Advanced Queries', 'draft'),
+            reviewState: 'in_review',
+          },
+        ],
+        cursor: null,
+      }),
+    });
+
+    const card = (await screen.findByText('Advanced Queries')).closest(
+      '[data-slot="card"]',
+    );
+    expect(card).toHaveTextContent('Waiting for review');
+    expect(screen.queryByText('Intro to DynamoDB')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('radio', { name: 'Show waiting for review courses' }),
     ).toBeChecked();
   });
 

@@ -2,7 +2,11 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { apiUser, createCaptionedVideoViaApi } from '../helpers/api.js';
+import {
+  apiUser,
+  createCaptionedVideoViaApi,
+  publishThroughReview,
+} from '../helpers/api.js';
 import {
   addLesson,
   addModule,
@@ -19,7 +23,7 @@ import {
   openCourse,
   startFirstLesson,
 } from '../helpers/student-portal.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
 import { THREE_SECOND_VIDEO } from '../helpers/video.js';
 import {
@@ -139,9 +143,7 @@ test('a learner is asked a video question, answers it and carries on', async ({
       explanation: 'The test video is a set of colour bars',
     },
   ]);
-  await instructor.instructor.course.publish.mutate({
-    courseId: video.courseId,
-  });
+  await publishThroughReview(instructor, video.courseId);
 
   await openCourse(page, title);
   await enrol(page, newUser('Sam', ['student']));
@@ -214,9 +216,7 @@ test('a learner seeks past a question and opens it from its marker', async ({
   await setVideoQuestionsViaApi(instructor, video, [
     { ...colourBars, correct: 0 },
   ]);
-  await instructor.instructor.course.publish.mutate({
-    courseId: video.courseId,
-  });
+  await publishThroughReview(instructor, video.courseId);
 
   await openCourse(page, title);
   await enrol(page, newUser('Sam', ['student']));
@@ -332,9 +332,7 @@ test('a learner takes the check at the end of a video', async ({ page }) => {
       atSeconds: null,
     },
   ]);
-  await instructor.instructor.course.publish.mutate({
-    courseId: video.courseId,
-  });
+  await publishThroughReview(instructor, video.courseId);
 
   await openCourse(page, title);
   await enrol(page, newUser('Sam', ['student']));

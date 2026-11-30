@@ -5,7 +5,7 @@
 
 import { apiUser, createPublishedCourseViaApi } from '../helpers/api.js';
 import { waitForQueuesToDrain } from '../helpers/router.js';
-import { expect, test } from '../helpers/table-invariants.js';
+import { expect, test } from '../helpers/test.js';
 import { uniqueName } from '../helpers/users.js';
 
 // Search follows the course as the table holds it once the queues drain, not
