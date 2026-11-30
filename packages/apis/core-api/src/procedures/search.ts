@@ -33,6 +33,28 @@ const logger = new Logger();
 // budget, lets this return a clear, retriable error instead.
 export const SEARCH_REQUEST_TIMEOUT_MS = 8_000;
 
+// What must stay of the Lambda's time after the search request gives up, to
+// build and return the 408. The timer starts when the request is sent, which
+// on a cold instance is ~1.6s into the invocation, so a fixed 8s can leave
+// only milliseconds before the Lambda's own 10s timeout (#1363).
+const SEARCH_TIMEOUT_MARGIN_MS = 1_000;
+
+/**
+ * The request timeout for a search call: `maxMs`, or less when the invocation
+ * has less time left (minus a margin), so the call always times out into the
+ * retriable 408 before the Lambda does. Without a Lambda context (local
+ * server, tests) it is `maxMs`.
+ */
+export const searchRequestTimeout = (
+  ctx: { context?: { getRemainingTimeInMillis?: () => number } },
+  maxMs: number = SEARCH_REQUEST_TIMEOUT_MS,
+) => {
+  const remaining = ctx.context?.getRemainingTimeInMillis?.();
+  return remaining === undefined
+    ? maxMs
+    : Math.max(1, Math.min(maxMs, remaining - SEARCH_TIMEOUT_MARGIN_MS));
+};
+
 // Suggestions fire on every typing pause, so a cold search collection must
 // fail fast and quietly (research R-6) instead of holding the box for 8s.
 const SUGGEST_REQUEST_TIMEOUT_MS = 3_000;
@@ -149,7 +171,7 @@ export const publicSearchCourses = publicSearchProcedure
             },
             // No retries: the client retries a timeout up to 3 times by
             // default, which would run to ~32 s, past the Lambda's 10 s.
-            { requestTimeout: SEARCH_REQUEST_TIMEOUT_MS, maxRetries: 0 },
+            { requestTimeout: searchRequestTimeout(ctx), maxRetries: 0 },
           )
           .catch(mapSearchError),
       ),
@@ -220,7 +242,9 @@ export const publicSuggestCourses = publicSearchProcedure
           index: resolveIndexName('courses'),
           body: buildSuggestRequest(input) as never,
         },
-        { requestTimeout: SUGGEST_REQUEST_TIMEOUT_MS },
+        {
+          requestTimeout: searchRequestTimeout(ctx, SUGGEST_REQUEST_TIMEOUT_MS),
+        },
       )
       .catch(mapSearchError);
 

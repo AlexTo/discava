@@ -149,6 +149,24 @@ describe('course.publicSearch', () => {
     expect(options.maxRetries).toBe(0);
   });
 
+  it('shrinks the request timeout to the Lambda time left', async () => {
+    searchMock.mockResolvedValue(esResponse([]));
+    const withTimeLeft = (ms: number) =>
+      caller({
+        event: { requestContext: {} } as unknown as APIGatewayProxyEvent,
+        context: { getRemainingTimeInMillis: () => ms } as any,
+        info: {} as any,
+      });
+
+    await withTimeLeft(8_400).publicSearch({ q: 'dynamodb' });
+    await withTimeLeft(20_000).publicSearch({ q: 'dynamodb' });
+    await withTimeLeft(2_500).publicSuggest({ q: 'dyn' });
+
+    expect(searchMock.mock.calls[0][1].requestTimeout).toBe(7_400);
+    expect(searchMock.mock.calls[1][1].requestTimeout).toBe(8_000);
+    expect(searchMock.mock.calls[2][1].requestTimeout).toBe(1_500);
+  });
+
   it('turns a cold-start timeout into a clear, retriable error', async () => {
     searchMock.mockRejectedValue(
       new openSearchErrors.TimeoutError('Request timed out', {} as never),

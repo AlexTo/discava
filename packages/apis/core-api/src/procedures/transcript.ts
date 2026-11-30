@@ -14,11 +14,7 @@ import {
   TranscriptSearchOutputSchema,
 } from '../schema/index.js';
 import { getEnrolment } from './enrolment.js';
-import { mapSearchError } from './search.js';
-
-// As the course search's: a cold collection must answer with a retriable
-// error before the Lambda's own timeout.
-const SEARCH_REQUEST_TIMEOUT_MS = 8_000;
+import { mapSearchError, searchRequestTimeout } from './search.js';
 
 const MAX_ITEMS = 20;
 
@@ -81,7 +77,7 @@ export const searchTranscripts = courseSearchProcedure
             language: input.language,
           }) as never,
         },
-        { requestTimeout: SEARCH_REQUEST_TIMEOUT_MS },
+        { requestTimeout: searchRequestTimeout(ctx) },
       )
       .catch(mapSearchError);
 
