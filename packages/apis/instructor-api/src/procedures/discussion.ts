@@ -38,7 +38,7 @@ const notFound = () => new TRPCError({ code: 'NOT_FOUND' });
 
 // A question's postId is its threadId.
 const kindOf = (threadId: string, postId: string) =>
-  postId === threadId ? ('question' as const) : ('reply' as const);
+  postId.toLowerCase() === threadId.toLowerCase() ? ('question' as const) : ('reply' as const);
 
 // Any course status is allowed: moderating an archived course is how a queue
 // is cleared. A missing course is NOT_FOUND, anyone else without a
