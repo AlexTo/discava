@@ -538,6 +538,41 @@ describe('createContentItemFile', () => {
   });
 });
 
+describe('createContentItemFile repeated', () => {
+  const request = {
+    ...itemKey,
+    title: 'Week 2 notes',
+    objectKey: OLD_KEY,
+    fileName: 'worksheet.pdf',
+  };
+
+  // Invariant: a repeated or retried save never removes the file an item
+  // points at.
+  it('returns the existing item without touching its file', async () => {
+    const item = await callAs().createContentItemFile(request);
+
+    expect(item).toMatchObject({ contentItemId: CONTENT_ITEM_ID });
+    expect(s3Send).not.toHaveBeenCalled();
+    expect(transactionWrite).not.toHaveBeenCalled();
+  });
+
+  it('keeps the file an item points at when the save loses a race', async () => {
+    contentItemGet
+      .mockReturnValueOnce({ go: vi.fn().mockResolvedValue({ data: null }) })
+      .mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: fileItem }),
+      });
+    moduleCheck.mockReturnValue({
+      where: () => ({
+        go: vi.fn().mockRejectedValue(conditionalCheckFailedError()),
+      }),
+    });
+
+    await expect(callAs().createContentItemFile(request)).rejects.toBeDefined();
+    expect(sentCommands('DeleteObject')).toEqual([]);
+  });
+});
+
 describe('updateContentItemFile', () => {
   it('renames the item without touching its file', async () => {
     await callAs().updateContentItemFile({ ...itemKey, title: 'Renamed' });
@@ -576,6 +611,74 @@ describe('updateContentItemFile', () => {
       ...itemKey,
       submissionNonce: OLD_UPLOAD_ID,
     });
+  });
+
+  it('treats saving the item’s current file as no replacement', async () => {
+    contentItemGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { ...fileItem, s3Key: NEW_KEY, submissionNonce: NEW_UPLOAD_ID },
+      }),
+    });
+
+    await callAs().updateContentItemFile({
+      ...itemKey,
+      title: 'Renamed',
+      objectKey: NEW_KEY,
+      fileName: 'Week 2 notes.pdf',
+    });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith({ title: 'Renamed' });
+    expect(s3Send).not.toHaveBeenCalled();
+    expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
+  });
+
+  it('keeps the copy when a duplicate request is cancelled by a transaction conflict', async () => {
+    transactionWrite.mockReturnValueOnce({
+      go: async () => ({
+        canceled: true,
+        data: [
+          { code: 'None' },
+          { code: 'None' },
+          { code: 'None' },
+          { code: 'TransactionConflict' },
+        ],
+      }),
+    });
+
+    await expect(
+      callAs().updateContentItemFile({
+        ...itemKey,
+        objectKey: NEW_KEY,
+        fileName: 'Week 2 notes.pdf',
+      }),
+    ).rejects.toThrow();
+    expect(sentCommands('DeleteObject')).toEqual([]);
+    expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
+  });
+
+  it('keeps the file when an identical request won the race for the same key', async () => {
+    contentItemPatchWhere.mockReturnValue({
+      go: vi.fn().mockRejectedValue(conditionalCheckFailedError()),
+    });
+    contentItemGet
+      .mockReturnValueOnce({
+        go: vi.fn().mockResolvedValue({ data: fileItem }),
+      })
+      .mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: { ...fileItem, s3Key: NEW_KEY, submissionNonce: NEW_UPLOAD_ID },
+        }),
+      });
+
+    await expect(
+      callAs().updateContentItemFile({
+        ...itemKey,
+        objectKey: NEW_KEY,
+        fileName: 'Week 2 notes.pdf',
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(sentCommands('DeleteObject')).toEqual([]);
+    expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
   });
 
   // Invariant: of two replacements racing, only one wins, and the loser's
