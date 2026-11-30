@@ -253,7 +253,10 @@ test('a learner searches a course’s transcripts and opens the moment', async (
   await expect(page.getByRole('alert')).toContainText(
     'Type at least 2 characters',
   );
-  await expect(page.getByLabel('Search transcripts')).toBeInvalid();
+  await expect(page.getByLabel('Search transcripts')).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
   await screenshot(page, 'transcript-search-one-character');
 });
 
