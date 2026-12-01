@@ -444,6 +444,27 @@ describe('inBatches', () => {
     expect(written.reduce((a, b) => a + b, 0)).toBe(30);
   });
 
+  it('retries a throttle that ElectroDB wrapped as the cause', async () => {
+    let calls = 0;
+    await inBatches(
+      records.slice(0, 5),
+      async () => {
+        calls++;
+        if (calls === 1) {
+          throw Object.assign(new Error('wrapped'), {
+            name: 'ElectroError',
+            cause: Object.assign(new Error('slow down'), {
+              name: 'ProvisionedThroughputExceededException',
+            }),
+          });
+        }
+        return [];
+      },
+      async () => {},
+    );
+    expect(calls).toBe(2);
+  });
+
   it('does not retry other errors', async () => {
     await expect(
       inBatches(

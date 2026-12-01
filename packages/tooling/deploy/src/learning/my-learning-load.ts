@@ -220,10 +220,12 @@ const THROTTLE_ERRORS = [
 const entityOf = (coreTable: CoreTable, name: EntityName) =>
   coreTable.entities[name] as unknown as BatchEntity;
 
-const isThrottle = (error: unknown) =>
-  THROTTLE_ERRORS.includes(
-    (error as { name?: string } | undefined)?.name ?? '',
-  );
+// ElectroDB rethrows a client error as an `ElectroError` with the SDK's
+// error as its `cause`, so the cause chain is checked too.
+const isThrottle = (error: unknown): boolean => {
+  const { name, cause } = (error ?? {}) as { name?: string; cause?: unknown };
+  return THROTTLE_ERRORS.includes(name ?? '') || (!!cause && isThrottle(cause));
+};
 
 // Exponential backoff with full jitter.
 const backoffMs = (attempt: number) =>
