@@ -425,6 +425,8 @@ describe('CoursePage', () => {
       const player = await screen.findByTestId('player');
       expect(player).toHaveTextContent(previewUrl.url);
       expect(player).toHaveAttribute('data-autoplay', 'true');
+      // Play preview went with the poster: the player takes focus.
+      await waitFor(() => expect(player.parentElement).toHaveFocus());
       await waitFor(() =>
         expect(
           calls.filter((call) => call.path === 'course.previewVideoUrl'),
