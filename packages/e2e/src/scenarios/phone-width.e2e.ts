@@ -694,12 +694,13 @@ test('the coupon field and the refund dialog fit a phone with a long course titl
     await expect(remove).toBeFocused();
     await expectNoSidewaysScroll(page);
     await expectOnScreen(remove);
-    await expectOnScreen(page.getByRole('button', { name: 'Buy now' }));
+    // With a code the buy button names the total.
+    await expectOnScreen(page.getByRole('button', { name: 'Pay $10.00' }));
     await screenshot(page, 'price with a code at phone width');
   });
 
   await test.step('the refund dialog fits, and Cancel returns focus', async () => {
-    await page.getByRole('button', { name: 'Buy now' }).click();
+    await page.getByRole('button', { name: 'Pay $10.00' }).click();
     await page.waitForURL(/\/stripe\/pay\//);
     await page.getByRole('button', { name: 'Pay', exact: true }).click();
     await page.waitForURL(/\/learn\/[0-9a-f-]+\/(lesson\/[0-9a-f-]+|home)$/, {
