@@ -218,6 +218,49 @@ describe('renderCoursePage', () => {
     expect(page.root).toContain('Free');
   });
 
+  it('draws the portal header: top bar, breadcrumbs, price, enrol button and key facts', () => {
+    const summary = { count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+    const priced = renderCoursePage(context(true), {
+      course: {
+        ...fullCourse,
+        refundWindowDays: 14,
+        refundProgressLimitPercent: 50,
+        preview: { durationSeconds: 95 },
+      },
+      summary,
+      reviews: { items: [], cursor: null },
+    }).root;
+    expect(priced).toContain('role="search"');
+    expect(priced).toContain('href="/signin"');
+    expect(priced).toContain('aria-label="breadcrumb"');
+    expect(priced).toContain('$19.99');
+    expect(priced).toContain('14-day refund');
+    expect(priced).toContain('Sign in to buy');
+    expect(priced).toContain('Preview this course · 1:35');
+    expect(priced).toContain('Estimated time');
+    expect(priced).toContain('href="/learn/c1#modules"');
+
+    const free = renderCoursePage(context(true), {
+      course: { ...fullCourse, priceAmount: 0, imageKey: undefined },
+      summary,
+      reviews: { items: [], cursor: null },
+    }).root;
+    expect(free).toContain('Enrol now');
+    expect(free).not.toContain('refund');
+    expect(free).toContain('aspect-video');
+    expect(free).not.toContain('<img src="https://media');
+  });
+
+  it('shows initials for a profile without a photo', () => {
+    const page = renderProfilePage(context(true), {
+      handle: 'ada',
+      displayName: 'Ada Lovelace',
+      courses: [],
+    });
+    expect(page.root).toContain('>AL<');
+    expect(page.root).toContain('aria-label="breadcrumb"');
+  });
+
   it('escapes a hostile string in every field', () => {
     const page = renderCoursePage(context(true), {
       course: {
