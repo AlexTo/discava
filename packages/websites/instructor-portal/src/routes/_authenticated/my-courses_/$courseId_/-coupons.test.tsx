@@ -36,7 +36,7 @@ const coupon = (extra: Record<string, unknown> = {}) => ({
   value: 20,
   redeemedCount: 3,
   maxRedemptions: 10,
-  expiresAt: '2026-11-30T23:59:59.999Z',
+  expiresAt: '2099-11-30T23:59:59.999Z',
   enabled: true,
   status: 'active',
   ...extra,
@@ -364,7 +364,7 @@ describe('Coupons screen', () => {
 
       expect(within(dialog).getByText(/At least 3/)).toBeInTheDocument();
       expect(within(dialog).getByLabelText('Expires on')).toHaveValue(
-        '2026-11-30',
+        '2099-11-30',
       );
       expect(within(dialog).queryByLabelText(/^Code/)).toBeNull();
       expect(within(dialog).queryByLabelText(/^Type/)).toBeNull();

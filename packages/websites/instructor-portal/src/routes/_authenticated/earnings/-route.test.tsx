@@ -252,9 +252,9 @@ describe('earnings period in the address', () => {
     await user.click(screen.getByRole('button', { name: 'Custom range' }));
     const to = screen.getByLabelText('To');
     await user.clear(to);
-    await user.type(to, '2026-11-20');
-    expect(navigations.at(-1)).toMatchObject({ to: '2026-11-20' });
-    expect(search.to).toBe('2026-11-20');
+    await user.type(to, '2099-11-20');
+    expect(navigations.at(-1)).toMatchObject({ to: '2099-11-20' });
+    expect(search.to).toBe('2099-11-20');
 
     await user.click(screen.getByRole('button', { name: 'Choose a month' }));
     expect(navigations.at(-1)).toEqual({ month: undefined });

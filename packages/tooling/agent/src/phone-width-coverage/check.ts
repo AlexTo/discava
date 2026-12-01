@@ -65,11 +65,6 @@ export const ALLOW_LIST: AllowedRoute[] = [
   },
   {
     portal: 'student',
-    route: '/my-learning',
-    reason: 'no phone-width step yet',
-  },
-  {
-    portal: 'student',
     route: '/settings/notifications',
     reason: 'no phone-width step yet',
   },
