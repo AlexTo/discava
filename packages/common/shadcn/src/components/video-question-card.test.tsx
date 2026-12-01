@@ -113,11 +113,33 @@ describe('VideoQuestionCard unanswered', () => {
     expect(onSkip).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the updated note', () => {
+  it('shows the updated note, announced by the status region', () => {
     setup({ updated: true });
     expect(screen.getByRole('status')).toHaveTextContent(
       'This question was updated',
     );
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('has an empty status region before an answer, and fills it on answer and update', () => {
+    const handlers = {
+      onSubmit: vi.fn(),
+      onSkip: vi.fn(),
+      onContinue: vi.fn(),
+    };
+    const { rerender } = render(
+      <VideoQuestionCard question={single} {...handlers} />,
+    );
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    rerender(<VideoQuestionCard question={single} {...handlers} updated />);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('This question was updated');
+    rerender(
+      <VideoQuestionCard question={single} {...handlers} answer={wrong} />,
+    );
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('Not quite');
   });
 
   it('has text-only buttons', () => {

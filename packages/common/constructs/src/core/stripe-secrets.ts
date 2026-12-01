@@ -33,13 +33,15 @@ export abstract class StripeSecretGrants extends Construct {
 
   /**
    * The admin function that connects and disconnects Stripe, and nothing
-   * else: writes both secrets and reads the key (to remove the old
-   * registration when switching).
+   * else: writes both secrets and reads both, the key to remove the old
+   * registration when switching and the pair to put them back if the switch
+   * fails part-way.
    */
   public grantWrite(grantee: IGrantable) {
     this.apiKey.grantWrite(grantee);
     this.webhookSigningSecret.grantWrite(grantee);
     this.apiKey.grantRead(grantee);
+    this.webhookSigningSecret.grantRead(grantee);
   }
 }
 

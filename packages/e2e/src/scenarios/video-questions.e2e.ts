@@ -177,6 +177,7 @@ test('a learner is asked a video question, answers it and carries on', async ({
     await question.getByRole('radio', { name: 'A cat' }).check();
     await question.getByRole('button', { name: 'Submit answer' }).click();
     await expect(question.getByRole('status')).toContainText('Not quite');
+    await screenshot(page, 'video question wrong answer result');
     // The option marked as correct, whatever else its row says.
     await expect(
       question.getByRole('listitem').filter({ hasText: '(correct answer)' }),
