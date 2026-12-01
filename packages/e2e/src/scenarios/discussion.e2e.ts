@@ -96,6 +96,25 @@ test.describe('lesson discussions', () => {
     ).toBeVisible();
     await screenshot(page, 'the accepted answer pinned');
 
+    // The same for the reply form: an empty post flags the missing reply, and
+    // once a reply is posted the emptied form is clean again (#1425).
+    await questions.getByRole('button', { name: 'Post reply' }).click();
+    await expect(
+      questions.getByText('Write your reply before posting it.'),
+    ).toBeVisible();
+    await questions.getByLabel('Your reply').fill('Thanks, that works.');
+    await questions.getByRole('button', { name: 'Post reply' }).click();
+    await expect(questions.getByText('Thanks, that works.')).toBeVisible();
+    await expect(questions.getByLabel('Your reply')).toHaveValue('');
+    await expect(
+      questions.getByText('Write your reply before posting it.'),
+    ).toBeHidden();
+    await expect(questions.getByLabel('Your reply')).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await screenshot(page, 'the reply form cleared after posting');
+
     const read = await readThread(classmate, key, threadId);
     expect(read.accepted?.postId).toBe(answer.postId);
   });
@@ -172,21 +191,9 @@ test.describe('lesson discussions', () => {
     await page.getByRole('link', { name: 'Questions', exact: true }).click();
     await page.getByRole('button', { name: /^Open question/ }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Post reply' }).click();
-    await expect(
-      dialog.getByText('Write your reply before posting it.'),
-    ).toBeVisible();
     await dialog.getByLabel('Your reply').fill('It is under Lesson one.');
     await dialog.getByRole('button', { name: 'Post reply' }).click();
     await expect(dialog.getByText('Instructor', { exact: true })).toBeVisible();
-    await expect(
-      dialog.getByText('Write your reply before posting it.'),
-    ).toBeHidden();
-    await expect(dialog.getByLabel('Your reply')).not.toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-    await screenshot(page, 'the reply form cleared after posting');
     await page.keyboard.press('Escape');
     await page.reload();
     await expect(page.getByText('All questions are answered.')).toBeVisible();
