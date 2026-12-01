@@ -43,11 +43,24 @@ test.describe('lesson discussions', () => {
     await startFirstLesson(page);
 
     const questions = page.getByRole('region', { name: 'Questions' });
+    // Posting the empty form flags what is missing; once the question is
+    // posted the emptied form is clean again (#1425).
+    await questions.getByRole('button', { name: 'Post question' }).click();
+    await expect(
+      questions.getByText('Give your question a title.'),
+    ).toBeVisible();
     await questions.getByLabel('Question title').fill('How do I start?');
     await questions.getByLabel('Details').fill('Where does Reading 1 begin?');
     await questions.getByRole('button', { name: 'Post question' }).click();
     await expect(questions.getByText('How do I start?')).toBeVisible();
     await expect(questions.getByLabel('Question title')).toHaveValue('');
+    await expect(
+      questions.getByText('Give your question a title.'),
+    ).toBeHidden();
+    await expect(questions.getByLabel('Question title')).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     await screenshot(page, 'the question form cleared after posting');
 
     // A classmate answers it and upvotes the question.
@@ -159,9 +172,21 @@ test.describe('lesson discussions', () => {
     await page.getByRole('link', { name: 'Questions', exact: true }).click();
     await page.getByRole('button', { name: /^Open question/ }).click();
     const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Post reply' }).click();
+    await expect(
+      dialog.getByText('Write your reply before posting it.'),
+    ).toBeVisible();
     await dialog.getByLabel('Your reply').fill('It is under Lesson one.');
     await dialog.getByRole('button', { name: 'Post reply' }).click();
     await expect(dialog.getByText('Instructor', { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByText('Write your reply before posting it.'),
+    ).toBeHidden();
+    await expect(dialog.getByLabel('Your reply')).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await screenshot(page, 'the reply form cleared after posting');
     await page.keyboard.press('Escape');
     await page.reload();
     await expect(page.getByText('All questions are answered.')).toBeVisible();
