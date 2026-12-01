@@ -123,20 +123,17 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     await expect(
       visitor.getByRole('heading', { level: 1, name: title }),
     ).toBeVisible();
-    // A reload starts a new document, so watch from an init script. It records
-    // every moment #root, once it has content, is empty or shows the spinner.
+    // A reload starts a new document, so watch from an init script. Once the
+    // page's heading has appeared, it counts every change that leaves #root
+    // without one: emptied, or only the spinner.
     await visitor.addInitScript(() => {
       const w = window as unknown as { __blank: number };
       w.__blank = 0;
       let seen = false;
       new MutationObserver(() => {
-        const root = document.getElementById('root');
-        if (!root) return;
-        const filled = !!root.querySelector('h1');
-        const blank =
-          !root.firstElementChild || !!root.querySelector('[role="status"]');
-        if (filled) seen = true;
-        else if (seen || blank) w.__blank++;
+        const heading = document.querySelector('#root h1');
+        if (heading) seen = true;
+        else if (seen) w.__blank++;
       }).observe(document, { childList: true, subtree: true });
     });
     await visitor.reload();
@@ -148,6 +145,7 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
         () => (window as unknown as { __blank?: number }).__blank ?? 0,
       ),
     ).toBe(0);
+    await screenshot(visitor, 'course page after a hard reload');
   });
 
   await test.step('the section tabs and the modules card stay on the course page', async () => {
