@@ -252,10 +252,18 @@ export const certificateRequirements = courseProcedure
     };
     const visibleItems = filterEffectivelyVisible(content).contentItems;
     const completed = new Set(completions.map((c) => c.contentItemId));
+    // The enrolment's status lags the last completion until the stream runs,
+    // so every item done counts as met. A completed enrolment stays met when
+    // an item is added later: completion is permanent and issuing needs only it.
+    const doneItems = visibleItems.filter((i) =>
+      completed.has(i.contentItemId),
+    ).length;
     const complete = {
       kind: 'complete-items' as const,
-      met: enrolment!.status === 'completed',
-      done: visibleItems.filter((i) => completed.has(i.contentItemId)).length,
+      met:
+        enrolment!.status === 'completed' ||
+        (visibleItems.length > 0 && doneItems === visibleItems.length),
+      done: doneItems,
       total: visibleItems.length,
     };
 

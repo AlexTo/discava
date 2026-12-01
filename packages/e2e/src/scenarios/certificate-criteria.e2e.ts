@@ -140,6 +140,14 @@ test('an instructor requires every quiz to be passed for a certificate', async (
     await attempt(first, ['3']);
     // The course home says what is still needed, and where.
     await expect(first.getByText('Pass every quiz: 0 of 1')).toBeVisible();
+    // Every item is done, so "Complete every item" is met even while the
+    // stream has yet to mark the enrolment completed (#1417).
+    await expect(
+      first
+        .getByRole('listitem')
+        .filter({ hasText: 'Complete every item: 2 of 2' })
+        .getByLabel('Met'),
+    ).toBeVisible();
     await expect(
       first.getByText(
         'Not passed, no attempts left. Ask your instructor for another attempt.',
