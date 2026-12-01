@@ -645,7 +645,7 @@ export function EnrolmentActions({
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="text-center">You're enrolled</DialogTitle>
-              <DialogDescription className="text-center">
+              <DialogDescription className="text-center [overflow-wrap:anywhere]">
                 You can now take all of {courseTitle}.
               </DialogDescription>
             </DialogHeader>
@@ -675,7 +675,7 @@ export function EnrolmentActions({
         >
           <DialogHeader>
             <DialogTitle>Leave course</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="[overflow-wrap:anywhere]">
               Your enrolment in {courseTitle} ends. Your progress is kept.
               {pricedCourse
                 ? ' This course now has a price. To come back you would need to buy it.'
@@ -714,7 +714,7 @@ export function EnrolmentActions({
         >
           <DialogHeader>
             <DialogTitle>Request a refund</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="[overflow-wrap:anywhere]">
               {order
                 ? `You will be refunded ${formatPrice(order.amount, order.currency)}. `
                 : ''}
@@ -752,7 +752,7 @@ export function EnrolmentActions({
             <DialogTitle className="text-center">
               {priced ? 'Sign in to buy' : 'Sign in to enrol'}
             </DialogTitle>
-            <DialogDescription className="text-center">
+            <DialogDescription className="text-center [overflow-wrap:anywhere]">
               Create or sign in to your account to {priced ? 'buy' : 'enrol in'}{' '}
               {courseTitle}.
             </DialogDescription>
