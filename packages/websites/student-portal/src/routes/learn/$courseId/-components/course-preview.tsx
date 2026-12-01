@@ -5,11 +5,10 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { HlsVideo } from '@discava/common-shadcn/components/hls-video';
-import { Button } from '@discava/common-shadcn/components/ui/button';
-import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../api';
 import { CourseThumbnail } from '../../../../components/course-thumbnail';
 
@@ -45,32 +44,39 @@ export function CoursePreview({
     enabled: requested,
   });
 
+  // Play preview is replaced by the player, so the player takes focus.
+  const playerRef = useRef<HTMLDivElement>(null);
+  const loaded = Boolean(video.data);
+  useEffect(() => {
+    if (loaded && requested) playerRef.current?.focus();
+  }, [loaded, requested]);
+
   return (
     <div className="space-y-2">
       {video.data ? (
-        <HlsVideo
-          url={video.data.url}
-          withCredentials={video.data.withCredentials}
-          captions={video.data.captions}
-          title={`Preview of ${course.title}`}
-          className="aspect-video w-full overflow-hidden rounded-xl shadow-sm"
-          autoPlay
-        />
+        <div ref={playerRef} tabIndex={-1} className="outline-none">
+          <HlsVideo
+            url={video.data.url}
+            withCredentials={video.data.withCredentials}
+            captions={video.data.captions}
+            title={`Preview of ${course.title}`}
+            className="aspect-video w-full overflow-hidden rounded-xl shadow-sm"
+            autoPlay
+          />
+        </div>
       ) : (
         <div className="relative">
           <CourseThumbnail course={course} className="rounded-xl shadow-sm" />
           <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/30">
-            {requested && video.isPending ? (
-              <Spinner />
-            ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setRequested(true)}
-              >
-                Play preview
-              </Button>
-            )}
+            <PendingButton
+              type="button"
+              variant="secondary"
+              pending={requested && video.isPending}
+              pendingLabel="Loading preview…"
+              onClick={() => setRequested(true)}
+            >
+              Play preview
+            </PendingButton>
           </div>
         </div>
       )}
@@ -78,7 +84,11 @@ export function CoursePreview({
         Preview this course · {clock(durationSeconds)}
       </p>
       {video.isError && (
-        <ErrorAlert type="error" header="Couldn't load the preview">
+        <ErrorAlert
+          type="error"
+          header="Couldn't load the preview"
+          onRetry={() => void video.refetch()}
+        >
           {apiErrorMessage(video.error)}
         </ErrorAlert>
       )}
