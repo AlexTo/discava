@@ -465,6 +465,18 @@ describe('inBatches', () => {
     expect(calls).toBe(2);
   });
 
+  it('treats a write that returns nothing as fully processed', async () => {
+    let calls = 0;
+    await inBatches(
+      records,
+      async () => {
+        calls++;
+      },
+      async () => {},
+    );
+    expect(calls).toBe(2);
+  });
+
   it('does not retry other errors', async () => {
     await expect(
       inBatches(

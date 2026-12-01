@@ -222,10 +222,9 @@ const entityOf = (coreTable: CoreTable, name: EntityName) =>
 
 // ElectroDB rethrows a client error as an `ElectroError` with the SDK's
 // error as its `cause`, so the cause chain is checked too.
-const isThrottle = (error: unknown): boolean => {
-  const { name, cause } = (error ?? {}) as { name?: string; cause?: unknown };
-  return THROTTLE_ERRORS.includes(name ?? '') || (!!cause && isThrottle(cause));
-};
+const isThrottle = (error: unknown): boolean =>
+  error instanceof Error &&
+  (THROTTLE_ERRORS.includes(error.name) || isThrottle(error.cause));
 
 // Exponential backoff with full jitter.
 const backoffMs = (attempt: number) =>
@@ -378,9 +377,7 @@ const cleanAnalytics = async (
       .go(all)) as unknown as { data: Rec[] };
     for (const name of names) {
       found[name].push(
-        ...(name === 'analyticsMarker'
-          ? markers.data
-          : (stored.data[name] ?? [])),
+        ...(name === 'analyticsMarker' ? markers.data : stored.data[name]),
       );
     }
   }
