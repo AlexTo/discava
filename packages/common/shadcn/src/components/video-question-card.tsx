@@ -80,7 +80,6 @@ export function VideoQuestionCard({
       : answer.correct);
 
   // Each state is a new screen: its heading takes focus.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focus moves when the state changes, not on every render
   useEffect(() => {
     headingRef.current?.focus();
   }, [question.questionId, showResult, Boolean(error), updated]);
