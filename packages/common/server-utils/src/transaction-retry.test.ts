@@ -61,6 +61,8 @@ describe('retryTransaction', () => {
 
   it('really waits, by a random time under the ceiling', async () => {
     vi.useFakeTimers();
+    // Pinned: a draw under 1ms would fire the timer before the first assert.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     try {
       let calls = 0;
       const result = retryTransaction(async () =>
@@ -73,6 +75,7 @@ describe('retryTransaction', () => {
       await vi.advanceTimersByTimeAsync(25);
       await expect(result).resolves.toBe('ok');
     } finally {
+      vi.restoreAllMocks();
       vi.useRealTimers();
     }
   });
