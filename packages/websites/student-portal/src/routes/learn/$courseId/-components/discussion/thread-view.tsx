@@ -197,10 +197,12 @@ function ReplyForm({
   const queryClient = useQueryClient();
   const [postId, renewPostId] = usePostId();
   const [body, setBody] = useState('');
+  const [missing, setMissing] = useState(false);
   const reply = useMutation(
     trpc.discussion.reply.mutationOptions({
       onSuccess: () => {
         setBody('');
+        setMissing(false);
         renewPostId();
         void queryClient.invalidateQueries({
           queryKey: trpc.discussion.thread.pathKey(),
@@ -212,7 +214,6 @@ function ReplyForm({
     }),
   );
   const empty = body.trim() === '';
-  const [missing, setMissing] = useState(false);
 
   return (
     <form

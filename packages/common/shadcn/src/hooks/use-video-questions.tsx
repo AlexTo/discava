@@ -201,6 +201,7 @@ export function useVideoQuestions({
       }
       setRecorded((current) => ({ ...current, [target.questionId]: result }));
       setPending(false);
+      setUpdated(false);
     } catch (failure) {
       if (!mounted.current) {
         return;

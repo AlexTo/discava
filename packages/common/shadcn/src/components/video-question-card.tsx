@@ -18,6 +18,8 @@ import { RichTextView } from './rich-text-view';
 import { Button } from './ui/button';
 import { formatTime } from './video-controls';
 
+const UPDATED_NOTICE = 'This question was updated. Check it before answering.';
+
 // What a question asks of the viewer, in the player's overlay: unanswered
 // (choose, submit or skip), submitting, failed to save, answered (the verdict,
 // the correct options and the explanation) and practising (try again without
@@ -78,10 +80,19 @@ export function VideoQuestionCard({
       : answer.correct);
 
   // Each state is a new screen: its heading takes focus.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focus moves when the state changes, not on every render
   useEffect(() => {
     headingRef.current?.focus();
-  }, [question.questionId, showResult, Boolean(error)]);
+  }, [question.questionId, showResult, Boolean(error), updated]);
+
+  // Read out by the status region below, which stays mounted while the card
+  // is open so that a change to its text is announced.
+  const announcement = showResult
+    ? correct
+      ? 'Correct'
+      : 'Not quite'
+    : updated
+      ? UPDATED_NOTICE
+      : '';
 
   const heading = position
     ? `Question ${position.number} of ${position.total}`
@@ -118,11 +129,10 @@ export function VideoQuestionCard({
       >
         {heading}
       </h2>
-      {updated && (
-        <p role="status" className="text-sm font-medium">
-          This question was updated. Check it before answering.
-        </p>
-      )}
+      <div role="status" className="sr-only">
+        {announcement}
+      </div>
+      {updated && <p className="text-sm font-medium">{UPDATED_NOTICE}</p>}
       {practising && (
         <p className="text-sm text-muted-foreground">
           Practice: this answer isn't recorded
@@ -132,7 +142,7 @@ export function VideoQuestionCard({
 
       {showResult && answer ? (
         <>
-          <div role="status" className="space-y-3">
+          <div className="space-y-3">
             <p
               className={cn(
                 'inline-flex items-center gap-1 text-sm font-medium',

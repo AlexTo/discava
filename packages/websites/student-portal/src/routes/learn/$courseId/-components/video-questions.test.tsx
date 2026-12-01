@@ -99,7 +99,7 @@ describe('VideoWithQuestions', () => {
     await user.click(screen.getByRole('radio', { name: 'EC2' }));
     await user.click(screen.getByRole('button', { name: 'Submit answer' }));
 
-    expect(await screen.findByText('Not quite')).toBeVisible();
+    expect(await screen.findByRole('status')).toHaveTextContent('Not quite');
     expect(screen.getByText('Fargate is serverless')).toBeVisible();
     expect(
       calls.find((call) => call.path === 'videoQuestion.answer')?.input,
@@ -167,7 +167,9 @@ describe('VideoWithQuestions', () => {
     await user.click(screen.getByRole('button', { name: 'Submit answer' }));
 
     expect(await screen.findByText('A better prompt')).toBeVisible();
-    expect(screen.getByText(/This question was updated/)).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /This question was updated/,
+    );
   });
 
   it('closes the question when it was removed', async () => {

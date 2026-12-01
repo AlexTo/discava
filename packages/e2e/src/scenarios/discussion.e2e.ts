@@ -43,10 +43,25 @@ test.describe('lesson discussions', () => {
     await startFirstLesson(page);
 
     const questions = page.getByRole('region', { name: 'Questions' });
+    // Posting the empty form flags what is missing; once the question is
+    // posted the emptied form is clean again (#1425).
+    await questions.getByRole('button', { name: 'Post question' }).click();
+    await expect(
+      questions.getByText('Give your question a title.'),
+    ).toBeVisible();
     await questions.getByLabel('Question title').fill('How do I start?');
     await questions.getByLabel('Details').fill('Where does Reading 1 begin?');
     await questions.getByRole('button', { name: 'Post question' }).click();
     await expect(questions.getByText('How do I start?')).toBeVisible();
+    await expect(questions.getByLabel('Question title')).toHaveValue('');
+    await expect(
+      questions.getByText('Give your question a title.'),
+    ).toBeHidden();
+    await expect(questions.getByLabel('Question title')).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await screenshot(page, 'the question form cleared after posting');
 
     // A classmate answers it and upvotes the question.
     const classmate = await enrolledStudent('Kim', key.courseId);
@@ -80,6 +95,25 @@ test.describe('lesson discussions', () => {
       questions.getByRole('button', { name: 'Remove answer' }),
     ).toBeVisible();
     await screenshot(page, 'the accepted answer pinned');
+
+    // The same for the reply form: an empty post flags the missing reply, and
+    // once a reply is posted the emptied form is clean again (#1425).
+    await questions.getByRole('button', { name: 'Post reply' }).click();
+    await expect(
+      questions.getByText('Write your reply before posting it.'),
+    ).toBeVisible();
+    await questions.getByLabel('Your reply').fill('Thanks, that works.');
+    await questions.getByRole('button', { name: 'Post reply' }).click();
+    await expect(questions.getByText('Thanks, that works.')).toBeVisible();
+    await expect(questions.getByLabel('Your reply')).toHaveValue('');
+    await expect(
+      questions.getByText('Write your reply before posting it.'),
+    ).toBeHidden();
+    await expect(questions.getByLabel('Your reply')).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await screenshot(page, 'the reply form cleared after posting');
 
     const read = await readThread(classmate, key, threadId);
     expect(read.accepted?.postId).toBe(answer.postId);

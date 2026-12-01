@@ -197,6 +197,23 @@ describe('QuestionsSection', () => {
       expect(calls.filter((c) => c.path === 'discussion.ask')).toHaveLength(0);
     });
 
+    it('shows no missing-field errors once a question asked after one is posted', async () => {
+      const { user } = render({ 'discussion.ask': () => question() });
+      await user.click(
+        await screen.findByRole('button', { name: 'Post question' }),
+      );
+      expect(screen.getByText('Give your question a title.')).toBeVisible();
+      await fill(user);
+      await user.click(screen.getByRole('button', { name: 'Post question' }));
+      await waitFor(() =>
+        expect(screen.getByLabelText('Question title')).toHaveValue(''),
+      );
+      expect(screen.queryByText('Give your question a title.')).toBeNull();
+      expect(screen.queryByText('Describe your question.')).toBeNull();
+      expect(screen.getByLabelText('Question title')).toBeValid();
+      expect(screen.getByLabelText('Details')).toBeValid();
+    });
+
     it('posts with a UUID v7 id, clears the form and renews the id', async () => {
       const { user, calls } = render({
         'discussion.ask': () => question(),
