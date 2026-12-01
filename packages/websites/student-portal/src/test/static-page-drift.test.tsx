@@ -28,11 +28,14 @@ const context: PageContext = {
 };
 
 // The text a reader sees. Decoration (`aria-hidden`) is left out: a course
-// without an image has a coloured icon in the app and a plain block here.
+// without an image has a coloured icon in the app and a plain block here. So
+// is `hidden` text: the static page keeps a closed module's lessons for
+// crawlers, where the app doesn't draw them.
 const text = (element: Element | null | undefined): string => {
   const copy = element?.cloneNode(true) as Element | undefined;
-  for (const decoration of copy?.querySelectorAll('[aria-hidden="true"]') ??
-    []) {
+  for (const decoration of copy?.querySelectorAll(
+    '[aria-hidden="true"], [hidden]',
+  ) ?? []) {
     decoration.remove();
   }
   return (copy?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -110,7 +113,15 @@ const profile = {
   displayName: 'Gil Strang',
   headline: 'Professor of mathematics',
   bio: 'First paragraph.\n\nSecond paragraph.',
-  courses: [{ courseId: 'course-1', title: 'Linear Algebra' }],
+  courses: [
+    { courseId: 'course-1', title: 'Linear Algebra', ratingCount: 0 },
+    {
+      courseId: 'course-2',
+      title: 'Calculus',
+      ratingAverage: 4.25,
+      ratingCount: 3,
+    },
+  ],
 };
 
 describe('the static page and the interactive page', () => {
@@ -125,6 +136,34 @@ describe('the static page and the interactive page', () => {
         level: undefined,
         language: undefined,
         durationHours: undefined,
+      },
+    ],
+    [
+      'a course without outcomes, whose modules show in the first screen',
+      {
+        ...course,
+        description: 'Vectors and matrices.\n\nThen the four subspaces.',
+        learningOutcomes: [],
+        requirements: [],
+        modules: [
+          ...course.modules,
+          {
+            ...course.modules[0]!,
+            moduleId: 'module-2',
+            title: 'Spaces',
+            order: 2,
+            lessons: [
+              {
+                ...course.modules[0]!.lessons[0]!,
+                lessonId: 'lesson-2',
+                moduleId: 'module-2',
+                title: 'Column space',
+                kind: 'assignment' as const,
+                freePreview: true,
+              },
+            ],
+          },
+        ],
       },
     ],
   ])('show the same course header for %s', async (_name, data) => {
@@ -151,6 +190,13 @@ describe('the static page and the interactive page', () => {
     const tabs = (root: ParentNode) =>
       text(root.querySelector('nav[aria-label="Course sections"]'));
     expect(tabs(container)).toBe(tabs(expected));
+    // The sections down to the curriculum, which can show in the first screen
+    // when the header is short.
+    for (const id of ['outcomes', 'about', 'requirements', 'modules']) {
+      const section = (root: ParentNode) =>
+        text(root.querySelector(`section#${id}`));
+      expect(section(container), id).toBe(section(expected));
+    }
   });
 
   it('show the same instructor header', async () => {
@@ -168,6 +214,10 @@ describe('the static page and the interactive page', () => {
     const header = (root: ParentNode) =>
       text(root.querySelector('main > header'));
     expect(header(container)).toBe(header(expected));
+    // The course cards, which start in the first screen.
+    const courses = (root: ParentNode) =>
+      text(root.querySelector('section[aria-labelledby="instructor-courses"]'));
+    expect(courses(container)).toBe(courses(expected));
   });
 
   it('fails when one side changes alone', async () => {

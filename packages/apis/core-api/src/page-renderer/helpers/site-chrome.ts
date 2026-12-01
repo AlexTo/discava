@@ -16,10 +16,11 @@ const DISCAVA_URL = 'https://alexto.github.io/discava';
 // `MAIN_CONTENT_ID` in common-shadcn's skip link.
 const MAIN_CONTENT_ID = 'main-content';
 
-// lucide's `search` and `chevron-right`, as the portal draws them.
-const svg = (className: string, paths: string): string =>
+/** A lucide icon as the portal draws it: `paths` is the icon's inner markup. */
+export const svg = (className: string, paths: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="${className}">${paths}</svg>`;
 
+// lucide's `search` and `chevron-right`.
 const searchIcon = svg(
   'pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground',
   '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
