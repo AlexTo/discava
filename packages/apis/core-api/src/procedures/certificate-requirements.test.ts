@@ -155,6 +155,17 @@ describe('certificate.requirements', () => {
     });
   });
 
+  it('keeps complete-items met for a completed enrolment after an item is added', async () => {
+    db.enrolment.status = 'completed';
+    const result = await call();
+    expect(result.requirements[0]).toEqual({
+      kind: 'complete-items',
+      met: true,
+      done: 1,
+      total: 2,
+    });
+  });
+
   it('reports each quiz state under the criterion, passed ones included', async () => {
     db.course.certificateCriteria.requireQuizPass = true;
     db.items = [
