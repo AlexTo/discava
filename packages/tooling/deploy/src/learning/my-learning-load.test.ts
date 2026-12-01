@@ -13,10 +13,11 @@ import {
   sumContributions,
   type TableSnapshot,
 } from '@discava/core-table';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildLoadSeed,
   cleanLoadSeed,
+  inBatches,
   KEY_FIELDS,
   LOAD_COURSE_PREFIX,
   LOAD_INSTRUCTOR_HANDLE,
@@ -73,8 +74,55 @@ const fakeTable = () => {
       ];
     }),
   );
+  // The analytics rows the stream derives: aggregates read through the
+  // `analytics` collection, markers through their own query.
+  const analyticsNames = [
+    'courseStats',
+    'periodStats',
+    'lessonStats',
+    'quizQuestionStats',
+    'quizScoreStats',
+    'analyticsMarker',
+  ];
+  const analytics = new Map<string, Rec>();
+  for (const name of analyticsNames) {
+    (entities as Rec)[name] = {
+      delete: (keys: Rec[]) => ({
+        go: async () => {
+          for (const key of keys) {
+            analytics.delete(JSON.stringify([name, key]));
+          }
+          return { unprocessed: [] };
+        },
+      }),
+      query: {
+        primary: ({ courseId }: Rec) => ({
+          go: async () => ({
+            data: [...analytics.values()].filter(
+              (r) => r.name === name && r.courseId === courseId,
+            ),
+          }),
+        }),
+      },
+    };
+  }
+  const collections = {
+    analytics: ({ courseId }: Rec) => ({
+      go: async () => ({
+        data: Object.fromEntries(
+          analyticsNames.map((name) => [
+            name,
+            [...analytics.values()].filter(
+              (r) => r.name === name && r.courseId === courseId,
+            ),
+          ]),
+        ),
+      }),
+    }),
+  };
   return {
-    coreTable: { entities } as unknown as CoreTable,
+    coreTable: { entities, collections } as unknown as CoreTable,
+    analytics,
     stored,
     batchSizes,
     count: () => [...stored.values()].reduce((n, r) => n + r.size, 0),
@@ -279,6 +327,8 @@ describe('writeLoadSeed and cleanLoadSeed', () => {
   });
 
   it('retries records DynamoDB leaves unprocessed, and fails if they stay', async () => {
+    // No jitter, so the backoff waits are zero.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const seed = buildLoadSeed({ ...small, courses: 1 });
     const table = fakeTable();
     let first = true;
@@ -302,6 +352,29 @@ describe('writeLoadSeed and cleanLoadSeed', () => {
     await expect(write(table, seed, async () => {})).rejects.toThrow(
       /unprocessed/,
     );
+    vi.restoreAllMocks();
+  });
+
+  it('--clean also removes the analytics rows of the seeded courses only', async () => {
+    const table = fakeTable();
+    const seed = buildLoadSeed({ ...small, courses: 2 });
+    const row = (name: string, courseId: string, rest: Rec) => {
+      table.analytics.set(JSON.stringify([name, { courseId, ...rest }]), {
+        name,
+        courseId,
+        ...rest,
+      });
+    };
+    row('courseStats', 'load-0000', {});
+    row('lessonStats', 'load-0001', { lessonId: 'l1' });
+    row('analyticsMarker', 'load-0001', { markerId: 'FUNNEL#u#l1' });
+    row('courseStats', 'real-course', {});
+
+    await cleanLoadSeed(table.coreTable, seed, () => {});
+
+    expect([...table.analytics.values()]).toEqual([
+      { name: 'courseStats', courseId: 'real-course' },
+    ]);
   });
 
   it('--clean removes exactly what a seed wrote, and nothing else', async () => {
@@ -337,5 +410,49 @@ describe('writeLoadSeed and cleanLoadSeed', () => {
     );
     expect(left).toHaveLength(bystanders.length);
     expect(left).toEqual(expect.arrayContaining(bystanders));
+  });
+});
+
+describe('inBatches', () => {
+  const records = Array.from({ length: 30 }, (_, i) => ({ i }));
+
+  it('retries a throttled batch after a delay, and succeeds', async () => {
+    const delays: number[] = [];
+    const written: number[] = [];
+    let calls = 0;
+    await inBatches(
+      records,
+      async (batch) => {
+        calls++;
+        if (calls === 1) {
+          return batch;
+        }
+        if (calls === 2) {
+          throw Object.assign(new Error('slow down'), {
+            name: 'ThrottlingException',
+          });
+        }
+        written.push(batch.length);
+        return [];
+      },
+      async (ms) => {
+        delays.push(ms);
+      },
+    );
+    expect(delays).toHaveLength(2);
+    expect(delays.every((ms) => ms >= 0)).toBe(true);
+    expect(written.reduce((a, b) => a + b, 0)).toBe(30);
+  });
+
+  it('does not retry other errors', async () => {
+    await expect(
+      inBatches(
+        records,
+        async () => {
+          throw new Error('boom');
+        },
+        async () => {},
+      ),
+    ).rejects.toThrow('boom');
   });
 });

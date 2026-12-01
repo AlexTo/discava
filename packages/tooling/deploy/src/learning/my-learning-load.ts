@@ -206,17 +206,39 @@ interface BatchEntity {
   delete: (keys: Rec[]) => { go: () => Promise<{ unprocessed?: Rec[] }> };
 }
 const BATCH = 25;
-const CONCURRENCY = 8;
-const RETRIES = 5;
+// Few in flight: a course's items share one partition, which DynamoDB
+// throttles well below the table's capacity.
+const CONCURRENCY = 3;
+const RETRIES = 20;
+const BASE_DELAY_MS = 200;
+const MAX_DELAY_MS = 10_000;
+const THROTTLE_ERRORS = [
+  'ThrottlingException',
+  'ProvisionedThroughputExceededException',
+];
 
 const entityOf = (coreTable: CoreTable, name: EntityName) =>
   coreTable.entities[name] as unknown as BatchEntity;
 
-// Runs `write` over `records` in batches of 25, 8 at a time, retrying what
-// DynamoDB leaves unprocessed.
-const inBatches = async (
+const isThrottle = (error: unknown) =>
+  THROTTLE_ERRORS.includes(
+    (error as { name?: string } | undefined)?.name ?? '',
+  );
+
+// Exponential backoff with full jitter.
+const backoffMs = (attempt: number) =>
+  Math.random() * Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** attempt);
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// Runs `write` over `records` in batches of 25, a few at a time. What
+// DynamoDB leaves unprocessed, or a throttled batch as a whole, is retried
+// after an exponential backoff with jitter.
+export const inBatches = async (
   records: Rec[],
   write: (batch: Rec[]) => Promise<Rec[] | undefined>,
+  wait: (ms: number) => Promise<void> = sleep,
 ) => {
   let next = 0;
   await Promise.all(
@@ -233,7 +255,16 @@ const inBatches = async (
                 `${batch.length} records stayed unprocessed after ${RETRIES} retries`,
               );
             }
-            batch = (await write(batch)) ?? [];
+            if (attempt > 0) {
+              await wait(backoffMs(attempt - 1));
+            }
+            try {
+              batch = (await write(batch)) ?? [];
+            } catch (error) {
+              if (!isThrottle(error)) {
+                throw error;
+              }
+            }
           }
         }
       },
@@ -311,9 +342,66 @@ export const writeLoadSeed = async (
   }
 };
 
+// The attributes that identify each analytics aggregate and marker.
+const ANALYTICS_KEY_FIELDS = {
+  courseStats: ['courseId'],
+  periodStats: ['courseId', 'periodKey'],
+  lessonStats: ['courseId', 'lessonId'],
+  quizQuestionStats: ['courseId', 'contentItemId', 'questionId'],
+  quizScoreStats: ['courseId', 'contentItemId'],
+  analyticsMarker: ['courseId', 'markerId'],
+} as const;
+
 /**
- * Deletes everything a seed with the same options wrote, outlines included.
- * The ids are fixed, so nothing is read or scanned.
+ * Deletes the analytics rows the stream wrote for the seeded courses
+ * (`analytics#<courseId>` and `analyticsmark#<courseId>`). They are read by
+ * course, as the stream may still be writing them.
+ */
+const cleanAnalytics = async (
+  coreTable: CoreTable,
+  seed: LoadSeed,
+  log: (message: string) => void,
+) => {
+  const all = { pages: 'all' } as const;
+  const names = Object.keys(
+    ANALYTICS_KEY_FIELDS,
+  ) as (keyof typeof ANALYTICS_KEY_FIELDS)[];
+  const found = Object.fromEntries(names.map((name) => [name, [] as Rec[]]));
+  for (const { courseId } of seed.courses) {
+    const stored = (await coreTable.collections
+      .analytics({ courseId: courseId as string })
+      .go(all)) as unknown as { data: Record<string, Rec[]> };
+    const markers = (await coreTable.entities.analyticsMarker.query
+      .primary({ courseId: courseId as string })
+      .go(all)) as unknown as { data: Rec[] };
+    for (const name of names) {
+      found[name].push(
+        ...(name === 'analyticsMarker'
+          ? markers.data
+          : (stored.data[name] ?? [])),
+      );
+    }
+  }
+  for (const name of names) {
+    const entity = coreTable.entities[name] as unknown as BatchEntity;
+    const keys = found[name].map((record) =>
+      Object.fromEntries(
+        ANALYTICS_KEY_FIELDS[name].map((field) => [field, record[field]]),
+      ),
+    );
+    await inBatches(
+      keys,
+      async (batch) => (await entity.delete(batch).go()).unprocessed,
+    );
+    log(`[seed-my-learning-load] Deleted ${keys.length} ${name}`);
+  }
+};
+
+/**
+ * Deletes everything a seed with the same options wrote, outlines included,
+ * then the analytics rows the stream derived from it. The ids are fixed, so
+ * only the analytics rows are read. The stream may still be writing those
+ * when the rest is gone; run `--clean` again once the queues have drained.
  */
 export const cleanLoadSeed = async (
   coreTable: CoreTable,
@@ -334,4 +422,5 @@ export const cleanLoadSeed = async (
     );
     log(`[seed-my-learning-load] Deleted ${records[name].length} ${name}`);
   }
+  await cleanAnalytics(coreTable, seed, log);
 };
