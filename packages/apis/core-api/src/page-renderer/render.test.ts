@@ -119,6 +119,18 @@ describe('renderCoursePage', () => {
     expect(JSON.parse(page.pageData)).toHaveProperty('review.list');
   });
 
+  it('says "1 hour" for a one-hour course and "hours" otherwise', () => {
+    const render = (durationHours: number) =>
+      renderCoursePage(context(true), {
+        course: { ...fullCourse, durationHours },
+        summary: { count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
+        reviews: { items: [], cursor: null },
+      }).root;
+    expect(render(1)).toContain('1 hour');
+    expect(render(1)).not.toContain('1 hours');
+    expect(render(4)).toContain('4 hours');
+  });
+
   it('links and labels a free preview lesson, and only that lesson', () => {
     const [lesson] = fullCourse.modules[0]!.lessons;
     const page = renderCoursePage(context(true), {

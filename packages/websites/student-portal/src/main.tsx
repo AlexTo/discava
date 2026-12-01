@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import CognitoAuth from '@discava/common-shadcn/components/cognito-auth';
-import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { BrandProvider } from '@discava/common-web-utils/brand';
 import QueryClientProvider from '@discava/common-web-utils/query-client';
 import {
@@ -53,14 +52,26 @@ seedFromPageData(
 );
 
 const root = document.getElementById('root');
+
+// createRoot empties #root, so while runtime-config.json and the brand load,
+// keep showing the page renderer's HTML (FR-012) instead of a blank page. An
+// empty #root (a plain SPA load) falls back to showing nothing.
+const staticHtml = root?.innerHTML.trim() ?? '';
+const loadingFallback = staticHtml ? (
+  <div
+    style={{ display: 'contents' }}
+    dangerouslySetInnerHTML={{ __html: staticHtml }}
+  />
+) : null;
+
 root &&
   createRoot(root).render(
     <React.StrictMode>
       <RuntimeConfigProvider
         localDevConfig={LOCAL_DEV_CONFIG}
-        fallback={<Spinner />}
+        fallback={loadingFallback}
       >
-        <BrandProvider fallback={<Spinner />}>
+        <BrandProvider fallback={loadingFallback}>
           <CognitoAuth
             // Runs above <RouterProvider>, so useNavigate isn't available here:
             // navigate via the router instance directly.

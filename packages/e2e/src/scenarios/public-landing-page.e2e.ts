@@ -117,6 +117,39 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     });
   });
 
+  await test.step('a hard reload keeps the page content on screen: #root is never emptied', async () => {
+    const courseId = instructor.url().split('/').pop() as string;
+    await visitor.goto(coursePageUrl(courseId));
+    await expect(
+      visitor.getByRole('heading', { level: 1, name: title }),
+    ).toBeVisible();
+    // A reload starts a new document, so watch from an init script. It records
+    // every moment #root, once it has content, is empty or shows the spinner.
+    await visitor.addInitScript(() => {
+      const w = window as unknown as { __blank: number };
+      w.__blank = 0;
+      let seen = false;
+      new MutationObserver(() => {
+        const root = document.getElementById('root');
+        if (!root) return;
+        const filled = !!root.querySelector('h1');
+        const blank =
+          !root.firstElementChild || !!root.querySelector('[role="status"]');
+        if (filled) seen = true;
+        else if (seen || blank) w.__blank++;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await visitor.reload();
+    await expect(
+      visitor.getByRole('heading', { level: 1, name: title }),
+    ).toBeVisible();
+    expect(
+      await visitor.evaluate(
+        () => (window as unknown as { __blank?: number }).__blank ?? 0,
+      ),
+    ).toBe(0);
+  });
+
   await test.step('the section tabs and the modules card stay on the course page', async () => {
     const courseId = instructor.url().split('/').pop() as string;
     const coursePage = coursePageUrl(courseId);

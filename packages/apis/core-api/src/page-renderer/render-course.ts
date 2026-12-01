@@ -102,7 +102,12 @@ export const renderCoursePage = (
         ]
       : []),
     ...(course.durationHours !== undefined
-      ? [['Duration', `${course.durationHours} hours`] as [string, string]]
+      ? [
+          [
+            'Duration',
+            `${course.durationHours} ${course.durationHours === 1 ? 'hour' : 'hours'}`,
+          ] as [string, string],
+        ]
       : []),
     ...(course.category
       ? [['Category', course.category.name] as [string, string]]
