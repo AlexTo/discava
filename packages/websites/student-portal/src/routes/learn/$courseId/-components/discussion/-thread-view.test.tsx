@@ -263,6 +263,23 @@ describe('ThreadView', () => {
     });
   });
 
+  it('shows no missing-reply error once a reply made after one is posted', async () => {
+    const { user } = render({}, { 'discussion.reply': () => post() });
+    await user.click(await screen.findByRole('button', { name: 'Post reply' }));
+    expect(
+      screen.getByText('Write your reply before posting it.'),
+    ).toBeVisible();
+    await user.type(screen.getByLabelText('Your reply'), 'Thanks');
+    await user.click(screen.getByRole('button', { name: 'Post reply' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Your reply')).toHaveValue(''),
+    );
+    expect(
+      screen.queryByText('Write your reply before posting it.'),
+    ).toBeNull();
+    expect(screen.getByLabelText('Your reply')).toBeValid();
+  });
+
   it('keeps the form and the post id when the reply fails, showing the message', async () => {
     const { user, calls } = render(
       {},

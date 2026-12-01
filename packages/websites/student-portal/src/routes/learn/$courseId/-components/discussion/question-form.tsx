@@ -31,12 +31,14 @@ export function QuestionForm({ lesson }: { lesson: LessonRef }) {
   const [postId, renewPostId] = usePostId();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [missing, setMissing] = useState(false);
 
   const ask = useMutation(
     trpc.discussion.ask.mutationOptions({
       onSuccess: () => {
         setTitle('');
         setBody('');
+        setMissing(false);
         renewPostId();
         void queryClient.invalidateQueries({
           queryKey: trpc.discussion.listQuestions.pathKey(),
@@ -46,7 +48,6 @@ export function QuestionForm({ lesson }: { lesson: LessonRef }) {
   );
   const noTitle = title.trim() === '';
   const noBody = body.trim() === '';
-  const [missing, setMissing] = useState(false);
 
   return (
     <form
