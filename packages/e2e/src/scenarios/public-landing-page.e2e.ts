@@ -117,6 +117,53 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     });
   });
 
+  await test.step('a hard reload keeps the page content on screen: #root is never emptied', async () => {
+    const courseId = instructor.url().split('/').pop() as string;
+    // Locally the student portal's dev server answers /learn/<id> with an
+    // empty #root. Deployed, CloudFront serves the page renderer's HTML there,
+    // so answer the document request with that, as the browser gets it.
+    await visitor.route(`${PORTALS.student}/learn/*`, async (route) => {
+      if (route.request().resourceType() !== 'document') {
+        return route.fallback();
+      }
+      const rendered = await route.fetch({
+        url: `${PAGE_RENDERER}/learn/${courseId}`,
+      });
+      return route.fulfill({ response: rendered });
+    });
+    // A reload starts a new document, so watch from an init script. It notes
+    // whether the page renderer's heading is in #root before the app mounts,
+    // then counts every change that leaves #root without a heading: emptied,
+    // or only the spinner.
+    await visitor.addInitScript(() => {
+      const w = window as unknown as { __static: boolean; __blank: number };
+      w.__static = false;
+      w.__blank = 0;
+      document.addEventListener('DOMContentLoaded', () => {
+        w.__static = !!document.querySelector('#root h1');
+      });
+      let seen = false;
+      new MutationObserver(() => {
+        const heading = document.querySelector('#root h1');
+        if (heading) seen = true;
+        else if (seen) w.__blank++;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await visitor.goto(coursePageUrl(courseId));
+    await visitor.reload();
+    await expect(
+      visitor.getByRole('heading', { level: 1, name: title }),
+    ).toBeVisible();
+    const state = await visitor.evaluate(() => {
+      const w = window as unknown as { __static: boolean; __blank: number };
+      return { rendered: w.__static, blank: w.__blank };
+    });
+    expect(state.rendered, 'the page renderer HTML was loaded').toBe(true);
+    expect(state.blank, 'times #root lost its heading').toBe(0);
+    await screenshot(visitor, 'course page after a hard reload');
+    await visitor.unroute(`${PORTALS.student}/learn/*`);
+  });
+
   await test.step('the section tabs and the modules card stay on the course page', async () => {
     const courseId = instructor.url().split('/').pop() as string;
     const coursePage = coursePageUrl(courseId);
