@@ -47,6 +47,8 @@ test.describe('lesson discussions', () => {
     await questions.getByLabel('Details').fill('Where does Reading 1 begin?');
     await questions.getByRole('button', { name: 'Post question' }).click();
     await expect(questions.getByText('How do I start?')).toBeVisible();
+    await expect(questions.getByLabel('Question title')).toHaveValue('');
+    await screenshot(page, 'the question form cleared after posting');
 
     // A classmate answers it and upvotes the question.
     const classmate = await enrolledStudent('Kim', key.courseId);
