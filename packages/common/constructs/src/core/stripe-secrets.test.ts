@@ -94,4 +94,36 @@ describe('StripeSecrets', () => {
       'secretsmanager:PutSecretValue',
     );
   });
+
+  it('lets the connect function read both secrets for rollback', () => {
+    const { stack, secrets, role } = build();
+    secrets.grantReadApiKey(role('Checkout'));
+    secrets.grantReadWebhookSecret(role('Webhook'));
+    secrets.grantWrite(role('Connect'));
+    const template = Template.fromStack(stack);
+    const resourcesReadable = (id: string, action: string) =>
+      Object.values(template.findResources('AWS::IAM::Policy'))
+        .filter((p) =>
+          (p.Properties.Roles as { Ref: string }[]).some((r) =>
+            r.Ref.startsWith(id),
+          ),
+        )
+        .flatMap(
+          (p) =>
+            p.Properties.PolicyDocument.Statement as {
+              Action: string | string[];
+              Resource: unknown;
+            }[],
+        )
+        .filter((s) => [s.Action].flat().includes(action))
+        .map((s) => JSON.stringify(s.Resource));
+    const reads = resourcesReadable('Connect', 'secretsmanager:GetSecretValue');
+    expect(reads.some((r) => r.includes('ApiKey'))).toBe(true);
+    expect(reads.some((r) => r.includes('WebhookSigningSecret'))).toBe(true);
+    for (const id of ['Checkout', 'Webhook']) {
+      expect(actionsOf(template, id)).not.toContain(
+        'secretsmanager:PutSecretValue',
+      );
+    }
+  });
 });
