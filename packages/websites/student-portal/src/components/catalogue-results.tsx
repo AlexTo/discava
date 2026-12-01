@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { ResponsivePanel } from '@discava/common-shadcn/components/responsive-panel';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
@@ -20,6 +21,7 @@ import {
 } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useCoreApi } from '../api';
+import { useFocusNewItems } from '../hooks/use-focus-new-items';
 import {
   type CatalogueFilters,
   catalogueFiltersToInput,
@@ -90,6 +92,10 @@ export function CatalogueResults({
     ),
   );
   const results = searchQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const { list: resultsList, onLoadMore } = useFocusNewItems<HTMLDivElement>(
+    results.length,
+    searchQuery.isFetchingNextPage,
+  );
   const facets = searchQuery.data?.pages[0]?.facets;
   const activeCount = countCatalogueFilters(filters);
   const coldStart = isColdStart(searchQuery.error ?? searchQuery.failureReason);
@@ -162,7 +168,10 @@ export function CatalogueResults({
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {results.length} {results.length === 1 ? 'course' : 'courses'}
             </p>
-            <div className="mt-4 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            <div
+              ref={resultsList}
+              className="mt-4 grid gap-6 md:grid-cols-2 xl:grid-cols-3"
+            >
               {results.map((course) => (
                 <CourseCard
                   key={course.courseId}
@@ -172,16 +181,18 @@ export function CatalogueResults({
             </div>
             {searchQuery.hasNextPage && (
               <div className="mt-6 flex justify-center">
-                <Button
+                <PendingButton
                   type="button"
                   variant="outline"
-                  disabled={searchQuery.isFetchingNextPage}
-                  onClick={() => searchQuery.fetchNextPage()}
+                  pending={searchQuery.isFetchingNextPage}
+                  pendingLabel="Loading…"
+                  onClick={() => {
+                    onLoadMore();
+                    void searchQuery.fetchNextPage();
+                  }}
                 >
-                  {searchQuery.isFetchingNextPage
-                    ? 'Loading…'
-                    : 'Load more results'}
-                </Button>
+                  Load more results
+                </PendingButton>
               </div>
             )}
           </>

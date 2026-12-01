@@ -98,8 +98,11 @@ export function NotificationBell({
           <Button
             variant="ghost"
             size="sm"
-            disabled={unreadCount === 0}
-            onClick={onMarkAllRead}
+            aria-disabled={unreadCount === 0}
+            className={unreadCount === 0 ? 'cursor-not-allowed opacity-50' : ''}
+            onClick={() => {
+              if (unreadCount > 0) onMarkAllRead();
+            }}
           >
             Mark all as read
           </Button>

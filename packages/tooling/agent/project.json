@@ -36,6 +36,20 @@
         "cwd": "{projectRoot}"
       }
     },
+    "agent-conflict-status": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsx src/agent-conflicts/main.ts",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "pr-scope": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsx src/pr-scope/main.ts",
+        "cwd": "{projectRoot}"
+      }
+    },
     "ui-screenshots": {
       "executor": "nx:run-commands",
       "options": {

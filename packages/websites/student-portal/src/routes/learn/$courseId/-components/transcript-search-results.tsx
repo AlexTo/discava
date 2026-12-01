@@ -59,9 +59,12 @@ export function TranscriptSearchResults({
     status = waking ? 'Search is starting up' : 'Searching…';
     body = (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
-        <Spinner role="presentation" aria-hidden="true" />
-        {/* "Searching…" is already in the status region below. */}
-        <p className="text-sm text-muted-foreground" aria-hidden={!waking}>
+        <Spinner />
+        {/* The status line below says "Searching…" to a screen reader. */}
+        <p
+          aria-hidden={waking ? undefined : true}
+          className="text-sm text-muted-foreground"
+        >
           {waking
             ? 'Search is starting up. This can take a minute or two.'
             : 'Searching…'}
@@ -73,7 +76,7 @@ export function TranscriptSearchResults({
       <ErrorAlert
         type="error"
         header="Couldn't search the transcripts"
-        onRetry={() => search.refetch()}
+        onRetry={() => void search.refetch()}
       >
         <p>{apiErrorMessage(search.error)}</p>
       </ErrorAlert>

@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 export const VerifyCertificateInputSchema = z.object({
@@ -75,7 +76,7 @@ export const MyCertificatesInputSchema = z.void();
 
 export const MyCertificateSchema = z.object({
   certificateId: z.string().max(100),
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   courseTitle: z.string(),
   learnerName: z.string(),
   completedAt: z.string(),
@@ -89,7 +90,7 @@ export type IMyCertificate = z.output<typeof MyCertificateSchema>;
 export const MyCertificatesOutputSchema = z.array(MyCertificateSchema);
 
 export const CertificatePdfInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type ICertificatePdfInput = z.output<typeof CertificatePdfInputSchema>;
@@ -102,7 +103,7 @@ export const CertificatePdfOutputSchema = z.object({
 export type ICertificatePdfOutput = z.output<typeof CertificatePdfOutputSchema>;
 
 export const CertificateRequirementsInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type ICertificateRequirementsInput = z.output<
@@ -110,15 +111,15 @@ export type ICertificateRequirementsInput = z.output<
 >;
 
 export const QuizRequirementItemSchema = z.object({
-  contentItemId: z.string().max(128),
-  lessonId: z.string().max(128),
+  contentItemId: entityId().max(128),
+  lessonId: entityId().max(128),
   title: z.string(),
   state: z.enum(['passed', 'not-attempted', 'not-passed', 'no-attempts-left']),
 });
 
 export const UploadRequirementItemSchema = z.object({
-  contentItemId: z.string().max(128),
-  lessonId: z.string().max(128),
+  contentItemId: entityId().max(128),
+  lessonId: entityId().max(128),
   title: z.string(),
   state: z.enum(['met', 'not-submitted', 'awaiting-grade', 'below-score']),
   // The caller's returned score, once there is one.

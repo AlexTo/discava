@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import { CurriculumVisibilitySchema } from './visibility.js';
 
@@ -11,9 +12,9 @@ import { CurriculumVisibilitySchema } from './visibility.js';
 export const LessonKindSchema = z.enum(['lesson', 'assignment']);
 
 export const LessonSchema = z.object({
-  lessonId: z.string().max(128),
-  moduleId: z.string().max(128),
-  courseId: z.string().max(128),
+  lessonId: entityId().max(128),
+  moduleId: entityId().max(128),
+  courseId: entityId().max(128),
   kind: LessonKindSchema,
   title: z.string(),
   description: z.string().optional(),
@@ -36,8 +37,8 @@ export const LessonSchema = z.object({
 export type ILesson = z.output<typeof LessonSchema>;
 
 export const CreateLessonInputSchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
   title: z.string().trim().min(1).max(200),
   description: z.string().max(2000).optional(),
 });
@@ -49,9 +50,9 @@ export const CreateLessonOutputSchema = LessonSchema;
 export type ICreateLessonOutput = z.output<typeof CreateLessonOutputSchema>;
 
 export const UpdateLessonInputSchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
-  lessonId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
+  lessonId: entityId().max(128),
   title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(2000).optional(),
 });
@@ -63,9 +64,9 @@ export const UpdateLessonOutputSchema = LessonSchema;
 export type IUpdateLessonOutput = z.output<typeof UpdateLessonOutputSchema>;
 
 export const DeleteLessonInputSchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
-  lessonId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
+  lessonId: entityId().max(128),
 });
 
 export type IDeleteLessonInput = z.output<typeof DeleteLessonInputSchema>;
@@ -75,9 +76,9 @@ export const DeleteLessonOutputSchema = LessonSchema;
 export type IDeleteLessonOutput = z.output<typeof DeleteLessonOutputSchema>;
 
 const LessonKeySchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
-  lessonId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
+  lessonId: entityId().max(128),
 });
 
 export const SetLessonFreePreviewInputSchema = LessonKeySchema.extend({
@@ -131,8 +132,8 @@ export type IDeleteLessonPermanentlyOutput = z.output<
 >;
 
 export const ReorderLessonsInputSchema = z.object({
-  courseId: z.string().max(128),
-  moduleId: z.string().max(128),
+  courseId: entityId().max(128),
+  moduleId: entityId().max(128),
   lessonIds: z.array(z.string()).min(1),
 });
 

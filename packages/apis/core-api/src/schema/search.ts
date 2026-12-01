@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // Filters: values within one are OR, filters across fields are AND. Values
@@ -40,7 +41,7 @@ export const SearchCoursesInputSchema = z.object({
 export type ISearchCoursesInput = z.output<typeof SearchCoursesInputSchema>;
 
 export const SearchCourseHitSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   description: z.string().optional(),
   imageKey: z.string().optional(),
@@ -99,7 +100,7 @@ export const SuggestCoursesOutputSchema = z.object({
   items: z
     .array(
       z.object({
-        courseId: z.string().max(128),
+        courseId: entityId().max(128),
         title: z.string(),
         imageKey: z.string().optional(),
       }),

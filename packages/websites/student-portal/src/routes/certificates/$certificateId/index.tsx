@@ -56,9 +56,6 @@ function RouteComponent() {
           data-testid="certificate-loading"
         >
           <h1 className="sr-only">Certificate</h1>
-          <p role="status" className="sr-only">
-            Loading…
-          </p>
           <Skeleton className="mx-auto h-4 w-48" />
           <Skeleton className="mx-auto h-8 w-64" />
           <Skeleton className="mx-auto h-4 w-56" />

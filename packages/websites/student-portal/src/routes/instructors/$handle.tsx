@@ -86,16 +86,14 @@ function RouteComponent() {
         className="mb-6"
       />
       {profileQuery.isPending ? (
-        <>
+        <div
+          role="status"
+          className="flex items-center justify-center gap-3 py-16 text-muted-foreground"
+        >
           <h1 className="sr-only">Instructor</h1>
-          <div
-            role="status"
-            className="flex items-center justify-center gap-3 py-16 text-sm text-muted-foreground"
-          >
-            <Spinner role="presentation" aria-hidden="true" />
-            Loading…
-          </div>
-        </>
+          <Spinner />
+          <span>Loading…</span>
+        </div>
       ) : notFound ? (
         <NotFound />
       ) : profileQuery.isError || !profile ? (

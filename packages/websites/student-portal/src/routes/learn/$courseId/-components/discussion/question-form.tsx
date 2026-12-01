@@ -4,7 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
-import { Button } from '@discava/common-shadcn/components/ui/button';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
@@ -44,14 +44,23 @@ export function QuestionForm({ lesson }: { lesson: LessonRef }) {
       },
     }),
   );
-  const empty = title.trim() === '' || body.trim() === '';
+  const noTitle = title.trim() === '';
+  const noBody = body.trim() === '';
+  const [missing, setMissing] = useState(false);
 
   return (
     <form
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!empty && !ask.isPending) {
+        if (noTitle || noBody) {
+          setMissing(true);
+          document
+            .getElementById(noTitle ? 'question-title' : 'question-body')
+            ?.focus();
+          return;
+        }
+        if (!ask.isPending) {
           ask.mutate({ ...lesson, postId, title, body });
         }
       }}
@@ -62,8 +71,17 @@ export function QuestionForm({ lesson }: { lesson: LessonRef }) {
           id="question-title"
           value={title}
           maxLength={DISCUSSION_TITLE_MAX}
+          aria-invalid={missing && noTitle}
+          aria-describedby={
+            missing && noTitle ? 'question-title-error' : undefined
+          }
           onChange={(event) => setTitle(event.target.value)}
         />
+        {missing && noTitle ? (
+          <p id="question-title-error" className="text-sm text-destructive">
+            Give your question a title.
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {title.length} / {DISCUSSION_TITLE_MAX}
         </p>
@@ -75,8 +93,17 @@ export function QuestionForm({ lesson }: { lesson: LessonRef }) {
           value={body}
           rows={4}
           maxLength={DISCUSSION_BODY_MAX}
+          aria-invalid={missing && noBody}
+          aria-describedby={
+            missing && noBody ? 'question-body-error' : undefined
+          }
           onChange={(event) => setBody(event.target.value)}
         />
+        {missing && noBody ? (
+          <p id="question-body-error" className="text-sm text-destructive">
+            Describe your question.
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {body.length} / {DISCUSSION_BODY_MAX.toLocaleString('en-US')}
         </p>
@@ -86,9 +113,13 @@ export function QuestionForm({ lesson }: { lesson: LessonRef }) {
           {apiErrorMessage(ask.error)}
         </ErrorAlert>
       ) : null}
-      <Button type="submit" disabled={empty || ask.isPending}>
+      <PendingButton
+        type="submit"
+        pending={ask.isPending}
+        pendingLabel="Posting…"
+      >
         Post question
-      </Button>
+      </PendingButton>
     </form>
   );
 }

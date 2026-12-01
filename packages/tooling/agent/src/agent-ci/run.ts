@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   AGENT_BRANCH,
+  type CiPlan,
   EXHAUSTED_LABEL,
   planCi,
   REVIEW_STATUS_CONTEXT,
@@ -107,6 +108,75 @@ const bodyFile = (body: string): string => {
   return file;
 };
 
+// Posts what `planCi` decided: the give-up comment, or the attempt label and
+// the failed review status that sends the agent back. Shared with
+// agent-conflicts.
+export const applyCiPlan = (
+  gh: Deps['gh'],
+  notice: (message: string) => void,
+  {
+    repository,
+    number,
+    headSha,
+    url,
+    plan,
+  }: {
+    repository: string;
+    number: number;
+    headSha: string;
+    url: string;
+    plan: Exclude<CiPlan, { action: 'ignore' }>;
+  },
+): void => {
+  if (plan.action === 'give-up') {
+    gh([
+      'api',
+      '-X',
+      'POST',
+      `repos/${repository}/issues/${number}/labels`,
+      '-f',
+      `labels[]=${EXHAUSTED_LABEL}`,
+    ]);
+    gh([
+      'api',
+      '-X',
+      'POST',
+      `repos/${repository}/issues/${number}/comments`,
+      '-F',
+      `body=@${bodyFile(plan.comment)}`,
+    ]);
+    notice(`Gave up on #${number} after the attempt limit`);
+    return;
+  }
+  // The label first: if the status then fails to post, the next failed run
+  // counts one more attempt instead of repeating this one for ever.
+  gh([
+    'api',
+    '-X',
+    'POST',
+    `repos/${repository}/issues/${number}/labels`,
+    '-f',
+    `labels[]=${plan.label}`,
+  ]);
+  gh([
+    'api',
+    '-X',
+    'POST',
+    `repos/${repository}/statuses/${headSha}`,
+    '-f',
+    'state=failure',
+    '-f',
+    `context=${REVIEW_STATUS_CONTEXT}`,
+    '-f',
+    `description=${plan.description}`,
+    '-f',
+    `target_url=${url}`,
+  ]);
+  notice(
+    `Sent #${number} back to the agent (fix attempt ${plan.attempt}): ${plan.description}`,
+  );
+};
+
 export const run = ({ env, gh, log }: Deps): void => {
   const repository = env.GITHUB_REPOSITORY;
   if (!repository || !env.GITHUB_EVENT_PATH) {
@@ -189,51 +259,11 @@ export const run = ({ env, gh, log }: Deps): void => {
     log(JSON.stringify({ pullRequest: number, plan }, null, 2));
     return;
   }
-  if (plan.action === 'give-up') {
-    gh([
-      'api',
-      '-X',
-      'POST',
-      `repos/${repository}/issues/${number}/labels`,
-      '-f',
-      `labels[]=${EXHAUSTED_LABEL}`,
-    ]);
-    gh([
-      'api',
-      '-X',
-      'POST',
-      `repos/${repository}/issues/${number}/comments`,
-      '-F',
-      `body=@${bodyFile(plan.comment)}`,
-    ]);
-    notice(`Gave up on #${number} after the attempt limit`);
-    return;
-  }
-  // The label first: if the status then fails to post, the next failed run
-  // counts one more attempt instead of repeating this one for ever.
-  gh([
-    'api',
-    '-X',
-    'POST',
-    `repos/${repository}/issues/${number}/labels`,
-    '-f',
-    `labels[]=${plan.label}`,
-  ]);
-  gh([
-    'api',
-    '-X',
-    'POST',
-    `repos/${repository}/statuses/${trigger.headSha}`,
-    '-f',
-    'state=failure',
-    '-f',
-    `context=${REVIEW_STATUS_CONTEXT}`,
-    '-f',
-    `description=${plan.description}`,
-    '-f',
-    `target_url=${trigger.url}`,
-  ]);
-  notice(
-    `Sent #${number} back to the agent (fix attempt ${plan.attempt}): ${plan.description}`,
-  );
+  applyCiPlan(gh, notice, {
+    repository,
+    number,
+    headSha: trigger.headSha,
+    url: trigger.url,
+    plan,
+  });
 };

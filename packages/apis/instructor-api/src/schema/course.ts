@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { LANGUAGES, LEVELS } from '@discava/core-table';
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import { ContentItemSchema } from './content-item.js';
 import { CoursePreviewSummarySchema } from './course-preview.js';
@@ -19,7 +20,7 @@ export const CreateCourseInputSchema = z.object({
 export type ICreateCourseInput = z.output<typeof CreateCourseInputSchema>;
 
 export const CourseSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   description: z.string().optional(),
   status: CourseStatusSchema,
@@ -53,7 +54,7 @@ export const CreateCourseOutputSchema = CourseSchema;
 export type ICreateCourseOutput = z.output<typeof CreateCourseOutputSchema>;
 
 export const ArchiveCourseInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IArchiveCourseInput = z.output<typeof ArchiveCourseInputSchema>;
@@ -63,7 +64,7 @@ export const ArchiveCourseOutputSchema = CourseSchema;
 export type IArchiveCourseOutput = z.output<typeof ArchiveCourseOutputSchema>;
 
 export const PublishCourseInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IPublishCourseInput = z.output<typeof PublishCourseInputSchema>;
@@ -73,7 +74,7 @@ export const PublishCourseOutputSchema = CourseSchema;
 export type IPublishCourseOutput = z.output<typeof PublishCourseOutputSchema>;
 
 export const RestoreCourseInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IRestoreCourseInput = z.output<typeof RestoreCourseInputSchema>;
@@ -87,7 +88,7 @@ export type IRestoreCourseOutput = z.output<typeof RestoreCourseOutputSchema>;
 export const COURSE_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
 export const CreateCourseImageUploadUrlInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   // The cropped image's exact size: the presigned URL only accepts this many
   // bytes.
   contentLength: z.number().int().positive().max(COURSE_IMAGE_MAX_BYTES),
@@ -109,7 +110,7 @@ export type ICreateCourseImageUploadUrlOutput = z.output<
 >;
 
 export const UpdateCourseImageInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   // An image uploaded through createImageUploadUrl, or null to remove it.
   imageKey: z.string().nullable(),
 });
@@ -125,7 +126,7 @@ export type IUpdateCourseImageOutput = z.output<
 >;
 
 export const SetCourseCertificatesInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   enabled: z.boolean(),
 });
 
@@ -142,7 +143,7 @@ export type ISetCourseCertificatesOutput = z.output<
 // The limit is checked by normaliseFirstLessonPrompt, so that an over-long
 // text gets its own message. This one only bounds what the API will read.
 export const SetCourseFirstLessonPromptInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   prompt: z.string().max(800).nullable(),
 });
 
@@ -158,7 +159,7 @@ export type ISetCourseFirstLessonPromptOutput = z.output<
 
 export const SetCertificateCriteriaInputSchema = z
   .object({
-    courseId: z.string().max(128),
+    courseId: entityId().max(128),
     requireQuizPass: z.boolean(),
     // A whole percent from 1 to 100; null removes the requirement, and
     // leaving it out keeps the stored value.
@@ -177,7 +178,7 @@ export type ISetCertificateCriteriaOutput = z.output<
 >;
 
 export const SetCoursePriceInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   priceAmount: z.number(),
   priceCurrency: z.string(),
 });
@@ -220,7 +221,7 @@ export const CourseReviewSummarySchema = z.object({
 export type ICourseReviewSummary = z.output<typeof CourseReviewSummarySchema>;
 
 export const SubmitCourseForReviewInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type ISubmitCourseForReviewInput = z.output<
@@ -228,7 +229,7 @@ export type ISubmitCourseForReviewInput = z.output<
 >;
 
 export const ViewCourseInputSchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
 });
 
 export type IViewCourseInput = z.output<typeof ViewCourseInputSchema>;

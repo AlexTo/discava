@@ -204,7 +204,7 @@ export function VideoQuestionCard({
             ref={optionsRef}
             aria-labelledby={`${id}-legend`}
             aria-describedby={needChoice ? `${id}-choose` : undefined}
-            disabled={pending}
+            aria-disabled={pending}
             className="space-y-3"
           >
             <legend id={`${id}-legend`} className="sr-only">
@@ -218,8 +218,8 @@ export function VideoQuestionCard({
               multiple={multiple}
               options={question.options}
               answer={selected}
-              disabled={pending}
               onAnswer={(next) => {
+                if (pending) return;
                 setNeedChoice(false);
                 setChosen(next);
               }}

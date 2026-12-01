@@ -171,9 +171,14 @@ describe('ThreadView', () => {
     const reply = (await screen.findByText('Try the basics.')).closest('div')!
       .parentElement!;
     await user.click(within(reply).getByRole('button', { name: 'Report' }));
-    expect(
-      await within(reply).findByRole('button', { name: 'Reported' }),
-    ).toBeDisabled();
+    const reported = await within(reply).findByRole('button', {
+      name: 'Reported',
+    });
+    // Still focusable, so the keyboard user stays where they were.
+    expect(reported).toHaveAttribute('aria-disabled', 'true');
+    expect(reported).toHaveFocus();
+    await user.click(reported);
+    expect(calls.filter((c) => c.path === 'discussion.report')).toHaveLength(1);
     expect(calls.find((c) => c.path === 'discussion.report')?.input).toEqual(
       ref,
     );

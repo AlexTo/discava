@@ -103,15 +103,13 @@ export function SignedInHome() {
 
   if (enrolmentsQuery.isPending) {
     return (
-      <main className="mx-auto w-full max-w-7xl px-6 py-24 lg:px-8">
+      <main
+        className="mx-auto flex w-full max-w-7xl items-center justify-center gap-3 px-6 py-24 text-sm text-muted-foreground lg:px-8"
+        role="status"
+      >
         <h1 className="sr-only">Home</h1>
-        <div
-          role="status"
-          className="flex items-center justify-center gap-3 text-sm text-muted-foreground"
-        >
-          <Spinner role="presentation" aria-hidden="true" />
-          Loading…
-        </div>
+        <Spinner role="presentation" aria-hidden="true" />
+        Loading…
       </main>
     );
   }

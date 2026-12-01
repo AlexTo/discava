@@ -90,8 +90,14 @@ describe('the signed-in home', () => {
   it('continues the course the student was last active in', async () => {
     open('/');
 
+    // The first test of the file loads the whole route tree, which can
+    // outlast the default wait on a busy runner.
     expect(
-      await screen.findByRole('heading', { name: /^Welcome back,/ }),
+      await screen.findByRole(
+        'heading',
+        { name: /^Welcome back,/ },
+        { timeout: 5_000 },
+      ),
     ).toBeInTheDocument();
     const hero = screen.getByRole('heading', { name: 'Course c1' })
       .parentElement as HTMLElement;

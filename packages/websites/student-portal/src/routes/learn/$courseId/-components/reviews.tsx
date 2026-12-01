@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
@@ -12,6 +13,7 @@ import { Star } from 'lucide-react';
 import { useAuth } from 'react-oidc-context';
 import { useCoreApi } from '../../../../api';
 import { RatingSummary } from '../../../../components/rating-summary';
+import { useFocusNewItems } from '../../../../hooks/use-focus-new-items';
 import { formatReviewDate } from './review-date';
 import { ReviewForm } from './review-form';
 
@@ -99,6 +101,11 @@ function ReviewList({
     ),
   );
 
+  const { list, onLoadMore } = useFocusNewItems<HTMLUListElement>(
+    listQuery.data?.pages.flatMap((page) => page.items).length ?? 0,
+    listQuery.isFetchingNextPage,
+  );
+
   if (listQuery.isPending) {
     return (
       <div className="space-y-4" role="status" aria-label="Loading reviews">
@@ -133,7 +140,7 @@ function ReviewList({
   }
   return (
     <>
-      <ul className="divide-y">
+      <ul ref={list} className="divide-y">
         {reviews.map((review, index) => (
           // The public review carries no id, and the list is newest first.
           <li key={index} className="space-y-2 py-4">
@@ -171,14 +178,18 @@ function ReviewList({
       </ul>
       {listQuery.hasNextPage ? (
         <div className="flex justify-center">
-          <Button
+          <PendingButton
             type="button"
             variant="outline"
-            disabled={listQuery.isFetchingNextPage}
-            onClick={() => listQuery.fetchNextPage()}
+            pending={listQuery.isFetchingNextPage}
+            pendingLabel="Loading…"
+            onClick={() => {
+              onLoadMore();
+              void listQuery.fetchNextPage();
+            }}
           >
-            {listQuery.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Button>
+            Load more
+          </PendingButton>
         </div>
       ) : null}
     </>

@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import { CourseReviewStateSchema, CourseStatusSchema } from './course.js';
 
@@ -11,11 +12,11 @@ import { CourseReviewStateSchema, CourseStatusSchema } from './course.js';
 
 /** Input of every procedure scoped to one course. */
 export const AnalyticsCourseInputSchema = z.object({
-  courseId: z.string().min(1).max(128),
+  courseId: entityId().min(1).max(128),
 });
 
 export const CourseSummarySchema = z.object({
-  courseId: z.string().max(128),
+  courseId: entityId().max(128),
   title: z.string(),
   status: CourseStatusSchema,
   /** Where the course is in review: the state only, never feedback or a reason. */
@@ -77,8 +78,8 @@ export const CourseDaySchema = z.object({
 });
 
 export const LessonDropOffSchema = z.object({
-  lessonId: z.string().max(128),
-  moduleId: z.string().max(128),
+  lessonId: entityId().max(128),
+  moduleId: entityId().max(128),
   title: z.string(),
   /** Students in progress or completed. */
   started: CountSchema,
@@ -90,8 +91,8 @@ export const LessonDropOffSchema = z.object({
 export type ILessonDropOff = z.output<typeof LessonDropOffSchema>;
 
 export const QuizListingSchema = z.object({
-  contentItemId: z.string().max(128),
-  lessonId: z.string().max(128),
+  contentItemId: entityId().max(128),
+  lessonId: entityId().max(128),
   title: z.string(),
   /** Students with a best score. */
   students: CountSchema,
@@ -100,8 +101,8 @@ export const QuizListingSchema = z.object({
 export type IQuizListing = z.output<typeof QuizListingSchema>;
 
 export const VideoQuestionListingSchema = z.object({
-  contentItemId: z.string().max(128),
-  lessonId: z.string().max(128),
+  contentItemId: entityId().max(128),
+  lessonId: entityId().max(128),
   title: z.string(),
   /** How many questions the video has now. */
   questions: z.number().int().positive(),
@@ -121,7 +122,7 @@ export const CourseAnalyticsOutputSchema = z.object({
   videoQuestions: z.array(VideoQuestionListingSchema),
   /** Modules shown to students with video and no questions, in course order. */
   modulesWithoutQuestions: z.array(
-    z.object({ moduleId: z.string().max(128), title: z.string() }),
+    z.object({ moduleId: entityId().max(128), title: z.string() }),
   ),
 });
 
@@ -130,7 +131,7 @@ export type ICourseAnalyticsOutput = z.output<
 >;
 
 export const QuizAnalyticsInputSchema = z.object({
-  contentItemId: z.string().min(1).max(128),
+  contentItemId: entityId().min(1).max(128),
 });
 
 export const QuizQuestionFiguresSchema = z.object({
@@ -163,7 +164,7 @@ export const QuizAnalyticsOutputSchema = z.object({
 export type IQuizAnalyticsOutput = z.output<typeof QuizAnalyticsOutputSchema>;
 
 export const VideoQuestionsAnalyticsInputSchema = z.object({
-  contentItemId: z.string().min(1).max(128),
+  contentItemId: entityId().min(1).max(128),
 });
 
 export const VideoQuestionsAnalyticsOutputSchema = z.object({

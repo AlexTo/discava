@@ -88,14 +88,10 @@ describe('course.publicSearch', () => {
     ]);
     // Not every word has to match: the default `or` operator ranks by how
     // many do.
-    expect(
-      request.body.query.bool.must.function_score.query.multi_match,
-    ).toMatchObject({
-      type: 'cross_fields',
-    });
-    expect(
-      request.body.query.bool.must.function_score.query.multi_match,
-    ).not.toHaveProperty('operator');
+    const [wholeWords] = request.body.query.bool.must.function_score.query.bool
+      .should as any[];
+    expect(wholeWords.multi_match).toMatchObject({ type: 'cross_fields' });
+    expect(wholeWords.multi_match).not.toHaveProperty('operator');
     expect(result).toEqual({
       items: [
         {
@@ -356,7 +352,7 @@ describe('course.publicSearch', () => {
 
       expect(body.query.bool.must).toEqual({
         function_score: {
-          query: expect.objectContaining({ multi_match: expect.anything() }),
+          query: expect.objectContaining({ bool: expect.anything() }),
           field_value_factor: { field: 'ratingBoost', missing: 1 },
           boost_mode: 'multiply',
         },

@@ -63,6 +63,11 @@ const clausesOf = (input: ISearchCoursesInput) => {
   return clauses;
 };
 
+// The score of a course only a prefix matches: far below any whole-word match
+// (a BM25 score is orders of magnitude above this unless a term is in nearly
+// every document), yet above zero so the course is still returned.
+const PREFIX_ONLY_SCORE = 1e-9;
+
 // The text query, or every course. Under the default sort a text query's
 // score is multiplied by the course's rating boost (1 when it has none), so
 // a well-rated course ranks above an equally relevant poorly rated one.
@@ -70,7 +75,7 @@ const textQueryOf = (input: ISearchCoursesInput) => {
   if (!input.q) {
     return { match_all: {} };
   }
-  const text = {
+  const wholeWords = {
     multi_match: {
       query: input.q,
       fields: ['title', 'description'],
@@ -78,6 +83,33 @@ const textQueryOf = (input: ISearchCoursesInput) => {
       // matching words rank higher.
       type: 'cross_fields',
     },
+  };
+  // The last word may be half typed, as the suggestions assume: it matches
+  // as a prefix. Only for courses the whole-word clause misses, and scored a
+  // fixed PREFIX_ONLY_SCORE, not a multiple of a relevance score: a prefix
+  // hit's own score is constant, while a whole-word BM25 score has no useful
+  // lower bound, so a boost could not keep one below the other. The whole-word
+  // clause is untouched, so full-word queries rank as they always did.
+  const prefix = {
+    function_score: {
+      query: {
+        bool: {
+          must: {
+            multi_match: {
+              query: input.q,
+              fields: ['title', 'description'],
+              type: 'bool_prefix',
+            },
+          },
+          must_not: wholeWords,
+        },
+      },
+      functions: [{ weight: PREFIX_ONLY_SCORE }],
+      boost_mode: 'replace',
+    },
+  };
+  const text = {
+    bool: { should: [wholeWords, prefix], minimum_should_match: 1 },
   };
   return input.sort !== 'rating' && input.sort !== 'newest'
     ? {

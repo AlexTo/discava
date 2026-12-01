@@ -147,20 +147,11 @@
         "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/questions/-components/paged-list.tsx",
         "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/questions/-components/reported-view.tsx",
         "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId_/questions/-components/thread-dialog.tsx",
-        "!packages/websites/student-portal/src/components/catalogue-results.tsx",
-        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/announcements.tsx",
-        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/assignment-item.tsx",
         "!packages/websites/student-portal/src/routes/learn/$courseId/-components/certificate-requirements.tsx",
-        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/content-item.tsx",
         "!packages/websites/student-portal/src/routes/learn/$courseId/-components/coupon-field.tsx",
         "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/first-lesson-prompt.tsx",
-        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/question-form.tsx",
-        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/questions-section.tsx",
-        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/discussion/thread-view.tsx",
         "!packages/websites/student-portal/src/routes/learn/$courseId/-components/enrolment-actions.tsx",
         "!packages/websites/student-portal/src/routes/learn/$courseId/-components/free-preview-item.tsx",
-        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/review-form.tsx",
-        "!packages/websites/student-portal/src/routes/learn/$courseId/-components/reviews.tsx",
         "!packages/websites/student-portal/src/routes/my-learning/index.tsx",
         "!packages/websites/student-portal/src/routes/unsubscribe.tsx"
       ],
@@ -252,6 +243,16 @@
         "!packages/websites/student-portal/src/routes/learn/$courseId/-components/free-preview-item.tsx"
       ],
       "plugins": ["./biome-plugins/setter-in-catch.grit"]
+    },
+    {
+      "includes": [
+        "packages/apis/**",
+        "packages/databases/**",
+        "packages/events/**",
+        "packages/common/server-utils/**",
+        "!**/*.{spec,test}.{ts,tsx}"
+      ],
+      "plugins": ["./biome-plugins/opensearch-retries.grit"]
     }
   ]
 }

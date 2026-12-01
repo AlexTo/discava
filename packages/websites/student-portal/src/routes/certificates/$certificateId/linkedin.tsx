@@ -72,7 +72,6 @@ function RouteComponent() {
       </Message>
     ) : (
       <Message>
-        <h1 className="sr-only">Add to LinkedIn</h1>
         <ErrorAlert
           type="error"
           header="Couldn't open LinkedIn"

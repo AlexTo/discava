@@ -1,0 +1,45 @@
+name: PR Scope
+
+# Fails a pull request that holds more than its own change, before a review is
+# spent on it: a commit that is also in another open pull request, committed
+# build output, or, on an agent issue branch, a description that doesn't name
+# the branch's issue or closes another. The rules are in
+# packages/tooling/agent/src/pr-scope/.
+#
+# Its own workflow, not a PR Checks job, so editing the description runs it
+# again without running the e2e tests. agent-ci.yml answers its failure on an
+# agent branch as it does PR Checks'. A maintainer waives the shared-commit
+# rule with the `stacked-pr` label and re-runs this job.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: pr-scope-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-scope:
+    name: PR scope
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/init-monorepo
+        with:
+          setup-uv: "false"
+          set-nx-shas: "false"
+
+      - name: Check the pull request
+        run: pnpm nx run @discava/tooling-agent:pr-scope
+        env:
+          GH_TOKEN: ${{ github.token }}

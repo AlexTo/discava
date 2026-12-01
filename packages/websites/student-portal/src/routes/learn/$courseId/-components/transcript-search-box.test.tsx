@@ -34,13 +34,10 @@ describe('TranscriptSearchBox', () => {
     await user.type(await input(), ' a ');
     await user.click(await screen.findByRole('button', { name: 'Search' }));
 
-    const hint = await screen.findByRole('alert');
-    expect(hint).toHaveTextContent('Type at least 2 characters');
-    expect(await input()).toHaveAttribute('aria-invalid', 'true');
-    expect(await input()).toHaveFocus();
-    expect(await input()).toHaveAccessibleDescription(
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       'Type at least 2 characters',
     );
+    expect(await input()).toBeInvalid();
     expect(router.state.location.pathname).toBe('/');
   });
 

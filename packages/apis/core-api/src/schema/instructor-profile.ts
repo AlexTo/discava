@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // Not validated as a handle: input that isn't one gives NOT_FOUND, the same
@@ -20,7 +21,7 @@ export const InstructorProfilePublicViewOutputSchema = z.object({
   photoKey: z.string().optional(),
   courses: z.array(
     z.object({
-      courseId: z.string().max(128),
+      courseId: entityId().max(128),
       title: z.string(),
       imageKey: z.string().optional(),
       ratingAverage: z.number().optional(),

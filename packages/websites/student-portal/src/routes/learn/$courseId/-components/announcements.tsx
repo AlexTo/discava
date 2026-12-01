@@ -2,8 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { RichTextView } from '@discava/common-shadcn/components/rich-text-view';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Card,
   CardContent,
@@ -14,6 +15,7 @@ import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useCoreApi } from '../../../../api';
+import { useFocusNewItems } from '../../../../hooks/use-focus-new-items';
 
 const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 60 * 60_000],
@@ -97,6 +99,10 @@ export function Announcements({ courseId }: { courseId: string }) {
     ),
   );
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const { list, onLoadMore } = useFocusNewItems<HTMLUListElement>(
+    items.length,
+    query.isFetchingNextPage,
+  );
 
   return (
     <Card>
@@ -117,14 +123,15 @@ export function Announcements({ courseId }: { courseId: string }) {
             <p className="text-destructive">
               {apiErrorMessage(query.error, "Couldn't load the announcements.")}
             </p>
-            <Button
+            <PendingButton
               variant="outline"
               size="sm"
               onClick={() => query.refetch()}
-              disabled={query.isFetching}
+              pending={query.isFetching}
+              pendingLabel="Loading…"
             >
               Try again
-            </Button>
+            </PendingButton>
           </div>
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -132,20 +139,24 @@ export function Announcements({ courseId }: { courseId: string }) {
           </p>
         ) : (
           <>
-            <ul className="divide-y">
+            <ul ref={list} className="divide-y">
               {items.map((item) => (
                 <AnnouncementRow key={item.announcementId} item={item} />
               ))}
             </ul>
             {query.hasNextPage ? (
-              <Button
+              <PendingButton
                 variant="outline"
                 className="mt-4"
-                onClick={() => query.fetchNextPage()}
-                disabled={query.isFetchingNextPage}
+                onClick={() => {
+                  onLoadMore();
+                  void query.fetchNextPage();
+                }}
+                pending={query.isFetchingNextPage}
+                pendingLabel="Loading…"
               >
                 Load more
-              </Button>
+              </PendingButton>
             ) : null}
           </>
         )}

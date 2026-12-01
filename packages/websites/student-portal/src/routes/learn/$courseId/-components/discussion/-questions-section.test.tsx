@@ -180,16 +180,21 @@ describe('QuestionsSection', () => {
       await user.type(screen.getByLabelText('Details'), 'Because.');
     };
 
-    it('disables Post question until both fields are filled and counts the title', async () => {
-      const { user } = render();
+    it('asks for both fields on submit instead of disabling Post question, and counts the title', async () => {
+      const { user, calls } = render();
       const post = await screen.findByRole('button', { name: 'Post question' });
-      expect(post).toBeDisabled();
+      expect(post).toBeEnabled();
       expect(screen.getByText('0 / 120')).toBeInTheDocument();
+      await user.click(post);
+      expect(screen.getByText('Give your question a title.')).toBeVisible();
+      expect(screen.getByLabelText('Question title')).toHaveFocus();
+      expect(screen.getByLabelText('Question title')).toBeInvalid();
       await user.type(screen.getByLabelText('Question title'), 'Why?');
       expect(screen.getByText('4 / 120')).toBeInTheDocument();
-      expect(post).toBeDisabled();
-      await user.type(screen.getByLabelText('Details'), 'Because.');
-      expect(post).toBeEnabled();
+      await user.click(post);
+      expect(screen.getByText('Describe your question.')).toBeVisible();
+      expect(screen.getByLabelText('Details')).toHaveFocus();
+      expect(calls.filter((c) => c.path === 'discussion.ask')).toHaveLength(0);
     });
 
     it('posts with a UUID v7 id, clears the form and renews the id', async () => {
