@@ -46,8 +46,14 @@ const open = (
 describe('/category/$slug', () => {
   it('shows the category name as the heading', async () => {
     open('/category/science');
+    // The first render in the file loads the route tree, which can take longer
+    // than findBy's one second on a busy CI runner.
     expect(
-      await screen.findByRole('heading', { name: 'Science' }),
+      await screen.findByRole(
+        'heading',
+        { name: 'Science' },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
   });
 

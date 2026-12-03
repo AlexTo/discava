@@ -154,10 +154,10 @@ describe('renderCoursePage', () => {
       summary: { count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
       reviews: { items: [], cursor: null },
     });
-    expect(page.root).toContain(
-      '<li class="text-sm"><a href="/learn/c1/preview/l2">Borrowing</a> <span>Free preview</span></li>',
+    expect(page.root).toMatch(
+      /<a href="\/learn\/c1\/preview\/l2" [^>]*>Borrowing<\/a><\/span><span [^>]*>Free preview<\/span><\/li>/,
     );
-    expect(page.root).toContain('<li class="text-sm">Ownership</li>');
+    expect(page.root).toMatch(/<span [^>]*>Ownership<\/span><\/span><\/li>/);
     expect(page.root.match(/Free preview/g)).toHaveLength(1);
     expect(page.root.match(/\/preview\//g)).toHaveLength(1);
   });
@@ -216,6 +216,126 @@ describe('renderCoursePage', () => {
     expect(page.root).not.toContain("What you'll learn");
     expect(page.root).not.toContain('Requirements');
     expect(page.root).toContain('Free');
+  });
+
+  it('draws the portal header: top bar, breadcrumbs, price, enrol button and key facts', () => {
+    const summary = { count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+    const priced = renderCoursePage(context(true), {
+      course: {
+        ...fullCourse,
+        refundWindowDays: 14,
+        refundProgressLimitPercent: 50,
+        preview: { durationSeconds: 95 },
+      },
+      summary,
+      reviews: { items: [], cursor: null },
+    }).root;
+    expect(priced).toContain('role="search"');
+    expect(priced).toContain('href="/signin"');
+    expect(priced).toContain('aria-label="breadcrumb"');
+    expect(priced).toContain('$19.99');
+    expect(priced).toContain('14-day refund');
+    expect(priced).toContain('Sign in to buy');
+    expect(priced).toContain('Preview this course · 1:35');
+    expect(priced).toContain('Estimated time');
+    expect(priced).toContain('href="/learn/c1#modules"');
+
+    const free = renderCoursePage(context(true), {
+      course: { ...fullCourse, priceAmount: 0, imageKey: undefined },
+      summary,
+      reviews: { items: [], cursor: null },
+    }).root;
+    expect(free).toContain('Enrol now');
+    expect(free).not.toContain('refund');
+    expect(free).toContain('aspect-video');
+    expect(free).not.toContain('<img src="https://media');
+  });
+
+  it('shows initials for a profile without a photo', () => {
+    const page = renderProfilePage(context(true), {
+      handle: 'ada',
+      displayName: 'Ada Lovelace',
+      courses: [],
+    });
+    expect(page.root).toContain('>AL<');
+    expect(page.root).toContain('aria-label="breadcrumb"');
+  });
+
+  it("draws the profile's courses as the portal's cards", () => {
+    const page = renderProfilePage(context(true), {
+      handle: 'ada',
+      displayName: 'Ada Lovelace',
+      courses: [
+        { courseId: 'c1', title: 'Engines', ratingCount: 0 },
+        {
+          courseId: 'c2',
+          title: 'Notes',
+          imageKey: 'courses/c2.jpg',
+          ratingAverage: 4.25,
+          ratingCount: 3,
+        },
+      ],
+    }).root;
+    expect(page).toContain('grid gap-6 sm:grid-cols-2 lg:grid-cols-3');
+    expect(page.match(/Learn more/g)).toHaveLength(2);
+    expect(page).toContain('href="/learn/c1"');
+    expect(page).toContain('No ratings yet');
+    expect(page).toContain('>4.3<');
+    expect(page).toContain('(3 ratings)');
+    expect(page).toContain('courses/c2.jpg');
+    expect(page).toContain(
+      'aspect-video w-full items-center justify-center bg-muted',
+    );
+  });
+
+  it("draws the course's modules as the portal's cards, first one open", () => {
+    const [module] = fullCourse.modules;
+    const page = renderCoursePage(context(true), {
+      course: {
+        ...fullCourse,
+        modules: [
+          module!,
+          {
+            ...module!,
+            moduleId: 'm2',
+            title: 'Traits',
+            lessons: [
+              {
+                ...module!.lessons[0]!,
+                lessonId: 'l9',
+                title: 'Dispatch',
+                kind: 'assignment',
+              },
+            ],
+          },
+          { ...module!, moduleId: 'm3', title: 'Empty', lessons: [] },
+        ],
+      },
+      summary: { count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
+      reviews: { items: [], cursor: null },
+    }).root;
+    expect(page).toContain('There are 3 modules in this course');
+    expect(page).toContain('Module 2 &middot; 1 lesson');
+    expect(page).toContain('aria-expanded="true"');
+    expect(page.match(/aria-expanded="false"/g)).toHaveLength(2);
+    // A closed module keeps its lessons for crawlers.
+    expect(page).toMatch(/<div class="border-t p-0" hidden>.*Dispatch/);
+    expect(page).toContain('Assignment</span>');
+    expect(page).toContain('No lessons yet.');
+
+    const single = renderCoursePage(context(true), {
+      course: { ...fullCourse, modules: [module!] },
+      summary: { count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
+      reviews: { items: [], cursor: null },
+    }).root;
+    expect(single).toContain('There is 1 module in this course');
+
+    const none = renderCoursePage(context(true), {
+      course: { ...fullCourse, modules: [] },
+      summary: { count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
+      reviews: { items: [], cursor: null },
+    }).root;
+    expect(none).toContain('Content is on its way');
   });
 
   it('escapes a hostile string in every field', () => {
