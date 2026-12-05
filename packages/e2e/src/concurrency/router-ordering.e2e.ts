@@ -34,11 +34,11 @@ test('archiving and restoring a course at the same moment leaves search matching
   // Archive and restore (which publishes again) from several requests at
   // once, so their stream records reach the router interleaved. Some calls
   // are refused (archiving what another request just archived); only the
-  // table's final state matters.
+  // table's final state matters. A direct publish is not part of the race:
+  // with review required it is always refused.
   const requests = Array.from({ length: ROUND_TRIPS }, () => [
     api.archive.mutate({ courseId }),
     api.restore.mutate({ courseId }),
-    api.publish.mutate({ courseId }),
   ]).flat();
   await Promise.allSettled(requests);
 
