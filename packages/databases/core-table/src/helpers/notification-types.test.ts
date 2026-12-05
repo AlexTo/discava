@@ -16,6 +16,16 @@ const sample = (id: string): Record<string, string> =>
 
 const ids = Object.keys(NOTIFICATION_TYPES);
 
+/** False for a string holding a lone surrogate (`String#isWellFormed` needs ES2024 lib). */
+const isWellFormed = (text: string): boolean => {
+  try {
+    encodeURIComponent(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 describe('NOTIFICATION_TYPES', () => {
   it('has the v1 types and the discussion types', () => {
     expect(ids.sort()).toEqual([
@@ -419,11 +429,11 @@ describe('buildNotification', () => {
         excerpt: `${'e'.repeat(pad + 380)}${emoji}${'b'.repeat(10)}`,
       });
 
-      expect(built.title.isWellFormed()).toBe(true);
+      expect(isWellFormed(built.title)).toBe(true);
       expect(built.title.length).toBeLessThanOrEqual(120);
       expect(built.title.endsWith('…')).toBe(true);
       expect(built.title).not.toContain('\ud83d…');
-      expect(built.body.isWellFormed()).toBe(true);
+      expect(isWellFormed(built.body)).toBe(true);
       expect(built.body.length).toBeLessThanOrEqual(500);
       expect(built.body.endsWith('…')).toBe(true);
     }
@@ -435,7 +445,7 @@ describe('buildNotification', () => {
       courseTitle: `${'a'.repeat(58)}😀 tail`,
     });
 
-    expect(built.title.isWellFormed()).toBe(true);
+    expect(isWellFormed(built.title)).toBe(true);
     expect(built.title).toContain(`${'a'.repeat(58)}…`);
   });
 
