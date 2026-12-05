@@ -84,12 +84,17 @@ test('the admin home page leads to every area, and a missing page leads home', a
       hasText: "Couldn't load the courses",
     });
     await expect(alert).toBeVisible();
+    await screenshot(page, 'admin courses failed to load, with Try again');
     await page.unroute(listCalls);
     await alert.getByRole('button', { name: 'Try again' }).click();
     await expect(alert).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.tagName))
       .not.toBe('BODY');
+    await screenshot(
+      page,
+      'admin courses after Try again, focus on the heading',
+    );
   });
 
   for (const { title, path, heading } of areas) {
