@@ -153,6 +153,28 @@ describe('UpdateVideoQuestionsInputSchema', () => {
     expect(parse([videoQuestion(1, atSeconds)]).success).toBe(accepted);
   });
 
+  it.each([
+    'constructor',
+    'hasOwnProperty',
+    '__proto__',
+    'toString',
+    'a b',
+    '-q',
+  ])('refuses the question id %s', (questionId) => {
+    const question = { ...videoQuestion(1), questionId };
+    expect(parse([question], { q1: { correctOptionIds: ['a'] } }).success).toBe(
+      false,
+    );
+  });
+
+  it('refuses an option id naming an Object.prototype member', () => {
+    const question = videoQuestion(1);
+    question.options[0] = { optionId: 'constructor', text: 'Yes' };
+    expect(
+      parse([question], { q1: { correctOptionIds: ['constructor'] } }).success,
+    ).toBe(false);
+  });
+
   it('refuses a question with no key entry', () => {
     expect(parse([videoQuestion(1)], {}).success).toBe(false);
   });
