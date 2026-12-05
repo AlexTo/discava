@@ -15,7 +15,7 @@ Nothing about Stripe is set when Discava is deployed. Until an administrator con
 
 1. In the Stripe dashboard, open Developers, then API keys, and copy one of:
    - A **secret key** (it starts `sk_`).
-   - A **restricted key** (it starts `rk_`) with write access to Checkout Sessions, Refunds and Webhook Endpoints, and read access to Accounts, Events and PaymentIntents. Without Refunds and PaymentIntents, payments that can't be delivered aren't refunded and refunds made in the dashboard aren't recorded.
+   - A **restricted key** (it starts `rk_`) with write access to Checkout Sessions, Refunds and Webhook Endpoints, and read access to Accounts (Stripe's *Connected accounts* permission), Charges and PaymentIntents. Discava makes no Events calls, so that permission isn't needed. Without Accounts, the key is refused with "This key can't read the Stripe account". Without Refunds and PaymentIntents, payments that can't be delivered aren't refunded and refunds made in the dashboard aren't recorded.
 2. Open **Payments** in the admin portal.
 3. Paste the key into **Stripe secret key** and choose **Connect Stripe**.
 
