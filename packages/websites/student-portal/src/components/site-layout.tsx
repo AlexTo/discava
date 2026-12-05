@@ -38,8 +38,10 @@ const SiteLayout = ({ children }: { children: ReactNode }) => {
     select: (state) => (state.resolvedLocation ?? state.location).pathname,
   });
   // Signing in from the top bar comes back to this page, search included. The
-  // sign-in page itself gives undefined, so it isn't asked to return to itself.
-  const returnTo = safeReturnTo(useLocation().href);
+  // sign-in page itself gives undefined, so it isn't asked to return to itself,
+  // and the home page is where signing in lands anyway.
+  const here = safeReturnTo(useLocation().href);
+  const returnTo = here === '/' ? undefined : here;
   // To My Courses rather than the portal's home: a page that needs signing in,
   // which the Cognito session then does without asking (#67).
   const instructorPortal =

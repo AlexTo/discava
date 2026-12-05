@@ -115,6 +115,13 @@ describe('SiteLayout', () => {
       expect(href.searchParams.get('redirect')).toBe('/learn/course-1');
     });
 
+    it('adds no redirect on the home page, where signing in lands anyway', async () => {
+      renderSignedOutAt('/');
+
+      const link = await screen.findByRole('link', { name: 'Sign in' });
+      expect(link).toHaveAttribute('href', '/signin');
+    });
+
     it('adds no redirect on the sign-in page itself', async () => {
       renderSignedOutAt('/signin?redirect=/learn/course-1');
 
