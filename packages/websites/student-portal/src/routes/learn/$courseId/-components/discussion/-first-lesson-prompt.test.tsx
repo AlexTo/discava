@@ -2,8 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { refuseOldPostId } from '@discava/common-web-utils/testing';
 import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   type Handler,
@@ -53,6 +54,8 @@ const cachedState = (queryClient: {
   )?.firstLessonPromptState;
 
 const post = () => screen.getByRole('button', { name: 'Post' });
+
+afterEach(() => vi.useRealTimers());
 
 describe('FirstLessonPrompt', () => {
   it('shows the prompt as the legend, the field, the count and the note', async () => {
@@ -122,6 +125,49 @@ describe('FirstLessonPrompt', () => {
       postId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
       body: 'To code',
     });
+  });
+
+  it('posts the answer once the form has been open for 10 minutes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user, calls, queryClient } = render({
+      'discussion.answerPrompt': refuseOldPostId(() => ({})),
+    });
+    await user.type(await screen.findByLabelText('Your answer'), 'To code');
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    await user.click(post());
+    await waitFor(() => expect(cachedState(queryClient)).toBe('answered'));
+    expect(
+      calls.filter((c) => c.path === 'discussion.answerPrompt'),
+    ).toHaveLength(1);
+  });
+
+  it('mints a new id when the API refuses the id for its age', async () => {
+    let refuse = true;
+    const { user, calls, queryClient } = render({
+      'discussion.answerPrompt': () => {
+        if (refuse) {
+          throw new ApiError(
+            'BAD_REQUEST',
+            'postId must have been created within the last 10 minutes',
+          );
+        }
+        return {};
+      },
+    });
+    await user.type(await screen.findByLabelText('Your answer'), 'To code');
+    await user.click(post());
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path === 'discussion.answerPrompt'),
+      ).toHaveLength(1),
+    );
+    refuse = false;
+    await user.click(await screen.findByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(cachedState(queryClient)).toBe('answered'));
+    const [first, second] = calls
+      .filter((c) => c.path === 'discussion.answerPrompt')
+      .map((c) => (c.input as { postId: string }).postId);
+    expect(second).not.toBe(first);
   });
 
   it('dismisses with Not now and writes the result to the enrolment cache', async () => {
