@@ -39,7 +39,6 @@ const reply = post({
   body: 'the answer',
   createdAt: '2026-11-16T10:05:00.000Z',
 });
-const AT = '2026-11-16T11:00:00.000Z';
 
 const calls = () => notificationWrites.mock.calls.map(([, input]) => input);
 
@@ -104,7 +103,6 @@ describe('accepted', () => {
     reply,
     acceptedBy,
     acceptedByName: 'Teacher',
-    at: AT,
     ...over,
   });
 
@@ -116,7 +114,7 @@ describe('accepted', () => {
         userId: 'replier',
         params: { courseId: 'c1', lessonId: 'l1', excerpt: 'the answer' },
         dedupeKey: 'q1:r1',
-        occurredAt: AT,
+        occurredAt: reply.createdAt,
       },
       {
         type: 'discussion.answered',
@@ -128,7 +126,7 @@ describe('accepted', () => {
           excerpt: 'the answer',
         },
         dedupeKey: 'q1:r1',
-        occurredAt: AT,
+        occurredAt: reply.createdAt,
       },
     ]);
   });
@@ -156,6 +154,20 @@ describe('accepted', () => {
       ['discussion.accepted', 'asker'],
     ]);
   });
+
+  it.each(['teacher', 'asker'])(
+    'builds the same notifications when %s accepts the reply again',
+    async (acceptor) => {
+      await discussionNotificationWrites(service, accepted(acceptor));
+      await discussionNotificationWrites(service, accepted(acceptor));
+      const [first, second] = [
+        calls().slice(0, calls().length / 2),
+        calls().slice(calls().length / 2),
+      ];
+      expect(first.length).toBeGreaterThan(0);
+      expect(second).toEqual(first);
+    },
+  );
 
   it('writes nothing for a hidden reply', async () => {
     expect(
