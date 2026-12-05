@@ -149,7 +149,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the student finds and enrols in it.
   Add the admin course screens and the reviewer banner to `phone-width.e2e.ts`.
 - [x] T020 [US1] Add the concurrency test `packages/e2e/src/concurrency/course-review.e2e.ts` (Playwright only runs `concurrency/**/*.e2e.ts`, `packages/e2e/playwright.config.ts:11`): two administrators approve the same submission at the same moment. Exactly one succeeds, the other gets `CONFLICT`, and there is one `approved` event and one notification per instructor.
-- [ ] T021 [US1] Check the changed screens (instructor course editor, admin Courses and course screens, student reviewer mode) against `packages/websites/CLAUDE.md`: at 375px and 1440px; loading, empty, error and long content (a 90-character title); keyboard only.
+- [x] T021 [US1] Check the changed screens (instructor course editor, admin Courses and course screens, student reviewer mode) against `packages/websites/CLAUDE.md`: at 375px and 1440px; loading, empty, error and long content (a 90-character title); keyboard only.
 
 ---
 
