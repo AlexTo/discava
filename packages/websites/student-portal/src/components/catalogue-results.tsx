@@ -97,6 +97,7 @@ export function CatalogueResults({
     searchQuery.isFetchingNextPage,
   );
   const facets = searchQuery.data?.pages[0]?.facets;
+  const total = searchQuery.data?.pages[0]?.total ?? results.length;
   const activeCount = countCatalogueFilters(filters);
   const coldStart = isColdStart(searchQuery.error ?? searchQuery.failureReason);
 
@@ -166,7 +167,8 @@ export function CatalogueResults({
         ) : (
           <>
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              {results.length} {results.length === 1 ? 'course' : 'courses'}
+              {results.length < total ? `${results.length} of ${total}` : total}{' '}
+              {total === 1 ? 'course' : 'courses'}
             </p>
             <div
               ref={resultsList}
