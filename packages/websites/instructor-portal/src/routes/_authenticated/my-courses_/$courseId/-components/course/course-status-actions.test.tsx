@@ -72,6 +72,89 @@ describe('CourseStatusActions', () => {
     );
   });
 
+  describe('Withdraw from review', () => {
+    it('is offered, with the date, to a course waiting for review', () => {
+      renderActions('in_review', {}, '2026-11-20T10:00:00.000Z');
+
+      expect(
+        screen.getByRole('button', { name: 'Withdraw from review' }),
+      ).toBeVisible();
+    });
+
+    it('withdraws nothing on Cancel', async () => {
+      const { calls, user } = renderActions('in_review');
+
+      await user.click(
+        screen.getByRole('button', { name: 'Withdraw from review' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(calls).toEqual([]);
+    });
+
+    it('withdraws on confirm, refreshes the course and its history, and focuses the actions', async () => {
+      const { calls, queryClient, optionsProxy, user } = renderActions(
+        'in_review',
+        { 'course.withdrawFromReview': () => ({}) },
+      );
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+      await user.click(
+        screen.getByRole('button', { name: 'Withdraw from review' }),
+      );
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Withdraw from review',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(calls).toEqual([
+        { path: 'course.withdrawFromReview', input: { courseId: COURSE_ID } },
+      ]);
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: optionsProxy.course.view.queryKey({ courseId: COURSE_ID }),
+      });
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: optionsProxy.course.reviewHistory.queryKey({
+          courseId: COURSE_ID,
+        }),
+      });
+      await waitFor(() =>
+        expect(document.getElementById('course-actions')).toHaveFocus(),
+      );
+    });
+
+    it('shows a refusal inside the dialog, which stays open', async () => {
+      const { user } = renderActions('in_review', {
+        'course.withdrawFromReview': () => {
+          throw new ApiError(
+            'CONFLICT',
+            'The course is no longer waiting for review',
+          );
+        },
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: 'Withdraw from review' }),
+      );
+      await user.click(
+        screen.getAllByRole('button', { name: 'Withdraw from review' }).at(-1)!,
+      );
+
+      const dialog = screen.getByRole('alertdialog');
+      await waitFor(() =>
+        expect(dialog).toHaveTextContent("Couldn't withdraw the course"),
+      );
+      expect(dialog).toHaveTextContent(
+        'The course is no longer waiting for review',
+      );
+    });
+  });
+
   describe('Submit for review', () => {
     it('explains the review, and Cancel submits nothing', async () => {
       const { calls, user } = renderActions('draft_review_required');

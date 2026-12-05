@@ -10,6 +10,7 @@ import {
   type CourseReviewState,
   courseReviewState,
   filterEffectivelyVisible,
+  requestCourseChanges,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import { adminReviewActor } from '../helpers/course-review-actor.js';
@@ -22,6 +23,7 @@ import {
   type IGetAdminCourseOutput,
   ListAdminCoursesInputSchema,
   ListAdminCoursesOutputSchema,
+  RequestCourseChangesInputSchema,
 } from '../schema/index.js';
 
 // The admin course review screens (specs/20261130-002921-admin-course-review/
@@ -310,4 +312,24 @@ const approve = adminProcedure
     return loadCourse(ctx.coreTable, input.courseId, sub);
   });
 
-export { approve, getCourse, listCourses, queueSummary };
+const requestChanges = adminProcedure
+  .input(RequestCourseChangesInputSchema)
+  .output(GetAdminCourseOutputSchema)
+  .mutation(async ({ ctx, input }) => {
+    const { sub } = ctx.user;
+    const result = await requestCourseChanges({
+      coreTable: ctx.coreTable,
+      courseId: input.courseId,
+      message: input.feedback,
+      actor: await adminReviewActor(ctx.coreTable, ctx.user),
+    });
+    if (result.outcome !== 'ok') {
+      return refuse(
+        result.outcome,
+        'The course is no longer waiting for review',
+      );
+    }
+    return loadCourse(ctx.coreTable, input.courseId, sub);
+  });
+
+export { approve, getCourse, listCourses, queueSummary, requestChanges };

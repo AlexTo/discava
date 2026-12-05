@@ -26,11 +26,15 @@ import { useInstructorApi } from '../../../../../../api';
 // Draft: Publish, or Submit for review when the stage requires it. Waiting
 // for review: when it was submitted. Taken down: Submit for review. Archived:
 // Restore. A published course has none.
-export function CourseStatusActions({
-  courseId,
-  title,
-  review,
-}: {
+export function CourseStatusActions(props: CourseStatusActionsProps) {
+  return (
+    <div id="course-actions" tabIndex={-1} className="outline-none">
+      <StatusActions {...props} />
+    </div>
+  );
+}
+
+type CourseStatusActionsProps = {
   courseId: string;
   title: string;
   review: {
@@ -38,7 +42,9 @@ export function CourseStatusActions({
     required: boolean;
     submittedAt?: string;
   };
-}) {
+};
+
+function StatusActions({ courseId, title, review }: CourseStatusActionsProps) {
   switch (review.state) {
     case 'draft':
       return review.required ? (
@@ -50,13 +56,16 @@ export function CourseStatusActions({
       return <SubmitForReviewDialog courseId={courseId} />;
     case 'in_review':
       return (
-        <p className="text-sm text-muted-foreground">
-          {review.submittedAt
-            ? `Waiting for review since ${new Date(
-                review.submittedAt,
-              ).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
-            : 'Waiting for review'}
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            {review.submittedAt
+              ? `Waiting for review since ${new Date(
+                  review.submittedAt,
+                ).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
+              : 'Waiting for review'}
+          </p>
+          <WithdrawFromReviewDialog courseId={courseId} />
+        </div>
       );
     case 'archived':
       return <RestoreCourseButton courseId={courseId} />;
@@ -135,6 +144,9 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
                 void queryClient.invalidateQueries({
                   queryKey: course.view.queryKey({ courseId }),
                 });
+                void queryClient.invalidateQueries({
+                  queryKey: course.reviewHistory.queryKey({ courseId }),
+                });
               }}
             >
               Submit for review
@@ -143,6 +155,100 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
         </AlertDialogContent>
       </AlertDialog>
       <StatusMessage message={isSuccess ? 'Submitted for review.' : null} />
+    </>
+  );
+}
+
+function WithdrawFromReviewDialog({ courseId }: { courseId: string }) {
+  const [open, setOpen] = useState(false);
+  const withdrawn = useRef(false);
+  const { course } = useInstructorApi();
+  const queryClient = useQueryClient();
+  const {
+    mutateAsync: withdraw,
+    reset,
+    isPending,
+    isSuccess,
+    isError,
+    error,
+  } = useMutation(course.withdrawFromReview.mutationOptions());
+
+  return (
+    <>
+      <AlertDialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (nextOpen) {
+            withdrawn.current = false;
+            reset();
+          }
+        }}
+      >
+        <AlertDialogTrigger asChild>
+          <Button type="button" variant="outline">
+            Withdraw from review
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent
+          className="sm:max-w-md"
+          onCloseAutoFocus={(event) => {
+            // Withdrawing swaps this dialog's trigger for the draft's
+            // actions, so they take focus instead of <body>.
+            if (withdrawn.current) {
+              event.preventDefault();
+              document.getElementById('course-actions')?.focus();
+            }
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Withdraw from review</AlertDialogTitle>
+            <AlertDialogDescription>
+              The administrators stop reviewing the course and it goes back to a
+              draft. You can submit it again when you are ready.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {isError && (
+            <ErrorAlert type="error" header="Couldn't withdraw the course">
+              {apiErrorMessage(error)}
+            </ErrorAlert>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <PendingButton
+              type="button"
+              pending={isPending}
+              pendingLabel="Withdrawing…"
+              onClick={async () => {
+                try {
+                  await withdraw({ courseId });
+                } catch {
+                  // Surfaced via the error above; keep the dialog open. A
+                  // refused withdrawal means an administrator decided first,
+                  // so the editor refreshes to show the outcome.
+                  void queryClient.invalidateQueries({
+                    queryKey: course.view.queryKey({ courseId }),
+                  });
+                  return;
+                }
+                withdrawn.current = true;
+                setOpen(false);
+                void queryClient.invalidateQueries({
+                  queryKey: course.view.queryKey({ courseId }),
+                });
+                void queryClient.invalidateQueries({
+                  queryKey: course.reviewHistory.queryKey({ courseId }),
+                });
+              }}
+            >
+              Withdraw from review
+            </PendingButton>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <StatusMessage message={isSuccess ? 'Withdrawn from review.' : null} />
     </>
   );
 }
