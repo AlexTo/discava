@@ -100,6 +100,44 @@ describe('the statement', () => {
   });
 });
 
+describe('the course title', () => {
+  const textOf = async (bytes: Uint8Array) =>
+    (await PDF.load(bytes))
+      .extractText()
+      .map((page) => page.text)
+      .join(' ')
+      .replace(/\s+/g, ' ');
+
+  const longTitle =
+    'A deliberately long course title for checking how the certificate lays it out: ' +
+    'linear algebra, probability, statistics and the calculus behind modern machine learning';
+
+  it('wraps a long title rather than cutting it', async () => {
+    const bytes = await drawCertificatePdf({
+      ...base,
+      courseTitle: longTitle,
+      statement: [
+        ...base.statement,
+        'Graded assignments returned with at least 60%: 2.',
+      ],
+    });
+    const text = await textOf(bytes);
+    expect(text).toContain(longTitle);
+    expect(text).not.toContain('...');
+    expect((await PDF.load(bytes)).getPageCount()).toBe(1);
+  });
+
+  it('cuts only a title too long for three lines at the smallest size', async () => {
+    const text = await textOf(
+      await drawCertificatePdf({
+        ...base,
+        courseTitle: 'Word '.repeat(200).trim(),
+      }),
+    );
+    expect(text).toContain('Word...');
+  });
+});
+
 describe('the certificate date', () => {
   it('is the UTC day, whatever the time zone', () => {
     expect(formatDate('2026-11-19T19:48:06Z')).toBe('19 November 2026');
