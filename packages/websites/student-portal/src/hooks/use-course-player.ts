@@ -63,6 +63,9 @@ export interface CoursePlayer {
   newItemIds: Set<string>;
   newItemCount: (lesson: PlayerLesson) => number;
   nextLesson: CourseLesson | undefined;
+  // Whether every lesson that has items is complete. Lessons with no items
+  // have nothing to complete and don't count; a course with none isn't done.
+  allDone: boolean;
   // Whether the learner's place is known: the course, their completions and
   // their lesson progress have all loaded, so nextLesson is where they are.
   isPlaceReady: boolean;
@@ -233,11 +236,19 @@ export function useCoursePlayer(courseId: string): CoursePlayer {
     const newItemCount = (lesson: PlayerLesson) =>
       lesson.contentItems.filter((item) => newItemIds.has(item.contentItemId))
         .length;
+    // A lesson with no items has nothing to complete (progress recalculation
+    // never writes a record for it), so Continue and "all done" skip it.
+    const withItems = lessons.filter(
+      ({ lesson }) => lesson.contentItems.length > 0,
+    );
+    const allDone =
+      withItems.length > 0 &&
+      withItems.every(({ lesson }) => isLessonComplete(lesson));
     // Where "Continue" goes: the first lesson not yet complete, then the
     // first with new items, then the first lesson once everything is done.
     const nextLesson =
-      lessons.find(({ lesson }) => !isLessonComplete(lesson)) ??
-      lessons.find(({ lesson }) => newItemCount(lesson) > 0) ??
+      withItems.find(({ lesson }) => !isLessonComplete(lesson)) ??
+      withItems.find(({ lesson }) => newItemCount(lesson) > 0) ??
       lessons[0];
     return {
       lessons,
@@ -246,6 +257,7 @@ export function useCoursePlayer(courseId: string): CoursePlayer {
       newItemIds,
       newItemCount,
       nextLesson,
+      allDone,
     };
   }, [course, completionsQuery.data, progressQuery.data]);
 
