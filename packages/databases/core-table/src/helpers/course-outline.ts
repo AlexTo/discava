@@ -84,14 +84,17 @@ export interface NextLesson {
   moduleIndex: number;
 }
 
-// The first lesson, in course order, the student hasn't completed.
+// The first lesson, in course order, the student hasn't completed. A lesson
+// with no items is skipped: it has nothing to complete, and progress
+// recalculation never writes a record for it.
 export const nextLessonFrom = (
   outline: { modules: OutlineModule[] },
   completedLessonIds: ReadonlySet<string>,
 ): NextLesson | null => {
   for (const [moduleIndex, module] of outline.modules.entries()) {
     const lesson = module.lessons.find(
-      ({ lessonId }) => !completedLessonIds.has(lessonId),
+      ({ lessonId, itemIds }) =>
+        itemIds.length > 0 && !completedLessonIds.has(lessonId),
     );
     if (lesson) {
       return {

@@ -54,7 +54,7 @@ Text, video and file items never complete on their own: there is no scroll, watc
 
 - **Completions:** `course.myItemCompletions` returns a student's completions in a course, including ones for items since hidden or archived. Which of them still count is decided from the current curriculum.
 - **Lesson progress:** `course.myLessonProgress` returns a student's lesson progress records in a course, as progress recalculation last wrote them; a lesson without one hasn't been started. The course-level rollup comes with the enrolment (`course.myEnrolment`).
-- **Across courses:** `course.myEnrolments` lists a student's enrolments that aren't dropped, most recently active first, one page at a time. Each card has its progress, the next lesson (the first effectively visible lesson whose progress isn't `completed`) and how many items are new. It powers the signed-in home and My Learning.
+- **Across courses:** `course.myEnrolments` lists a student's enrolments that aren't dropped, most recently active first, one page at a time. Each card has its progress, the next lesson (the first effectively visible lesson that has at least one visible item and whose progress isn't `completed`; a lesson with no visible items is skipped, as it never gets a progress record) and how many items are new. It powers the signed-in home and My Learning.
 
 #### The course outline
 
