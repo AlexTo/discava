@@ -14,8 +14,9 @@ import { TooltipProvider } from '@discava/common-shadcn/components/ui/tooltip';
 import { UserMenu } from '@discava/common-shadcn/components/user-menu';
 import { useBrand } from '@discava/common-web-utils/brand';
 import { isInGroup } from '@discava/common-web-utils/groups';
+import { safeReturnTo } from '@discava/common-web-utils/return-to';
 import { useRuntimeConfig } from '@discava/common-web-utils/runtime-config';
-import { Link, useRouterState } from '@tanstack/react-router';
+import { Link, useLocation, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { SiteSearch } from './site-search';
@@ -36,6 +37,9 @@ const SiteLayout = ({ children }: { children: ReactNode }) => {
   const pathname = useRouterState({
     select: (state) => (state.resolvedLocation ?? state.location).pathname,
   });
+  // Signing in from the top bar comes back to this page, search included. The
+  // sign-in page itself gives undefined, so it isn't asked to return to itself.
+  const returnTo = safeReturnTo(useLocation().href);
   // To My Courses rather than the portal's home: a page that needs signing in,
   // which the Cognito session then does without asking (#67).
   const instructorPortal =
@@ -108,7 +112,12 @@ const SiteLayout = ({ children }: { children: ReactNode }) => {
             </div>
           ) : (
             <Button className="shrink-0" asChild>
-              <Link to="/signin">Sign in</Link>
+              <Link
+                to="/signin"
+                search={returnTo ? { redirect: returnTo } : {}}
+              >
+                Sign in
+              </Link>
             </Button>
           )}
         </header>
