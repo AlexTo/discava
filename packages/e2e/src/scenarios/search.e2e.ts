@@ -323,6 +323,7 @@ test('facets count the published courses under each filter', async ({
     await expect(count(`${one.name} (2)`)).toBeVisible();
     await expect(count(`${two.name} (1)`)).toBeVisible();
     await screenshot(page, 'facets-for-four-courses');
+    await screenshot(page, 'results-count-for-four-courses');
   });
 
   await test.step('one value narrows the courses; its own facet keeps the other values', async () => {
