@@ -9,6 +9,7 @@ import {
   addModule,
   createCourse,
 } from '../helpers/instructor-portal.js';
+import { expectPendingKeepsFocus, holdRequests } from '../helpers/pending.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { expect, test } from '../helpers/test.js';
@@ -98,7 +99,15 @@ test('an instructor sees what to do next when a request fails or an action is bl
     await screenshot(page, 'quiz save error');
 
     await page.unroute('**/contentItem.createQuiz*', abort);
-    await dialog.getByRole('button', { name: 'Save quiz' }).click();
+    const release = await holdRequests(page, '**/contentItem.createQuiz*');
+    await dialog.getByRole('button', { name: 'Save quiz' }).focus();
+    await page.keyboard.press('Enter');
+    await expectPendingKeepsFocus(
+      page,
+      dialog.getByRole('button', { name: 'Saving…' }),
+      'quiz save pending',
+    );
+    await release();
     await expect(dialog.getByRole('status')).toHaveText('Saved');
     await screenshot(page, 'quiz saved after retry');
   });
