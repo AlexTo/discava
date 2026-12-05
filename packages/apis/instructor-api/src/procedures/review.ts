@@ -9,9 +9,12 @@ import {
   cancellationReasons,
   classifyReviewCancellation,
   hasTransactionConflict,
+  ratingAverage,
+  ratingCount,
   type ReviewWrite,
   reviewerName,
   reviewWrites,
+  starCounts,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import { requireCourseInstructor } from '../helpers/course-access.js';
@@ -24,6 +27,8 @@ import {
   ListReviewsOutputSchema,
   RespondToReviewInputSchema,
   RespondToReviewOutputSchema,
+  ReviewSummaryInputSchema,
+  ReviewSummaryOutputSchema,
 } from '../schema/index.js';
 
 type StoredReview = NonNullable<
@@ -146,6 +151,30 @@ export const listReviews = courseInstructorProcedure(ListReviewsInputSchema)
     } while (items.length < limit && cursor !== null);
 
     return { items, ...(cursor !== null && { cursor }) };
+  });
+
+// A course's rating summary for its instructors, whatever the course's state
+// (core-api's review.summary answers zeros for a course that isn't published).
+export const reviewSummary = courseInstructorProcedure(ReviewSummaryInputSchema)
+  .output(ReviewSummaryOutputSchema)
+  .query(async ({ ctx, input }) => {
+    const { data } = await ctx.coreTable.entities.courseRating
+      .get({ courseId: input.courseId })
+      .go();
+    const stars = starCounts(data ?? undefined);
+    const average = ratingAverage(stars);
+    return {
+      count: ratingCount(stars),
+      average:
+        average === undefined ? undefined : Math.round(average * 10) / 10,
+      stars: {
+        1: stars[0],
+        2: stars[1],
+        3: stars[2],
+        4: stars[3],
+        5: stars[4],
+      },
+    };
   });
 
 // Sets or replaces the answer to a review. Any instructor of the course may

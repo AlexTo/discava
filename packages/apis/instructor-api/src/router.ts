@@ -153,6 +153,7 @@ import {
   deleteReviewResponse,
   listReviews,
   respondToReview,
+  reviewSummary,
 } from './procedures/review.js';
 
 export const router = t.router;
@@ -192,6 +193,7 @@ export const appRouter = router({
   }),
   review: router({
     list: listReviews,
+    summary: reviewSummary,
     respond: respondToReview,
     deleteResponse: deleteReviewResponse,
   }),

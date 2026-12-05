@@ -44,9 +44,23 @@ function Breakdown({ stars }: { stars: Record<1 | 2 | 3 | 4 | 5, number> }) {
   );
 }
 
-function ReviewSummary({ courseId }: { courseId: string }) {
+// An administrator reviewing a course that isn't published reads its reviews
+// through the signed-in reviewLanding procedures: the public ones only serve
+// a published course.
+function ReviewSummary({
+  courseId,
+  reviewer,
+}: {
+  courseId: string;
+  reviewer: boolean;
+}) {
   const trpc = useCoreApi();
-  const summaryQuery = useQuery(trpc.review.summary.queryOptions({ courseId }));
+  const summaryQuery = useQuery(
+    (reviewer
+      ? trpc.review.reviewLandingSummary
+      : trpc.review.summary
+    ).queryOptions({ courseId }),
+  );
 
   if (summaryQuery.isPending) {
     return <Skeleton className="h-24 w-full max-w-sm" />;
@@ -95,7 +109,10 @@ function ReviewList({
     !!enrolmentQuery.data && enrolmentQuery.data.status !== 'dropped';
 
   const listQuery = useInfiniteQuery(
-    trpc.review.list.infiniteQueryOptions(
+    (reviewer
+      ? trpc.review.reviewLandingList
+      : trpc.review.list
+    ).infiniteQueryOptions(
       { courseId, limit: PAGE_SIZE },
       { getNextPageParam: (lastPage) => lastPage.cursor ?? undefined },
     ),
@@ -218,7 +235,7 @@ export function CourseReviews({
       <h2 id="reviews-heading" className="text-xl font-semibold">
         Reviews
       </h2>
-      <ReviewSummary courseId={courseId} />
+      <ReviewSummary courseId={courseId} reviewer={reviewer} />
       {reviewer ? null : <ReviewForm courseId={courseId} />}
       <ReviewList courseId={courseId} reviewer={reviewer} />
     </section>

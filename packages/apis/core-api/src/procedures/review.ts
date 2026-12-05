@@ -9,6 +9,7 @@ import {
   type CoreTable,
   cancellationReasons,
   classifyReviewCancellation,
+  courseReviewState,
   hasTransactionConflict,
   type ReviewWrite,
   reviewerName,
@@ -16,6 +17,7 @@ import {
   reviewWrites,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
+import { isReviewableState } from '../helpers/course-access.js';
 import { ratingFigures } from '../helpers/rating.js';
 import { courseProcedure, publicCourseProcedure } from '../init.js';
 import {
@@ -336,54 +338,126 @@ export const deleteReview = courseProcedure
     return { deleted: true as const };
   });
 
+// Both are public (no authorizer, so no caller identity): they serve the
+// reviews of a published course only. Any other course answers as one that
+// doesn't exist, so an archived or taken-down course's existence and reviews
+// aren't leaked, as course.publicView does. Not tied to enrolment: the learner
+// view shows no reviews for a course that isn't published either. An
+// administrator reviewing the course reads them through reviewLandingSummary
+// and reviewLandingList, and a course's instructors through instructor-api.
+const isPublished = async (coreTable: CoreTable, courseId: string) => {
+  const { data: course } = await coreTable.entities.course
+    .get({ courseId })
+    .go();
+  return course?.status === 'published';
+};
+
+// For an administrator reviewing the course: any reviewable state. Anyone
+// else, and a draft, is NOT_FOUND, as in course.reviewLanding.
+const requireReviewer = async (
+  coreTable: CoreTable,
+  user: { groups: string[] },
+  courseId: string,
+) => {
+  const { data: course } = await coreTable.entities.course
+    .get({ courseId })
+    .go();
+  if (
+    !user.groups.includes('admin') ||
+    !course ||
+    !isReviewableState(courseReviewState(course))
+  ) {
+    throw new TRPCError({ code: 'NOT_FOUND' });
+  }
+};
+
+const readSummary = async (coreTable: CoreTable, courseId: string) => {
+  const { data } = await coreTable.entities.courseRating.get({ courseId }).go();
+  const { count, average, stars } = ratingFigures(data);
+  return {
+    count,
+    average,
+    stars: {
+      1: stars[0],
+      2: stars[1],
+      3: stars[2],
+      4: stars[3],
+      5: stars[4],
+    },
+  };
+};
+
+// Visible reviews, newest first. Removed reviews stay in the index, so a page
+// is filled by reading on until `limit` are kept or it ends.
+const readReviews = async (
+  coreTable: CoreTable,
+  {
+    courseId,
+    limit,
+    cursor: from,
+  }: { courseId: string; limit: number; cursor?: string },
+) => {
+  const items: IPublicReview[] = [];
+  let cursor: string | null = from ?? null;
+  do {
+    const page = await withCursor(from, () =>
+      coreTable.entities.review.query.byCourse({ courseId }).go({
+        cursor: cursor ?? undefined,
+        limit: limit - items.length,
+        order: 'desc',
+      }),
+    );
+    for (const stored of page.data) {
+      if (stored.status === 'visible') {
+        items.push(toPublicReview(stored));
+      }
+    }
+    cursor = page.cursor;
+  } while (items.length < limit && cursor !== null);
+
+  return { items, cursor };
+};
+
+const NO_SUMMARY = {
+  count: 0,
+  stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+};
+
 // A course's rating summary: one keyed get of its tally.
 export const reviewSummary = publicCourseProcedure
   .input(ReviewSummaryInputSchema)
   .output(ReviewSummaryOutputSchema)
-  .query(async ({ ctx, input }) => {
-    const { data } = await ctx.coreTable.entities.courseRating
-      .get({ courseId: input.courseId })
-      .go();
-    const { count, average, stars } = ratingFigures(data);
-    return {
-      count,
-      average,
-      stars: {
-        1: stars[0],
-        2: stars[1],
-        3: stars[2],
-        4: stars[3],
-        5: stars[4],
-      },
-    };
-  });
+  .query(async ({ ctx, input }) =>
+    (await isPublished(ctx.coreTable, input.courseId))
+      ? readSummary(ctx.coreTable, input.courseId)
+      : NO_SUMMARY,
+  );
 
-// A course's visible reviews, newest first. Removed reviews stay in the index,
-// so a page is filled by reading on until `limit` are kept or it ends.
+// A course's visible reviews, newest first.
 export const listReviews = publicCourseProcedure
   .input(ReviewListInputSchema)
   .output(ReviewListOutputSchema)
+  .query(async ({ ctx, input }) =>
+    (await isPublished(ctx.coreTable, input.courseId))
+      ? readReviews(ctx.coreTable, input)
+      : { items: [], cursor: null },
+  );
+
+// reviewSummary for an administrator reviewing the course (the reviewer's
+// landing page), who reads those of a course that isn't published.
+export const reviewLandingSummary = courseProcedure
+  .input(ReviewSummaryInputSchema)
+  .output(ReviewSummaryOutputSchema)
   .query(async ({ ctx, input }) => {
-    const { review } = ctx.coreTable.entities;
-    const { courseId, limit } = input;
+    await requireReviewer(ctx.coreTable, ctx.user, input.courseId);
+    return readSummary(ctx.coreTable, input.courseId);
+  });
 
-    const items: IPublicReview[] = [];
-    let cursor: string | null = input.cursor ?? null;
-    do {
-      const page = await withCursor(input.cursor, () =>
-        review.query.byCourse({ courseId }).go({
-          cursor: cursor ?? undefined,
-          limit: limit - items.length,
-          order: 'desc',
-        }),
-      );
-      for (const stored of page.data) {
-        if (stored.status === 'visible') {
-          items.push(toPublicReview(stored));
-        }
-      }
-      cursor = page.cursor;
-    } while (items.length < limit && cursor !== null);
-
-    return { items, cursor };
+// listReviews for an administrator reviewing the course.
+export const reviewLandingList = courseProcedure
+  .input(ReviewListInputSchema)
+  .output(ReviewListOutputSchema)
+  .query(async ({ ctx, input }) => {
+    await requireReviewer(ctx.coreTable, ctx.user, input.courseId);
+    return readReviews(ctx.coreTable, input);
   });
