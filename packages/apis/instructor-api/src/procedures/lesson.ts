@@ -178,6 +178,12 @@ export const updateLesson = courseInstructorProcedure(UpdateLessonInputSchema)
     await requireAncestorsNotArchived(coreTable, { courseId, moduleId });
 
     const key = { courseId, moduleId, lessonId };
+    // An assignment's title is its lesson's, but its content item keeps a
+    // copy that analytics and the course view read, so a rename writes both.
+    const itemsToRename =
+      existing.kind === 'assignment' && title !== undefined
+        ? await queryLessonContentItems(coreTable, key)
+        : [];
     // Conditioned, in one transaction, on the module still being active and
     // the lesson still not archived, so an archive landing after the checks
     // above can't be edited past.
@@ -193,6 +199,12 @@ export const updateLesson = courseInstructorProcedure(UpdateLessonInputSchema)
           })
           .where((attr, op) => op.notExists(attr.archivedAt))
           .commit(),
+        ...itemsToRename.map(({ contentItemId }) =>
+          entities.contentItem
+            .patch({ ...key, contentItemId })
+            .set({ title: title as string })
+            .commit(),
+        ),
       ],
       () =>
         throwForLessonState(
