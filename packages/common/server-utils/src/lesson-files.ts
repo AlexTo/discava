@@ -10,6 +10,7 @@ import {
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { z } from 'zod';
 import {
   deleteObjectsInBatches,
   getS3Client,
@@ -42,6 +43,17 @@ export const LESSON_FILE_TYPES: Record<string, string> = {
 };
 
 export const LESSON_FILE_MAX_BYTES = 100 * 1024 * 1024;
+
+// A file name a client sends. Well-formed Unicode only: a lone surrogate
+// (half an emoji) makes encodeURIComponent throw in contentDisposition.
+// (String.prototype.isWellFormed needs an es2024 lib; with the u flag a
+// surrogate pair is one code point, so only a lone half matches \p{Surrogate}.)
+export const LessonFileNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine((fileName) => !/\p{Surrogate}/u.test(fileName), 'Invalid file name');
 
 // File items (#102): a file is uploaded to the lesson media upload bucket,
 // whose lifecycle rule expires anything left there, then copied into the
