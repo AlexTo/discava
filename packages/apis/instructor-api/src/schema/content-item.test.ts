@@ -5,7 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   ContentItemSchema,
+  CreateContentItemFileInputSchema,
+  CreateContentItemFileUploadUrlInputSchema,
   CreateContentItemQuizInputSchema,
+  UpdateContentItemFileInputSchema,
   UpdateContentItemVideoOutputSchema,
   UpdateVideoQuestionsInputSchema,
 } from './content-item.js';
@@ -220,5 +223,36 @@ describe('CreateContentItemQuizInputSchema reveal setting', () => {
       quizInput({ ...plain, revealAnswers: 'never' }),
     );
     expect(parsed.settings.revealAnswers).toBe('never');
+  });
+});
+
+describe('file item file names', () => {
+  const lesson = { courseId: 'c1', moduleId: 'm1', lessonId: 'l1' };
+
+  it('refuses a lone surrogate on upload URL, create and update', () => {
+    const fileName = '\ud800.pdf';
+    expect(
+      CreateContentItemFileUploadUrlInputSchema.safeParse({
+        ...lesson,
+        fileName,
+        fileSize: 4,
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateContentItemFileInputSchema.safeParse({
+        ...lesson,
+        title: 'T',
+        objectKey: 'k',
+        fileName,
+      }).success,
+    ).toBe(false);
+    expect(
+      UpdateContentItemFileInputSchema.safeParse({
+        ...lesson,
+        contentItemId: 'i1',
+        objectKey: 'k',
+        fileName,
+      }).success,
+    ).toBe(false);
   });
 });

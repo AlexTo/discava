@@ -2,7 +2,10 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { LESSON_FILE_MAX_BYTES } from '@discava/common-server-utils/lesson-files';
+import {
+  LESSON_FILE_MAX_BYTES,
+  LessonFileNameSchema,
+} from '@discava/common-server-utils/lesson-files';
 import { z } from 'zod';
 import { ContentItemRefSchema } from './completion.js';
 
@@ -14,10 +17,8 @@ export const AssignmentRefSchema = ContentItemRefSchema;
 
 export type IAssignmentRef = z.output<typeof AssignmentRefSchema>;
 
-const FileNameSchema = z.string().trim().min(1).max(255);
-
 export const UploadUrlInputSchema = AssignmentRefSchema.extend({
-  fileName: FileNameSchema,
+  fileName: LessonFileNameSchema,
   // Signed into the upload URL, so the upload has to be exactly this size.
   fileSize: z.number().int().positive().max(LESSON_FILE_MAX_BYTES),
 });
@@ -35,7 +36,7 @@ export type IUploadUrlOutput = z.output<typeof UploadUrlOutputSchema>;
 // The one upload `uploadUrl` issued; a resubmission sends a new one.
 export const SubmitInputSchema = AssignmentRefSchema.extend({
   objectKey: z.string().min(1),
-  fileName: FileNameSchema,
+  fileName: LessonFileNameSchema,
 });
 
 export type ISubmitInput = z.output<typeof SubmitInputSchema>;
