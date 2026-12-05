@@ -481,6 +481,58 @@ describe('CourseHome', () => {
     );
   });
 
+  describe('with a lesson that has no items', () => {
+    // Lecture 1, then Lecture 2 with nothing in it, then Lecture 3.
+    const withEmptyLesson = () => {
+      const base = course();
+      const [first, second] = base.modules[0].lessons;
+      base.modules[0].lessons = [
+        { ...first, contentItems: [textItem('text-1', 'lesson-1', 'Notes')] },
+        { ...second, contentItems: [] },
+        {
+          ...ref('lesson-3'),
+          title: 'Lecture 3',
+          order: 3,
+          contentItems: [textItem('text-3', 'lesson-3', 'Last notes')],
+        },
+      ] as never;
+      return base;
+    };
+
+    it('continues past it to the next lesson with items', async () => {
+      renderWithCoreApi(<CourseHome courseId="course-1" />, {
+        handlers: handlers({
+          'course.view': () => withEmptyLesson(),
+          'course.myItemCompletions': () => ({ items: [completion('text-1')] }),
+        }),
+      });
+
+      expect(
+        await screen.findByRole('link', { name: /^Continue/ }),
+      ).toHaveAttribute('href', '/learn/course-1/lesson/lesson-3');
+    });
+
+    it('offers a review once the lessons with items are done', async () => {
+      renderWithCoreApi(<CourseHome courseId="course-1" />, {
+        handlers: handlers({
+          'course.view': () => withEmptyLesson(),
+          'course.myItemCompletions': () => ({
+            items: [completion('text-1'), completion('text-3', 'lesson-3')],
+          }),
+        }),
+      });
+
+      expect(
+        await screen.findByText("You've completed this course"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^Review/ })).toHaveAttribute(
+        'href',
+        '/learn/course-1/lesson/lesson-1',
+      );
+      expect(screen.queryByText(/Up next/)).not.toBeInTheDocument();
+    });
+  });
+
   it('sends a student who isn’t enrolled to the course page', async () => {
     renderWithCoreApi(<CourseHome courseId="course-1" />, {
       handlers: handlers({

@@ -34,17 +34,20 @@ describe('CreateLessonDialog', () => {
     expect(calls).toEqual([]);
   });
 
-  it('requires a title, and disables Create lesson until the error clears', async () => {
+  it('keeps Create lesson enabled, and on submit with no title focuses the title and ties the error to it', async () => {
     const { calls, user } = renderDialog();
 
     await user.click(screen.getByRole('button', { name: 'New lesson' }));
-    await user.type(screen.getByLabelText('Lesson title'), 'x');
-    await user.clear(screen.getByLabelText('Lesson title'));
 
+    expect(screen.getByRole('button', { name: 'Create lesson' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Create lesson' }));
+
+    const title = screen.getByLabelText('Lesson title');
     expect(screen.getByText('Lesson title is required')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Create lesson' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create lesson' })).toBeEnabled();
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title).toBeInvalid();
+    expect(title).toHaveAccessibleDescription('Lesson title is required');
     expect(calls).toEqual([]);
   });
 

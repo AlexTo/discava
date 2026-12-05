@@ -32,17 +32,20 @@ describe('CreateModuleDialog', () => {
     expect(calls).toEqual([]);
   });
 
-  it('requires a title, and disables Create module until the error clears', async () => {
+  it('keeps Create module enabled, and on submit with no title focuses the title and ties the error to it', async () => {
     const { calls, user } = renderDialog();
 
     await user.click(screen.getByRole('button', { name: 'New module' }));
-    await user.type(screen.getByLabelText('Module title'), 'x');
-    await user.clear(screen.getByLabelText('Module title'));
 
+    expect(screen.getByRole('button', { name: 'Create module' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Create module' }));
+
+    const title = screen.getByLabelText('Module title');
     expect(screen.getByText('Module title is required')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Create module' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create module' })).toBeEnabled();
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title).toBeInvalid();
+    expect(title).toHaveAccessibleDescription('Module title is required');
     expect(calls).toEqual([]);
   });
 
