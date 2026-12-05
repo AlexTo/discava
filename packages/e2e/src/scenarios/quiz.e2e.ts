@@ -128,6 +128,7 @@ test('a student takes a quiz with the keyboard', async ({ page }) => {
   await quiz.getByRole('button', { name: 'Submit answers' }).click();
   await expect(quiz.getByText(/This attempt: 100%/)).toBeFocused();
   expect(await focusIsInQuiz()).toBe(true);
+  await screenshot(page, 'quiz result after submitting answers');
 
   await quiz.getByRole('button', { name: 'Done' }).click();
   await expect(quiz.getByText(/3 questions · Pass 50%/)).toBeFocused();

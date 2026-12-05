@@ -100,5 +100,6 @@ test('an instructor sees what to do next when a request fails or an action is bl
     await page.unroute('**/contentItem.createQuiz*', abort);
     await dialog.getByRole('button', { name: 'Save quiz' }).click();
     await expect(dialog.getByRole('status')).toHaveText('Saved');
+    await screenshot(page, 'quiz saved after retry');
   });
 });
