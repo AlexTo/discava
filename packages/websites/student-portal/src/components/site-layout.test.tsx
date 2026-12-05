@@ -88,6 +88,48 @@ describe('SiteLayout', () => {
     expect(screen.queryByRole('button', { name: /Notifications/ })).toBeNull();
   });
 
+  describe('the Sign in link', () => {
+    const renderSignedOutAt = (path: string) =>
+      renderWithCoreApi(<SiteLayout>Page</SiteLayout>, {
+        signedIn: false,
+        runtimeConfig: { portals },
+        path,
+      });
+
+    it('comes back to the page the visitor was on, search included (#1511)', async () => {
+      renderSignedOutAt('/search?query=counted&level=beginner');
+
+      const link = await screen.findByRole('link', { name: 'Sign in' });
+      const href = new URL(link.getAttribute('href') ?? '', 'http://x');
+      expect(href.pathname).toBe('/signin');
+      expect(href.searchParams.get('redirect')).toBe(
+        '/search?query=counted&level=beginner',
+      );
+    });
+
+    it('comes back to a course page', async () => {
+      renderSignedOutAt('/learn/course-1');
+
+      const link = await screen.findByRole('link', { name: 'Sign in' });
+      const href = new URL(link.getAttribute('href') ?? '', 'http://x');
+      expect(href.searchParams.get('redirect')).toBe('/learn/course-1');
+    });
+
+    it('adds no redirect on the home page, where signing in lands anyway', async () => {
+      renderSignedOutAt('/');
+
+      const link = await screen.findByRole('link', { name: 'Sign in' });
+      expect(link).toHaveAttribute('href', '/signin');
+    });
+
+    it('adds no redirect on the sign-in page itself', async () => {
+      renderSignedOutAt('/signin?redirect=/learn/course-1');
+
+      const link = await screen.findByRole('link', { name: 'Sign in' });
+      expect(link).toHaveAttribute('href', '/signin');
+    });
+  });
+
   describe('on a phone', () => {
     const openUserMenu = async () => {
       await userEvent.click(
