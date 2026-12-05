@@ -98,7 +98,11 @@ beforeEach(() => {
   }));
   transactionGo.mockResolvedValue({ canceled: false, data: [] });
   courseGet.mockReturnValue({
-    go: vi.fn().mockResolvedValue({ data: { title: 'Intro to Rust' } }),
+    go: vi
+      .fn()
+      .mockResolvedValue({
+        data: { title: 'Intro to Rust', status: 'published' },
+      }),
   });
   courseInstructorQueryPrimary.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: [] }),
@@ -833,5 +837,82 @@ describe('listReviews', () => {
     expect(
       await callAnonymously().listReviews({ courseId: 'draft-course' }),
     ).toEqual({ items: [], cursor: null });
+  });
+});
+
+describe('reviews of a course that is not published', () => {
+  const course = (data: unknown) =>
+    courseGet.mockReturnValue({ go: vi.fn().mockResolvedValue({ data }) });
+  const archived = { status: 'archived' };
+  const takenDown = {
+    status: 'archived',
+    takedown: { priorStatus: 'published' },
+  };
+  const notShown = [
+    ['archived', archived],
+    ['taken down', takenDown],
+    ['a draft', { status: 'draft' }],
+    ['missing', null],
+  ] as const;
+
+  it.each(notShown)(
+    'lists nothing and an empty tally for a course that is %s',
+    async (_name, data) => {
+      course(data);
+
+      expect(
+        await callAnonymously().listReviews({ courseId: 'course-1' }),
+      ).toEqual({ items: [], cursor: null });
+      expect(
+        await callAnonymously().reviewSummary({ courseId: 'course-1' }),
+      ).toEqual({ count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
+      expect(reviewQueryByCourse).not.toHaveBeenCalled();
+      expect(courseRatingGet).not.toHaveBeenCalled();
+    },
+  );
+
+  it('serves a student, enrolled or not, nothing either', async () => {
+    course(archived);
+
+    expect(await callAsUser().listReviews({ courseId: 'course-1' })).toEqual({
+      items: [],
+      cursor: null,
+    });
+    expect(reviewQueryByCourse).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['archived', archived],
+    ['taken down', takenDown],
+    ['waiting for review', { status: 'draft', submittedForReviewAt: 'x' }],
+  ] as const)(
+    'serves an administrator the reviews of a course that is %s',
+    async (_name, data) => {
+      course(data);
+      reviewQueryByCourse.mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: [stored()], cursor: null }),
+      });
+      courseRatingGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: null }),
+      });
+      const admin = callerFor(router, { sub: 'admin-1', groups: ['admin'] });
+
+      expect(
+        (await admin.listReviews({ courseId: 'course-1' })).items,
+      ).toHaveLength(1);
+      await admin.reviewSummary({ courseId: 'course-1' });
+      expect(courseRatingGet).toHaveBeenCalled();
+    },
+  );
+
+  it('keeps a draft nobody submitted hidden from an administrator', async () => {
+    course({ status: 'draft' });
+    const admin = callerFor(router, { sub: 'admin-1', groups: ['admin'] });
+
+    expect(await admin.listReviews({ courseId: 'course-1' })).toEqual({
+      items: [],
+      cursor: null,
+    });
+    expect(reviewQueryByCourse).not.toHaveBeenCalled();
   });
 });

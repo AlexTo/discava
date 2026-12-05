@@ -9,6 +9,7 @@ import {
   type CoreTable,
   cancellationReasons,
   classifyReviewCancellation,
+  courseReviewState,
   hasTransactionConflict,
   type ReviewWrite,
   reviewerName,
@@ -16,6 +17,7 @@ import {
   reviewWrites,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
+import { isReviewableState } from '../helpers/course-access.js';
 import { ratingFigures } from '../helpers/rating.js';
 import { courseProcedure, publicCourseProcedure } from '../init.js';
 import {
@@ -329,14 +331,48 @@ export const deleteReview = courseProcedure
     return { deleted: true as const };
   });
 
+// Whether the caller may read a course's reviews: the same rule as
+// course.publicView and course.reviewLandingCourse. Anyone reads a published
+// course's; only an administrator reads those of a course in another
+// reviewable state (waiting for review, taken down, archived). Anyone else
+// gets what a course that doesn't exist gets, so an archived or taken-down
+// course's existence and reviews aren't leaked. Not tied to enrolment: the
+// learner view shows no reviews for a course that isn't published either.
+const mayReadReviews = async (
+  coreTable: CoreTable,
+  user: { groups: string[] } | undefined,
+  courseId: string,
+) => {
+  const { data: course } = await coreTable.entities.course
+    .get({ courseId })
+    .go();
+  if (!course) {
+    return false;
+  }
+  if (course.status === 'published') {
+    return true;
+  }
+  return (
+    user?.groups.includes('admin') === true &&
+    isReviewableState(courseReviewState(course))
+  );
+};
+
 // A course's rating summary: one keyed get of its tally.
 export const reviewSummary = publicCourseProcedure
   .input(ReviewSummaryInputSchema)
   .output(ReviewSummaryOutputSchema)
   .query(async ({ ctx, input }) => {
-    const { data } = await ctx.coreTable.entities.courseRating
-      .get({ courseId: input.courseId })
-      .go();
+    const visible = await mayReadReviews(
+      ctx.coreTable,
+      ctx.user,
+      input.courseId,
+    );
+    const { data } = visible
+      ? await ctx.coreTable.entities.courseRating
+          .get({ courseId: input.courseId })
+          .go()
+      : { data: null };
     const { count, average, stars } = ratingFigures(data);
     return {
       count,
@@ -359,6 +395,10 @@ export const listReviews = publicCourseProcedure
   .query(async ({ ctx, input }) => {
     const { review } = ctx.coreTable.entities;
     const { courseId, limit } = input;
+
+    if (!(await mayReadReviews(ctx.coreTable, ctx.user, courseId))) {
+      return { items: [], cursor: null };
+    }
 
     const items: IPublicReview[] = [];
     let cursor: string | null = input.cursor ?? null;
