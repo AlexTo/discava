@@ -38,7 +38,6 @@ export type DiscussionNotificationEvent =
       acceptedBy: string;
       /** The acceptor's name, for `discussion.answered`. */
       acceptedByName: string;
-      at: string;
     };
 
 /** The first 140 characters as plain text, with an ellipsis when cut. */
@@ -89,7 +88,7 @@ export const discussionNotificationWrites = async (
         userId: reply.authorId,
         params: { ...where, excerpt },
         dedupeKey,
-        occurredAt: event.at,
+        occurredAt: reply.createdAt,
       })),
     );
   }
@@ -105,7 +104,7 @@ export const discussionNotificationWrites = async (
         userId: question.authorId,
         params: { ...where, authorName: event.acceptedByName, excerpt },
         dedupeKey,
-        occurredAt: event.at,
+        occurredAt: reply.createdAt,
       })),
     );
   }
