@@ -85,6 +85,8 @@ import {
   deleteReview,
   editReview,
   listReviews,
+  reviewLandingList,
+  reviewLandingSummary,
   myReview,
   postReview,
   reviewSummary,
@@ -192,6 +194,8 @@ export const appRouter = router({
     delete: deleteReview,
     summary: reviewSummary,
     list: listReviews,
+    reviewLandingSummary,
+    reviewLandingList,
   }),
   videoQuestion: router({
     view: viewVideoQuestions,
