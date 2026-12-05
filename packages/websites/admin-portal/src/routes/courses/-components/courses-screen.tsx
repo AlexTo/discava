@@ -182,7 +182,7 @@ export function CoursesScreen() {
           aria-busy={query.isPlaceholderData || query.isFetchingNextPage}
           className="focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm max-sm:block">
             <caption className="sr-only">{STATE_LABELS[state]}</caption>
             <thead className="border-b text-muted-foreground max-sm:hidden">
               <tr>
@@ -202,14 +202,14 @@ export function CoursesScreen() {
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {items.map((course) => (
                 <tr
                   key={course.courseId}
                   className="border-b max-sm:block max-sm:py-3"
                 >
                   <td
-                    className={`${cell} min-w-0 break-words font-medium [overflow-wrap:anywhere]`}
+                    className={`${cell} min-w-0 font-medium [overflow-wrap:anywhere]`}
                   >
                     <Link
                       to="/courses/$courseId"
@@ -219,7 +219,7 @@ export function CoursesScreen() {
                       {course.title}
                     </Link>
                   </td>
-                  <td className={`${cell} break-words`}>
+                  <td className={`${cell} [overflow-wrap:anywhere]`}>
                     <span className={label}>Instructors: </span>
                     {course.instructorNames.join(', ')}
                   </td>
