@@ -204,7 +204,9 @@ test('an administrator requests changes, the instructor resubmits, and another c
     // At phone width the title wraps instead of clipping, so the date shows.
     const viewport = instructor.viewportSize();
     await instructor.setViewportSize({ width: 375, height: 800 });
-    await expect(banner).toContainText(/Changes requested by .+ on \d/);
+    await expect(banner).toContainText(
+      /Changes requested by .+ on \w+ \d+, \d{4}/,
+    );
     await screenshot(instructor, 'requested changes banner at phone width');
     if (viewport) await instructor.setViewportSize(viewport);
 
