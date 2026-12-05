@@ -234,6 +234,22 @@ const questionKey = (
     { kind: 'question', threadId, postId: threadId },
   );
 
+// A reply is only shown while its question is, so a vote or report on a reply
+// needs the question shown too. A question's own state is checked on the post.
+const questionShown = (
+  { discussionPost }: TransactionEntities,
+  op: Pick<Scope, 'courseId' | 'lessonId'>,
+  post: DiscussionPostRead,
+): Items =>
+  post.kind === 'reply'
+    ? [
+        discussionPost
+          .check(questionKey(op, post.threadId))
+          .where((attr, o) => o.eq(attr.state, 'shown'))
+          .commit(),
+      ]
+    : [];
+
 const UNANSWERED = ['unanswered', 'unansweredSince'] as const;
 const REPORTED = ['reported', 'reportedSince'] as const;
 
@@ -402,6 +418,7 @@ const vote = (
           `${o.eq(attr.state, 'shown')} AND ${o.ne(attr.authorId, userId)}`,
       )
       .commit(),
+    ...questionShown(entities, op, post),
   ];
 };
 
@@ -677,6 +694,7 @@ const report = (
           `${o.eq(attr.state, 'shown')} AND ${o.ne(attr.authorId, reporterId)} AND (${o.notExists(attr.reportedBy)} OR ${o.contains(attr.reportedBy, reporterId)} OR size(${o.name(attr.reportedBy)}) < ${o.value(attr.reportedBy, DISCUSSION_MAX_REPORTERS as never)})`,
       )
       .commit(),
+    ...questionShown(entities, op, post),
   ];
 };
 
