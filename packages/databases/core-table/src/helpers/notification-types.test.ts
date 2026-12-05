@@ -407,6 +407,39 @@ describe('buildNotification', () => {
   });
 
   it.each([
+    ['a surrogate pair', '😀'],
+    ['a family emoji', '👨‍👩‍👧‍👦'],
+    ['a flag', '🇳🇿'],
+  ])('never splits %s when cutting the title or body', (_name, emoji) => {
+    for (let pad = 112; pad <= 125; pad += 1) {
+      const built = buildNotification('announcement.posted', {
+        courseId: 'c1',
+        courseTitle: 'C',
+        announcementTitle: `${'a'.repeat(pad)}${emoji}${'b'.repeat(10)}`,
+        excerpt: `${'e'.repeat(pad + 380)}${emoji}${'b'.repeat(10)}`,
+      });
+
+      expect(built.title.isWellFormed()).toBe(true);
+      expect(built.title.length).toBeLessThanOrEqual(120);
+      expect(built.title.endsWith('…')).toBe(true);
+      expect(built.title).not.toContain('\ud83d…');
+      expect(built.body.isWellFormed()).toBe(true);
+      expect(built.body.length).toBeLessThanOrEqual(500);
+      expect(built.body.endsWith('…')).toBe(true);
+    }
+  });
+
+  it('cuts an overlong param inside a title between whole characters', () => {
+    const built = buildNotification('certificate.issued', {
+      certificateId: 'x',
+      courseTitle: `${'a'.repeat(58)}😀 tail`,
+    });
+
+    expect(built.title.isWellFormed()).toBe(true);
+    expect(built.title).toContain(`${'a'.repeat(58)}…`);
+  });
+
+  it.each([
     ['certificate.issued', { certificateId: 'x' }, 'is ready'],
     ['certificate.revoked', { courseId: 'c1', reason: 'r' }, 'was revoked'],
     ['certificate.restored', { courseId: 'c1' }, 'was restored'],
