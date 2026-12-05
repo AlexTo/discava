@@ -23,11 +23,15 @@ const {
   contentItemPatch,
   contentItemPatchSet,
   contentItemPatchWhere,
+  lessonPatchSet,
+  lessonCheck,
   mockModule,
 } = await vi.hoisted(async () => ({
   transactionGo: vi.fn(),
   contentItemPatchSet: vi.fn(),
   contentItemPatchWhere: vi.fn(),
+  lessonPatchSet: vi.fn(),
+  lessonCheck: vi.fn(),
   ...(await import('@discava/common-server-utils/trpc-testing')).mockCoreTable({
     course: ['get'],
     courseInstructor: ['get'],
@@ -164,15 +168,20 @@ beforeEach(() => {
   const ancestorCheck = () => ({
     where: () => ({ commit: () => ({}) }),
   });
-  const lessonPatch = () => ({
-    set: () => ({ where: () => ({ commit: () => ({}) }) }),
+  lessonPatchSet.mockReturnValue({
+    where: () => ({ commit: () => ({}) }),
+    commit: () => ({}),
   });
+  const lessonPatch = () => ({ set: lessonPatchSet });
   transactionWrite.mockImplementation((fn) => {
     fn({
       course: { check: ancestorCheck },
       module: { check: ancestorCheck },
       // Appending to the lesson claims its next order (#71).
-      lesson: { check: ancestorCheck, patch: lessonPatch },
+      lesson: {
+        check: lessonCheck.mockImplementation(ancestorCheck),
+        patch: lessonPatch,
+      },
       contentItem: { create: contentItemCreate, patch: contentItemPatch },
     });
     return { go: transactionGo };
@@ -496,6 +505,57 @@ describe('updateContentItemQuiz', () => {
     quizVersion: 1,
     ...quiz,
   };
+
+  // An assignment's title is its lesson's; the quiz builder's Title field
+  // must not leave the two apart (#1447).
+  it('writes a new title to the lesson of a quiz assignment', async () => {
+    lessonGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { ...lesson, kind: 'assignment' },
+      }),
+    });
+
+    await callAs().updateContentItemQuiz({ ...input, title: 'Renamed' });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Renamed' }),
+    );
+    expect(lessonPatchSet).toHaveBeenCalledWith({ title: 'Renamed' });
+    // DynamoDB refuses a transaction with two operations on one item, so the
+    // lesson's active check can't sit beside its patch.
+    expect(lessonCheck).not.toHaveBeenCalled();
+  });
+
+  it("doesn't patch the lesson when the title is the one it already has", async () => {
+    lessonGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { ...lesson, kind: 'assignment' },
+      }),
+    });
+
+    await callAs().updateContentItemQuiz({ ...input, title: lesson.title });
+
+    expect(lessonPatchSet).not.toHaveBeenCalled();
+    expect(lessonCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the lesson alone when the title isn't edited", async () => {
+    lessonGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { ...lesson, kind: 'assignment' },
+      }),
+    });
+
+    await callAs().updateContentItemQuiz(input);
+
+    expect(lessonPatchSet).not.toHaveBeenCalled();
+  });
+
+  it('leaves the lesson alone for a quiz in an ordinary lesson', async () => {
+    await callAs().updateContentItemQuiz({ ...input, title: 'Renamed' });
+
+    expect(lessonPatchSet).not.toHaveBeenCalled();
+  });
 
   it('rejects callers who are not in the instructor group before checking course membership', async () => {
     await expect(
