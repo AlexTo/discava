@@ -145,22 +145,32 @@ const readPage = async (
     };
   }
   const status = state === 'taken_down' ? 'archived' : state;
-  const page = await withCursor(cursor, () =>
-    coreTable.entities.course.query
-      .byStatus({ status })
-      .where(({ submittedForReviewAt, takedown }, { exists, notExists }) => {
-        const notWaiting = notExists(submittedForReviewAt);
-        if (state === 'taken_down') {
-          return `${notWaiting} AND ${exists(takedown)}`;
-        }
-        if (state === 'archived') {
-          return `${notWaiting} AND ${notExists(takedown)}`;
-        }
-        return notWaiting;
-      })
-      .go({ cursor, limit, order: 'desc' }),
-  );
-  return { courses: page.data, cursor: page.cursor };
+  // `limit` counts items before the filter, so a page can come back short or
+  // empty with a cursor. Read on until `limit` are kept or the index ends; the
+  // cursor then resumes after the last item read.
+  const courses: NonNullable<StoredCourse>[] = [];
+  let next: string | null = cursor ?? null;
+  do {
+    const from: string | undefined = next ?? undefined;
+    const page = await withCursor(cursor, () =>
+      coreTable.entities.course.query
+        .byStatus({ status })
+        .where(({ submittedForReviewAt, takedown }, { exists, notExists }) => {
+          const notWaiting = notExists(submittedForReviewAt);
+          if (state === 'taken_down') {
+            return `${notWaiting} AND ${exists(takedown)}`;
+          }
+          if (state === 'archived') {
+            return `${notWaiting} AND ${notExists(takedown)}`;
+          }
+          return notWaiting;
+        })
+        .go({ cursor: from, limit: limit - courses.length, order: 'desc' }),
+    );
+    courses.push(...page.data);
+    next = page.cursor;
+  } while (courses.length < limit && next !== null);
+  return { courses, cursor: next };
 };
 
 const listCourses = adminProcedure
