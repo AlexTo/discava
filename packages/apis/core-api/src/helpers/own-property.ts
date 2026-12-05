@@ -13,7 +13,7 @@ export function ownValue<T>(
 export function ownValue<T>(
   record: Record<string, T>,
   key: string,
-  fallback: T,
+  fallback: NoInfer<T>,
 ): T;
 export function ownValue<T>(
   record: Record<string, T>,
