@@ -122,6 +122,28 @@ describe('buildSearchRequest', () => {
     expect(aggs.languages.aggs.values.terms.field).toBe('language');
   });
 
+  it('counts selected tags and languages exactly, outside the top 20', () => {
+    const { aggs } = build({ tags: ['rare', 'sql'], languages: ['fr'] });
+
+    expect(aggs.tags.aggs.selected.terms).toEqual({
+      field: 'tags',
+      include: ['rare', 'sql'],
+      size: 2,
+    });
+    expect(aggs.languages.aggs.selected.terms).toEqual({
+      field: 'language',
+      include: ['fr'],
+      size: 1,
+    });
+  });
+
+  it('adds no selected-value aggregation when nothing is selected', () => {
+    const { aggs } = build();
+
+    expect(aggs.tags.aggs.selected).toBeUndefined();
+    expect(aggs.languages.aggs.selected).toBeUndefined();
+  });
+
   it('matches nothing for an unknown duration band', () => {
     const body = build({ durationBands: ['nope'] });
     const clause = body.post_filter.bool.filter[0];
