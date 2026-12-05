@@ -39,7 +39,7 @@ export const transactionEntities = (service: CoreTable) =>
 //   conditioned on the state's `version`;
 // - a notification at or before the user's `readThrough` is created read and
 //   isn't counted, unless it is written after `readThroughAt`: then it is
-//   unread and moved past `readThrough`, so it is never hidden by a mark-all
+//   unread and moved to 1ms past `readThrough`, so it is never hidden by a mark-all
 //   that ran before it existed.
 
 const MAX_STATE_RETRIES = 3;
@@ -144,10 +144,13 @@ export const notificationWrites = async (
     ) {
       // Written after "Mark all read", so the recipient hasn't seen it, even
       // though its own time (a client-minted id's, or an announcement's) is
-      // older. Sort it past readThrough so it counts as unread.
+      // older. Sort it just past readThrough so it counts as unread. The new
+      // position depends only on readThrough, never on the write time, so a
+      // retry builds the same key and the create reports 'duplicate'.
       const through = parseNotificationPosition(state.readThrough);
-      const after = through ? Date.parse(through.occurredAt) + 1 : 0;
-      occurredAt = new Date(Math.max(now.getTime(), after)).toISOString();
+      occurredAt = new Date(
+        through ? Date.parse(through.occurredAt) + 1 : Date.parse(occurredAt),
+      ).toISOString();
     } else {
       alreadyRead = true;
     }

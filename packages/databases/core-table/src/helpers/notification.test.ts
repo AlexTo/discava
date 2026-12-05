@@ -212,10 +212,42 @@ describe('publishNotification', () => {
     expect(await publishNotification(service, late, now)).toBe('created');
 
     const stored = rows.notification!.get(
-      `student-1|${now.toISOString()}#${idOf({ dedupeKey: 'late' })}`,
+      `student-1|2026-11-16T12:00:00.001Z#${idOf({ dedupeKey: 'late' })}`,
     )!;
     expect(stored.readAt).toBeUndefined();
     expect(state).toMatchObject({ unreadCount: 1, version: 2 });
+  });
+
+  it('answers duplicate when a late notification is published again', async () => {
+    const { service, rows } = createFakeNotificationTable();
+    await publishNotification(service, input());
+    const state = rows.notificationState!.get('student-1')!;
+    state.readThrough = `2026-11-16T12:00:00.000Z#${'f'.repeat(16)}`;
+    state.readThroughAt = '2026-11-16T12:05:00.000Z';
+    state.unreadCount = 0;
+    const late = input({
+      dedupeKey: 'late',
+      occurredAt: '2026-11-16T11:00:00.000Z',
+    });
+    const notifications = rows.notification!.size;
+
+    expect(
+      await publishNotification(
+        service,
+        late,
+        new Date('2026-11-16T12:10:00.000Z'),
+      ),
+    ).toBe('created');
+    expect(
+      await publishNotification(
+        service,
+        late,
+        new Date('2026-11-16T12:11:00.000Z'),
+      ),
+    ).toBe('duplicate');
+
+    expect(rows.notification!.size).toBe(notifications + 1);
+    expect(state.unreadCount).toBe(1);
   });
 
   it('sorts a late notification just past a future-dated readThrough', async () => {
