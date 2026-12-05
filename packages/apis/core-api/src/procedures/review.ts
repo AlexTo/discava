@@ -41,6 +41,7 @@ type StoredReview = NonNullable<
 >;
 
 const REMOVED_MESSAGE = 'This review was removed';
+const OWN_COURSE_MESSAGE = 'You cannot review a course you teach';
 const STALE_MESSAGE = 'Your review changed; reload it';
 
 const responseOf = (review: StoredReview) =>
@@ -134,6 +135,9 @@ const staleReview = async (
       code: 'INTERNAL_SERVER_ERROR',
       message: 'Failed to change the review',
     });
+  }
+  if (cancellation === 'own-course') {
+    throw new TRPCError({ code: 'FORBIDDEN', message: OWN_COURSE_MESSAGE });
   }
   await requireOwnVisibleReview(coreTable, courseId, userId);
   throw new TRPCError({ code: 'CONFLICT', message: STALE_MESSAGE });
@@ -251,6 +255,9 @@ const postCancelled = async (
           ? 'Your review of this course was removed'
           : 'You already reviewed this course',
     });
+  }
+  if (cancellation === 'own-course') {
+    throw new TRPCError({ code: 'FORBIDDEN', message: OWN_COURSE_MESSAGE });
   }
   if (cancellation === 'not-enrolled') {
     throw new TRPCError({
