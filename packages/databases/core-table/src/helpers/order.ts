@@ -820,7 +820,7 @@ export const restoreFreeEnrolment = async ({
   throw new Error('Could not restore the enrolment; try again');
 };
 
-/** The enrolment was bought, so only a refund ends it. */
+/** The enrolment was bought (its order took a payment), so only a refund ends it. */
 export class EnrolmentPaidForError extends Error {
   constructor(message = 'enrolment-paid-for') {
     super(message);
@@ -831,10 +831,14 @@ export class EnrolmentPaidForError extends Error {
 /**
  * A student leaves a course they did not pay for: one conditional write moves
  * their `active` or `completed` enrolment to `dropped`, only while it has no
- * `orderId`, keeping `completedAt`, `progressPercent` and completions. Returns
+ * `orderId`, keeping `completedAt`, `progressPercent` and completions. An
+ * enrolment whose order took the whole price with a code (amount 0, nothing
+ * paid) is left the same way, in one transaction that checks the order is
+ * still `paid` and of nothing; the enrolment keeps its `orderId`, and the
+ * coupon redemption stays redeemed, as after a refund once delivered. Returns
  * whether it made the move (false for a missing or already `dropped`
- * enrolment). Throws `EnrolmentPaidForError` for an enrolment with an
- * `orderId`, which is never changed.
+ * enrolment). Throws `EnrolmentPaidForError` for an enrolment whose order
+ * took a payment, which is never changed.
  */
 export const unenrolFromCourse = async ({
   coreTable,
@@ -852,7 +856,35 @@ export const unenrolFromCourse = async ({
       .get({ courseId, userId })
       .go();
     if (!enrolment || enrolment.status === 'dropped') return false;
-    if (enrolment.orderId) throw new EnrolmentPaidForError();
+    if (enrolment.orderId) {
+      const { orderId } = enrolment;
+      const { data: order } = await coreTable.entities.order
+        .get({ orderId })
+        .go();
+      if (!order || order.amount > 0) throw new EnrolmentPaidForError();
+      const { canceled } = await coreTable.transaction
+        .write(({ order: orders, enrolment: enrolments }) => [
+          orders
+            .check({ orderId })
+            .where(
+              (attr, op) =>
+                `${op.eq(attr.status, 'paid')} AND ${op.eq(attr.amount, 0)}`,
+            )
+            .commit(),
+          enrolments
+            .patch({ courseId, userId })
+            .set({ status: 'dropped', updatedAt: now })
+            .where(
+              (attr, op) =>
+                `${op.ne(attr.status, 'dropped')} AND ${op.eq(attr.orderId, orderId)}`,
+            )
+            .commit(),
+        ])
+        .go();
+      if (!canceled) return true;
+      // Changed since it was read: read it again to see how.
+      continue;
+    }
     try {
       await coreTable.entities.enrolment
         .patch({ courseId, userId })

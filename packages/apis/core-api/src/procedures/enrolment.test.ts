@@ -22,6 +22,7 @@ const {
   transactionWrite,
   transactionGo,
   courseGet,
+  orderGet,
   restoreFreeEnrolment,
   unenrolFromCourse,
   dismissPrompt,
@@ -38,6 +39,7 @@ const {
   readRefundedBefore: vi.fn(),
   ...(await import('@discava/common-server-utils/trpc-testing')).mockCoreTable({
     enrolment: ['get'],
+    order: ['get'],
     course: ['get'],
     transaction: ['write'],
   }),
@@ -77,6 +79,9 @@ const enrolment = {
 const storedEnrolment = (data: unknown) =>
   enrolmentGet.mockReturnValue({ go: vi.fn().mockResolvedValue({ data }) });
 
+const storedOrder = (data: unknown) =>
+  orderGet.mockReturnValue({ go: vi.fn().mockResolvedValue({ data }) });
+
 const storedCourse = (data: unknown) =>
   courseGet.mockReturnValue({ go: vi.fn().mockResolvedValue({ data }) });
 
@@ -110,6 +115,7 @@ beforeEach(() => {
   }));
   transactionGo.mockResolvedValue({ canceled: false, data: [] });
   storedEnrolment(enrolment);
+  storedOrder({ amount: 1000 });
   storedCourse({ status: 'published', priceAmount: 0 });
 });
 
@@ -313,6 +319,15 @@ describe('an enrolment with an orderId', () => {
       refundedBefore: false,
     });
     expect(result).not.toHaveProperty('orderId');
+  });
+
+  it('is not paidFor when its order took nothing (a code covered the price)', async () => {
+    storedEnrolment(paid);
+    storedOrder({ amount: 0 });
+    await expect(
+      callAsUser().myEnrolment({ courseId: 'course-1' }),
+    ).resolves.toEqual({ ...enrolment, paidFor: false, refundedBefore: false });
+    expect(orderGet).toHaveBeenCalledWith({ orderId: 'order-secret' });
   });
 });
 
