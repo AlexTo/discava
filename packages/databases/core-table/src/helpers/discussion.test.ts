@@ -283,7 +283,7 @@ describe('vote and unvote', () => {
   it('creates the vote once and adds one to the post’s voteCount', () => {
     const list = items(VOTE);
 
-    expect(list).toHaveLength(5);
+    expect(list).toHaveLength(6);
     expectChecks(list);
     expect(list[3]!.Put?.Item).toMatchObject({
       userId: 'voter',
@@ -301,6 +301,14 @@ describe('vote and unvote', () => {
 
     expect(condition).toContain('state = "shown"');
     expect(condition).toContain('authorId <> "voter"');
+  });
+
+  it('needs the reply’s question shown, and nothing more for a question', () => {
+    const check = items(VOTE)[5]!;
+
+    expect(check.ConditionCheck).toBeDefined();
+    expect(conditionOf(check)).toContain('state = "shown"');
+    expect(items({ ...VOTE, post: questionPost })).toHaveLength(5);
   });
 
   it('refuses a vote on one’s own post before building items', () => {
@@ -686,7 +694,7 @@ describe('report and dismiss', () => {
   it('adds the reporter and flags the post, for a shown post of someone else', () => {
     const list = items(REPORT);
 
-    expect(list).toHaveLength(4);
+    expect(list).toHaveLength(5);
     expectChecks(list);
     const update = updateOf(list[3]!);
     expect(clause(update, 'SET')).toContain('reported = \"c1"');
@@ -743,6 +751,14 @@ describe('report and dismiss', () => {
     expect(() =>
       items({ ...REPORT, post: replyPost({ authorId: 'r1' }) }),
     ).toThrow(DiscussionInputError);
+  });
+
+  it('needs the reply’s question shown, and nothing more for a question', () => {
+    const check = items(REPORT)[4]!;
+
+    expect(check.ConditionCheck).toBeDefined();
+    expect(conditionOf(check)).toContain('state = "shown"');
+    expect(items({ ...REPORT, post: questionPost })).toHaveLength(4);
   });
 
   it('does not report a post that is hidden meanwhile: the condition needs it shown', () => {

@@ -1000,6 +1000,20 @@ describe('vote', () => {
     });
   });
 
+  it.each(['hidden', 'deleted'])(
+    'is not found for a reply whose question is %s',
+    async (questionState) => {
+      put(question({ state: questionState }), replyPost('r1'));
+      await expect(
+        as(ME).vote({ ...input, postId: 'r1', voted: true }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(
+        as(ME).vote({ ...input, postId: 'r1', voted: false }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
+
   it('is closed for an archived course', async () => {
     state.course = { status: 'archived' };
     await expect(as(ME).vote({ ...input, voted: true })).rejects.toMatchObject({
@@ -1111,6 +1125,17 @@ describe('report', () => {
       reporterIds: [],
     });
   });
+
+  it.each(['hidden', 'deleted'])(
+    'is not found for a reply whose question is %s',
+    async (questionState) => {
+      put(question({ state: questionState }), replyPost('r1'));
+      await expect(
+        as(ME).report({ ...input, postId: 'r1' }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
 
   it("keeps the first report's time", async () => {
     put(question({ reportedBy: new Set(['a']), reportedSince: 'first' }));
