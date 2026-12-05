@@ -9,6 +9,7 @@ import { TRPCError } from '@trpc/server';
 import { v7 as uuidv7 } from 'uuid';
 import {
   MAX_TRANSACTION_ITEMS,
+  unclaimedSince,
   writeInActiveCourse,
   writeUnderActiveAncestors,
 } from '../helpers/ancestor-writes.js';
@@ -22,7 +23,10 @@ import {
   requireCourseNotArchived,
   requireNotArchived,
 } from '../helpers/curriculum-guards.js';
-import { hardDeleteCurriculumNode } from '../helpers/hard-delete.js';
+import {
+  type ChildOrder,
+  hardDeleteCurriculumNode,
+} from '../helpers/hard-delete.js';
 import { writeAtEnd } from '../helpers/order.js';
 import { reorderChildren } from '../helpers/reorder.js';
 import { courseInstructorProcedure } from '../init.js';
@@ -97,18 +101,34 @@ const hardDeleteLesson = (
   logger: Logger | undefined,
   { courseId, moduleId, lessonId }: LessonKey,
   contentItems: Awaited<ReturnType<typeof queryLessonContentItems>>,
-  options: { checkedArchivedAt?: string; draftCourseId?: string },
+  options: {
+    checkedArchivedAt?: string;
+    draftCourseId?: string;
+    checkedChildOrder?: ChildOrder;
+  },
 ) =>
   hardDeleteCurriculumNode(coreTable, logger, {
     courseId,
     moduleId,
-    deleteNode: (entities, checkedArchivedAt) =>
-      checkedArchivedAt === undefined
-        ? entities.lesson.delete({ courseId, moduleId, lessonId }).commit()
-        : entities.lesson
-            .delete({ courseId, moduleId, lessonId })
-            .where((attr, op) => op.eq(attr.archivedAt, checkedArchivedAt))
-            .commit(),
+    deleteNode: (entities, checkedArchivedAt, checkedChildOrder) => {
+      const nodeDelete = entities.lesson.delete({
+        courseId,
+        moduleId,
+        lessonId,
+      });
+      if (checkedArchivedAt !== undefined) {
+        return nodeDelete
+          .where((attr, op) => op.eq(attr.archivedAt, checkedArchivedAt))
+          .commit();
+      }
+      return checkedChildOrder === undefined
+        ? nodeDelete.commit()
+        : nodeDelete
+            .where((attr, op) =>
+              unclaimedSince(op, attr.lastChildOrder, checkedChildOrder),
+            )
+            .commit();
+    },
     contentItems,
     ...options,
     messages: {
@@ -226,7 +246,7 @@ export const deleteLesson = courseInstructorProcedure(DeleteLessonInputSchema)
         ctx.logger,
         key,
         await queryLessonContentItems(coreTable, key),
-        { draftCourseId: courseId },
+        { draftCourseId: courseId, checkedChildOrder: existing },
       );
       // Transactions don't return the deleted attributes.
       return existing;

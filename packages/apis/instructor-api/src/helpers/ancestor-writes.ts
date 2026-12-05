@@ -46,13 +46,13 @@ class OrderTaken extends Error {}
 
 // The condition that the parent's lastChildOrder hasn't moved since it was
 // read.
-const unclaimedSince = <Attribute>(
+export const unclaimedSince = <Attribute>(
   op: {
     eq: (attribute: Attribute, value: number) => string;
     notExists: (attribute: Attribute) => string;
   },
   attribute: Attribute,
-  { lastChildOrder }: OrderClaim,
+  { lastChildOrder }: { lastChildOrder?: number | undefined },
 ) =>
   lastChildOrder === undefined
     ? op.notExists(attribute)

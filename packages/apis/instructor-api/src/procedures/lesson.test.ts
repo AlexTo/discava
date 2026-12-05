@@ -137,6 +137,7 @@ beforeEach(() => {
   });
   lessonPatch.mockReturnValue({ set: lessonPatchSet });
   lessonDelete.mockImplementation((attrs) => ({
+    where: () => ({ commit: () => ({ item: null, attrs }) }),
     commit: () => ({ item: null, attrs }),
   }));
   contentItemQueryPrimary.mockReturnValue({
