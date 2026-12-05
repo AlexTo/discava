@@ -117,7 +117,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
     - every write in the contract's list refuses a reviewer exactly as a user who isn't enrolled: `contentItem.complete`, `saveVideoPosition`, `quiz.submitAttempt`, `videoQuestion.answer`, `assignment.uploadUrl`, `assignment.submit`, every discussion write (`ask`, `answerPrompt`, `reply`, `vote`, `accept`, `report`, `removeOwn`), `review.post`, `edit` and `delete`, `course.enrol`, `unenrol`, `dismissFirstLessonPrompt` and `payment.checkout`;
     - `course.reviewLanding` is `NOT_FOUND` for anyone who isn't a reviewer;
     - a test that walks `appRouter`'s procedures and fails unless each is in the "accepts a reviewer" or the "doesn't" list.
-- [ ] T015 [US1] (instructor-api part done: `course.publish` refuses while review is required, tests run with it required and not; e2e helpers remain) Test first, then make `course.publish` in `packages/apis/instructor-api/src/procedures/course.ts` refuse with `PRECONDITION_FAILED` "Submit the course for review" while `readCourseReviewSettings().required` is true (FR-001). This changes behaviour existing tests pin, so in the same task:
+- [x] T015 [US1] Test first, then make `course.publish` in `packages/apis/instructor-api/src/procedures/course.ts` refuse with `PRECONDITION_FAILED` "Submit the course for review" while `readCourseReviewSettings().required` is true (FR-001). This changes behaviour existing tests pin, so in the same task:
   - instructor-api `course.publish` tests run with review required and not required;
   - add `publishThroughReview(clients, courseId)` to `packages/e2e/src/helpers/api.ts`: submit as the course's instructor, then approve with a fresh administrator from `apiUser(name, ['admin'])`;
   - change `createPublishedCourseViaApi` (`helpers/api.ts:235`), `helpers/assignment.ts:51`, `helpers/certificate.ts:203`, `helpers/payment.ts:55` and every remaining direct `course.publish.mutate` in `packages/e2e/src` to `publishThroughReview`;
@@ -140,7 +140,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the landing page at `/learn/<id>` from `course.reviewLanding`, with the price, the preview video and "Start reviewing" in place of Enrol or Buy; `/start` opens the course home;
   - none of the learner's own queries: `course.myEnrolment`, `myLessonProgress`, `myItemCompletions`, `quiz.myAttempts`, `assignment.mySubmission`, `certificate.requirements`, `review.mine`, `payment.myOrder`.
   Component tests: with `viewer: 'reviewer'`, no completion control, quiz submit or posting form is shown; the banner is there; the landing page shows the price and no Enrol or Buy; none of those eight queries is made.
-- [ ] T019 [US1] Add the e2e scenario `packages/e2e/src/scenarios/course-review.e2e.ts` for User Story 1, with `screenshot()` at each step:
+- [x] T019 [US1] Add the e2e scenario `packages/e2e/src/scenarios/course-review.e2e.ts` for User Story 1, with `screenshot()` at each step:
   - an instructor submits;
   - a student can't find the course;
   - an administrator opens it from the queue and, as a learner, plays the video and opens each item;
@@ -148,7 +148,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the administrator approves;
   - the student finds and enrols in it.
   Add the admin course screens and the reviewer banner to `phone-width.e2e.ts`.
-- [ ] T020 [US1] Add the concurrency test `packages/e2e/src/concurrency/course-review.e2e.ts` (Playwright only runs `concurrency/**/*.e2e.ts`, `packages/e2e/playwright.config.ts:11`): two administrators approve the same submission at the same moment. Exactly one succeeds, the other gets `CONFLICT`, and there is one `approved` event and one notification per instructor.
+- [x] T020 [US1] Add the concurrency test `packages/e2e/src/concurrency/course-review.e2e.ts` (Playwright only runs `concurrency/**/*.e2e.ts`, `packages/e2e/playwright.config.ts:11`): two administrators approve the same submission at the same moment. Exactly one succeeds, the other gets `CONFLICT`, and there is one `approved` event and one notification per instructor.
 - [ ] T021 [US1] Check the changed screens (instructor course editor, admin Courses and course screens, student reviewer mode) against `packages/websites/CLAUDE.md`: at 375px and 1440px; loading, empty, error and long content (a 90-character title); keyboard only.
 
 ---
