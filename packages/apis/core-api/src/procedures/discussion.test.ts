@@ -1053,6 +1053,20 @@ describe('accept', () => {
     });
   });
 
+  it('passes the accept time and the reply marker to the notifications', async () => {
+    await as(ME).accept(input);
+    put(replyPost('r1', { acceptNotified: true }));
+    await as(ME).accept({ ...input, postId: null });
+    put(question({ authorId: ME }));
+    await as(ME).accept(input);
+    const [first, second] = discussionNotificationWrites.mock.calls.map(
+      ([, event]) => event,
+    );
+    expect(first.reply.acceptNotified).toBeUndefined();
+    expect(second.reply.acceptNotified).toBe(true);
+    expect(typeof first.at).toBe('string');
+  });
+
   it('notifies nobody when the answer is removed or repeated', async () => {
     await as(ME).accept({ ...input, postId: null });
     put(question({ authorId: ME, acceptedPostId: 'r1' }));

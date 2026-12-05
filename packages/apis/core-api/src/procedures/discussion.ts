@@ -486,6 +486,7 @@ export const accept = courseProcedure
       if (question.acceptedPostId === postId) {
         return { result };
       }
+      const at = new Date().toISOString();
       return {
         op: { type: 'accept', ...scope, replyId: postId } as const,
         notify: async () =>
@@ -495,6 +496,7 @@ export const accept = courseProcedure
             reply: asNotificationPost(accepted),
             acceptedBy: user.sub,
             acceptedByName: (await authorOf(coreTable, user, access)).name,
+            at,
           }),
         result,
       };

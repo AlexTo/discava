@@ -40,6 +40,8 @@ const reply = post({
   createdAt: '2026-11-16T10:05:00.000Z',
 });
 
+const AT = '2026-11-16T11:00:00.000Z';
+
 const calls = () => notificationWrites.mock.calls.map(([, input]) => input);
 
 beforeEach(() => {
@@ -103,6 +105,7 @@ describe('accepted', () => {
     reply,
     acceptedBy,
     acceptedByName: 'Teacher',
+    at: AT,
     ...over,
   });
 
@@ -114,7 +117,7 @@ describe('accepted', () => {
         userId: 'replier',
         params: { courseId: 'c1', lessonId: 'l1', excerpt: 'the answer' },
         dedupeKey: 'q1:r1',
-        occurredAt: reply.createdAt,
+        occurredAt: AT,
       },
       {
         type: 'discussion.answered',
@@ -126,7 +129,7 @@ describe('accepted', () => {
           excerpt: 'the answer',
         },
         dedupeKey: 'q1:r1',
-        occurredAt: reply.createdAt,
+        occurredAt: AT,
       },
     ]);
   });
@@ -156,18 +159,27 @@ describe('accepted', () => {
   });
 
   it.each(['teacher', 'asker'])(
-    'builds the same notifications when %s accepts the reply again',
+    'writes nothing when %s accepts a reply whose acceptance was notified',
     async (acceptor) => {
-      await discussionNotificationWrites(service, accepted(acceptor));
-      await discussionNotificationWrites(service, accepted(acceptor));
-      const [first, second] = [
-        calls().slice(0, calls().length / 2),
-        calls().slice(calls().length / 2),
-      ];
-      expect(first.length).toBeGreaterThan(0);
-      expect(second).toEqual(first);
+      expect(
+        await discussionNotificationWrites(
+          service,
+          accepted(acceptor, {
+            reply: post({ postId: 'r1', acceptNotified: true }),
+          }),
+        ),
+      ).toEqual([]);
+      expect(calls()).toEqual([]);
     },
   );
+
+  it('dates the notifications at the accept, so they are new to a reader who has read the reply', async () => {
+    await discussionNotificationWrites(service, accepted('teacher'));
+    for (const input of calls()) {
+      expect(input.occurredAt).toBe(AT);
+      expect(input.occurredAt > reply.createdAt).toBe(true);
+    }
+  });
 
   it('writes nothing for a hidden reply', async () => {
     expect(

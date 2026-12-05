@@ -498,14 +498,16 @@ const accept = (
   return [
     ...checks(entities, op),
     // A shown reply of this question (its key holds the threadId).
+    // The marker keeps a repeat accept from notifying again.
     entities.discussionPost
-      .check(
+      .patch(
         postKey(op, {
           kind: 'reply',
           threadId: question.threadId,
           postId: replyId,
         }),
       )
+      .set({ acceptNotified: true })
       .where((attr, o) => o.eq(attr.state, 'shown'))
       .commit(),
     entities.discussionPost

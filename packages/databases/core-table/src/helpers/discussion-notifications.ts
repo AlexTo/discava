@@ -23,6 +23,8 @@ export interface DiscussionNotificationPost {
   body?: string;
   state: 'shown' | 'hidden' | 'deleted';
   createdAt: string;
+  /** Replies only: this reply's acceptance has been notified once. */
+  acceptNotified?: boolean;
 }
 
 export type DiscussionNotificationEvent =
@@ -38,6 +40,7 @@ export type DiscussionNotificationEvent =
       acceptedBy: string;
       /** The acceptor's name, for `discussion.answered`. */
       acceptedByName: string;
+      at: string;
     };
 
 /** The first 140 characters as plain text, with an ellipsis when cut. */
@@ -54,6 +57,8 @@ export const discussionExcerpt = (body: string | undefined): string => {
  * transaction (at most two). Nobody is told of their own action, and nothing
  * is written for a question or reply that is not shown. A repeat cancels on
  * the notification create, and the caller reads again and finds it done.
+ * Accepting a reply notifies once: `accept` marks the reply `acceptNotified`,
+ * and a marked reply writes nothing when it is accepted again.
  */
 export const discussionNotificationWrites = async (
   service: CoreTable,
@@ -61,6 +66,9 @@ export const discussionNotificationWrites = async (
 ): Promise<NotificationTransactionItems> => {
   const { question, reply } = event;
   if (question.state !== 'shown' || reply.state !== 'shown') {
+    return [];
+  }
+  if (event.kind === 'accepted' && reply.acceptNotified) {
     return [];
   }
   const where = { courseId: question.courseId, lessonId: question.lessonId };
@@ -88,7 +96,7 @@ export const discussionNotificationWrites = async (
         userId: reply.authorId,
         params: { ...where, excerpt },
         dedupeKey,
-        occurredAt: reply.createdAt,
+        occurredAt: event.at,
       })),
     );
   }
@@ -104,7 +112,7 @@ export const discussionNotificationWrites = async (
         userId: question.authorId,
         params: { ...where, authorName: event.acceptedByName, excerpt },
         dedupeKey,
-        occurredAt: reply.createdAt,
+        occurredAt: event.at,
       })),
     );
   }
