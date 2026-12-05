@@ -208,14 +208,14 @@ describe('course.list', () => {
       const result = await callAs().list({
         state,
         cursor: 'c1',
-        limit: 5,
+        limit: 1,
       });
 
       expect(courseQueryByStatus).toHaveBeenCalledWith({ status });
       expect(byStatusWhere).toHaveBeenCalledWith(filter);
       expect(go).toHaveBeenCalledWith({
         cursor: 'c1',
-        limit: 5,
+        limit: 1,
         order: 'desc',
       });
       expect(result.cursor).toBe('more');
@@ -224,6 +224,46 @@ describe('course.list', () => {
       expect(result.items[0]?.submittedAt).toBeUndefined();
     },
   );
+
+  it('fills the page when drafts waiting for review come first', async () => {
+    // DynamoDB's Limit counts items before the filter, so the first read can
+    // come back empty with a cursor while more drafts follow.
+    const go = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [], cursor: 'c1' })
+      .mockResolvedValueOnce({
+        data: [aStoredCourse({ courseId: ID_1 })],
+        cursor: 'c2',
+      })
+      .mockResolvedValueOnce({
+        data: [aStoredCourse({ courseId: ID_2 })],
+        cursor: 'c3',
+      });
+    courseQueryByStatus.mockReturnValue({ where: () => ({ go }) });
+
+    const result = await callAs().list({ state: 'draft', limit: 2 });
+
+    expect(go.mock.calls.map(([options]) => options)).toEqual([
+      { cursor: undefined, limit: 2, order: 'desc' },
+      { cursor: 'c1', limit: 2, order: 'desc' },
+      { cursor: 'c2', limit: 1, order: 'desc' },
+    ]);
+    expect(result.items.map(({ courseId }) => courseId)).toEqual([ID_1, ID_2]);
+    expect(result.cursor).toBe('c3');
+  });
+
+  it('ends the page at the end of the index', async () => {
+    const go = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [], cursor: 'c1' })
+      .mockResolvedValueOnce({ data: [aStoredCourse()], cursor: null });
+    courseQueryByStatus.mockReturnValue({ where: () => ({ go }) });
+
+    const result = await callAs().list({ state: 'draft', limit: 5 });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.cursor).toBeNull();
+  });
 
   it('marks a taken-down course', async () => {
     byStatusPage([

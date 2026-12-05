@@ -80,7 +80,7 @@ describe('CourseStatusActions', () => {
         screen.getByRole('button', { name: 'Submit for review' }),
       );
       expect(screen.getByRole('alertdialog')).toHaveTextContent(
-        'An administrator checks your course before learners can see it. You can keep editing while you wait.',
+        'An administrator checks your course before learners can see it. You can keep editing while you wait. The course needs at least one visible content item before it can be submitted.',
       );
       await user.click(screen.getByRole('button', { name: 'Cancel' }));
 

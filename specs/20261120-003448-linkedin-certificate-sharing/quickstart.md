@@ -42,7 +42,7 @@ Sign in to the student portal (`http://localhost:4201`) as Bob, enrol in the cou
 9. **No reminder after a click.** Post the same for the first course (step 2 recorded a use): nothing is sent.
 10. **No reminder with emails off.** Complete a third course, turn "Certificates" off in Settings, Notifications, and post for it: nothing is sent, in the bell or the inbox. The settings page shows one "Certificates" row and no reminder row.
 11. **Unsubscribe.** Turn "Certificates" back on, complete another course, and use the email's "Stop these emails" link: the setting is off again.
-12. **The preview.** `curl -s http://localhost:2026/certificates/<ID> | grep -E 'og:|<title>|robots'` shows the learner, the course, the date and `noindex`. `curl -s -o /dev/null -w '%{http_code}' http://localhost:2026/certificates/0000-0000-0000-0000` prints `404`. On a deployed stage, paste the address into LinkedIn's Post Inspector and check the card.
+12. **The preview.** `curl -s http://localhost:2026/certificates/<ID> | grep -E 'og:|<title>|robots'` shows the learner, the course, the date and `noindex`. `curl -s -o /dev/null -w '%{http_code}' http://localhost:2026/certificates/0000-0000-0000-0000` prints `404`. On a deployed stage, paste the address into LinkedIn's Post Inspector and check the card. The Inspector obeys `robots.txt`, so on a stage with `allowSearchEngineIndexing: false` (the development stage's setting) it answers "We cannot display a preview for this URL"; turn indexing on for the check, then off again.
 
 Save screenshots of the key steps to `tmp/screenshots/pr-<number>/`.
 

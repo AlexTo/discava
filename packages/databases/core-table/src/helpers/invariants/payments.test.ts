@@ -336,6 +336,53 @@ describe('payments: price, orders and the connection', () => {
     });
   });
 
+  describe('an order of nothing, left by the student', () => {
+    const freeLeft = () => {
+      paidTable();
+      Object.assign(table.orders[0], {
+        amount: 0,
+        discountAmount: 1999,
+        couponCode: 'FREE',
+        couponType: 'percent',
+        couponValue: 100,
+        paymentIntentId: undefined,
+        checkoutSessionId: undefined,
+      });
+      table.enrolments[0].status = 'dropped';
+    };
+
+    it('accepts the dropped enrolment that still names it', () => {
+      freeLeft();
+      expect(violationsOf('paid-order-has-enrolment')).toEqual([]);
+      expect(violationsOf('enrolment-order-matches')).toEqual([]);
+    });
+
+    it('accepts a later paid order that the enrolment names', () => {
+      freeLeft();
+      table.enrolments[0].status = 'active';
+      table.enrolments[0].orderId = 'o2';
+      table.orders.push(order({ orderId: 'o2', checkoutSessionId: 'cs_2' }));
+      expect(violationsOf('paid-order-has-enrolment')).toEqual([]);
+    });
+
+    it('still reports one with no enrolment', () => {
+      freeLeft();
+      table.enrolments = [];
+      expect(violationsOf('paid-order-has-enrolment')[0]?.message).toMatch(
+        /no enrolment/,
+      );
+    });
+
+    it('still reports a dropped enrolment for an order that took a payment', () => {
+      paidTable();
+      table.enrolments[0].status = 'dropped';
+      expect(violationsOf('paid-order-has-enrolment')[0]?.message).toMatch(
+        /dropped/,
+      );
+      expect(violationsOf('enrolment-order-matches')).toHaveLength(1);
+    });
+  });
+
   describe('enrolment-order-matches', () => {
     it('reports an orderId naming a missing, other-student or other-course order', () => {
       paidTable();

@@ -194,7 +194,8 @@ export const checkOrderDiscountAddsUp = (
 
 // Every paid order has its student's enrolment, not dropped, pointing back at
 // it, and a student has at most one paid order per course: exactly once, as
-// data.
+// data. An order of nothing (a code took the whole price) only needs the
+// enrolment to exist: the student may have left, and may have bought since.
 export const checkPaidOrderHasEnrolment = (
   snapshot: TableSnapshot,
 ): Violation[] => {
@@ -202,12 +203,17 @@ export const checkPaidOrderHasEnrolment = (
     snapshot.enrolments.map((e) => [`${e.userId} ${e.courseId}`, e]),
   );
   const paid = snapshot.orders.filter((o) => o.status === 'paid');
-  const perStudentCourse = groupBy(paid, (o) => `${o.userId} ${o.courseId}`);
+  const perStudentCourse = groupBy(
+    paid.filter((o) => o.amount > 0),
+    (o) => `${o.userId} ${o.courseId}`,
+  );
   return paid.flatMap((order) => {
     const problems: string[] = [];
     const enrolment = enrolments.get(`${order.userId} ${order.courseId}`);
     if (!enrolment) {
       problems.push('paid, but the student has no enrolment');
+    } else if (order.amount <= 0) {
+      // Left, or since bought: nothing more to hold.
     } else if (enrolment.status === 'dropped') {
       problems.push('paid, but the enrolment is dropped');
     } else if (enrolment.orderId !== order.orderId) {
@@ -230,7 +236,8 @@ export const checkPaidOrderHasEnrolment = (
 };
 
 // An enrolment's `orderId` names an order for the same student and course
-// that is paid, or was refunded on request with the enrolment ended. An order
+// that is paid (of nothing, it may be paid with the enrolment ended: the
+// student left), or was refunded on request with the enrolment ended. An order
 // refunded because it couldn't be delivered is never an enrolment's order.
 export const checkEnrolmentOrderMatches = (
   snapshot: TableSnapshot,
@@ -248,7 +255,10 @@ export const checkEnrolmentOrderMatches = (
       order.courseId !== enrolment.courseId
     ) {
       problem = 'its order is for another student or course';
-    } else if (order.status === 'paid' && enrolment.status !== 'dropped') {
+    } else if (
+      order.status === 'paid' &&
+      (enrolment.status !== 'dropped' || order.amount <= 0)
+    ) {
       problem = undefined;
     } else if (
       order.status === 'refunded' &&

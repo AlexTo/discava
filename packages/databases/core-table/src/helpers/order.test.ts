@@ -1204,6 +1204,41 @@ describe('unenrolFromCourse', () => {
     });
   });
 
+  it('refuses an enrolment whose order took a payment, or is missing', async () => {
+    const { fake } = setup();
+    fake.put(
+      'order',
+      order({ orderId: 'order-1', status: 'paid', paidAt: NOW }),
+    );
+    fake.put('enrolment', enrolled({ orderId: 'order-1' }));
+    await expect(leave(fake)).rejects.toBeInstanceOf(EnrolmentPaidForError);
+    expect(fake.row('enrolment', key)?.status).toBe('active');
+  });
+
+  it('drops an enrolment whose order a code made free, keeping the order and its progress', async () => {
+    const { fake } = setup();
+    const free = order({
+      status: 'paid',
+      paidAt: NOW,
+      orderId: 'order-1',
+      amount: 0,
+      discountAmount: 1000,
+      couponCode: 'FREE',
+    });
+    fake.put('order', free);
+    fake.put('enrolment', enrolled({ orderId: 'order-1' }));
+    expect(await leave(fake)).toBe(true);
+    expect(fake.row('enrolment', key)).toMatchObject({
+      status: 'dropped',
+      orderId: 'order-1',
+      progressPercent: 40,
+    });
+    expect(fake.row('order', { orderId: 'order-1' })).toMatchObject({
+      status: 'paid',
+      amount: 0,
+    });
+  });
+
   it('does nothing for a dropped or missing enrolment', async () => {
     const { fake } = setup();
     expect(await leave(fake)).toBe(false);

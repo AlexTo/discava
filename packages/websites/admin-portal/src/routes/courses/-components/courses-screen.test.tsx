@@ -119,6 +119,26 @@ describe('the Courses screen', () => {
     ).toBeInTheDocument();
   });
 
+  it('reads on past an empty page, and shows no Show more under an empty list', async () => {
+    const rendered = await render(
+      {
+        'course.list': (input: unknown) =>
+          (input as { cursor?: string }).cursor
+            ? { items: [], cursor: null }
+            : { items: [], cursor: 'next' },
+      },
+      '/courses?state=taken_down',
+    );
+
+    expect(
+      await screen.findByText('No taken down courses.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(rendered.calls.filter((c) => c.path === 'course.list')).toHaveLength(
+      2,
+    );
+  });
+
   it('pages with Show more', async () => {
     const rendered = await render({
       'course.list': (input: unknown) =>

@@ -1724,6 +1724,27 @@ test('the admin course review screens and the reviewer banner fit a phone', asyn
     );
     await screenshot(page, 'approve dialog at phone width');
     await page.keyboard.press('Escape');
+    await expect(approve).toBeFocused();
+  });
+
+  await test.step('every state of the list fits, with no Show more under an empty one', async () => {
+    for (const state of ['published', 'archived', 'taken_down']) {
+      await page.goto(`${PORTALS.admin}/courses?state=${state}`);
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Courses' }),
+      ).toBeVisible();
+      await expect(page.getByText('Loading the courses…')).toBeHidden();
+      await expectNoSidewaysScroll(page);
+      if ((await page.getByRole('link').filter({ hasText: /./ }).count()) > 0) {
+        const empty = page.getByText(/^No .* courses\.$/);
+        if (await empty.isVisible()) {
+          await expect(
+            page.getByRole('button', { name: 'Show more' }),
+          ).toBeHidden();
+        }
+      }
+    }
+    await screenshot(page, 'admin course list taken down at phone width');
   });
 
   await test.step('the reviewer banner fits the lesson', async () => {
@@ -1737,4 +1758,23 @@ test('the admin course review screens and the reviewer banner fit a phone', asyn
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'reviewer banner at phone width');
   });
+});
+
+test('a draft course header fits a phone with a long title and Submit for review', async ({
+  page,
+}) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const title = `${uniqueName('E2E phone draft')} ${'d'.repeat(70)}`.slice(-90);
+  const { courseId } = await createDraftCourseViaApi(
+    await apiUserFor(ivy),
+    title,
+  );
+
+  await page.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
+  await signIn(page, ivy);
+  const submit = page.getByRole('button', { name: 'Submit for review' });
+  await expect(submit).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectOnScreen(submit);
+  await screenshot(page, 'draft course header at phone width');
 });
