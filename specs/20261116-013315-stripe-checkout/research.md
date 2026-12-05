@@ -118,7 +118,7 @@
 
 **Alternatives**: the administrator pastes the key and the signing secret (two values, a dashboard step, and no way to check the endpoint is registered); storing the key and re-registering on every save (the signing secret changes under in-flight confirmations, breaking FR-026); Stripe's OAuth-style Connect onboarding for the platform account (not offered for an account's own keys).
 
-**Open point for implementation**: whether a *restricted* key can call `accounts.retrieve()` and `webhookEndpoints.create`. The save treats a permission error as "this key lacks permission" without guessing; T-tasks confirm against Stripe's test mode with a restricted key and document the permission list.
+**Open point for implementation (answered 2026-12-05, T068)**: a *restricted* key can call `accounts.retrieve()` and `webhookEndpoints.create`, provided it has Accounts: Read (Stripe's `connected_account_read`; without it the save is refused with "This key can't read the Stripe account" and nothing is written). The working permission list is write on Checkout Sessions, Refunds and Webhook Endpoints, and read on Accounts, Charges and PaymentIntents; the platform makes no Events call. It is recorded in `guides/payments.mdx`. Still unconfirmed: the Connect payout calls (Account Links, Login Links, Transfers) with a restricted key, and a key made without Events (the test key could still read events).
 
 ## R-15: Connection record and the open-checkout window
 
