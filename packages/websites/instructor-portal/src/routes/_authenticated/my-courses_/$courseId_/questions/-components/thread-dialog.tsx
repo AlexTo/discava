@@ -20,7 +20,10 @@ import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { PostCard } from '@discava/common-shadcn/discussion/post-card';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
-import { DISCUSSION_BODY_MAX } from '@discava/common-web-utils/discussion';
+import {
+  DISCUSSION_BODY_MAX,
+  usePostId,
+} from '@discava/common-web-utils/discussion';
 import {
   useInfiniteQuery,
   useMutation,
@@ -30,7 +33,6 @@ import { useRef, useState } from 'react';
 import { useCoreApi } from '../../../../../../api';
 import type { LessonRef, LessonState } from './lessons';
 import { DeletePostButton, useModeration } from './moderation';
-import { usePostId } from './post-id';
 
 interface Post {
   postId: string;
@@ -65,17 +67,18 @@ function ReplyForm({
 }) {
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
-  const [postId, renewPostId] = usePostId();
+  const { postId, renew, renewIfTooOld } = usePostId();
   const [body, setBody] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const reply = useMutation(
     trpc.discussion.reply.mutationOptions({
+      onError: renewIfTooOld,
       onSuccess: () => {
         setBody('');
         setStatus('Reply posted');
         textarea.current?.focus();
-        renewPostId();
+        renew();
         void queryClient.invalidateQueries({
           queryKey: trpc.discussion.pathKey(),
         });
@@ -90,7 +93,7 @@ function ReplyForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!empty && !reply.isPending) {
-          reply.mutate({ ...lesson, threadId, postId, body });
+          reply.mutate({ ...lesson, threadId, postId: postId(), body });
         }
       }}
     >
