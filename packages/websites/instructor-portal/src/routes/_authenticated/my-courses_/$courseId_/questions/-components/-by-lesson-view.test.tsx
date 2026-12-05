@@ -2,9 +2,10 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { refuseOldPostId } from '@discava/common-web-utils/testing';
 import { screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   lessonsView,
   renderQuestions,
@@ -91,6 +92,8 @@ const openThread = async (rendered: ReturnType<typeof render>) => {
   await screen.findByText('Try the basics.');
 };
 
+afterEach(() => vi.useRealTimers());
+
 describe('ByLessonView', () => {
   it('shows the lesson it is given, and nothing chosen for one not in the course', async () => {
     const chosen = render({ initial: 'l1' });
@@ -173,6 +176,59 @@ describe('ByLessonView', () => {
     expect(screen.getByLabelText('Your reply')).toHaveAccessibleDescription(
       /4,000/,
     );
+  });
+
+  it('replies once the thread has been open for 10 minutes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const rendered = render({
+      core: {
+        'discussion.reply': refuseOldPostId(() =>
+          post({ authorIsInstructor: true }),
+        ),
+      },
+    });
+    await openThread(rendered);
+
+    await rendered.user.type(screen.getByLabelText('Your reply'), 'Hello');
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    await rendered.user.click(
+      screen.getByRole('button', { name: 'Post reply' }),
+    );
+
+    expect(await screen.findByText('Reply posted')).toBeVisible();
+  });
+
+  it('mints a new id when the API refuses the id for its age', async () => {
+    let refuse = true;
+    const rendered = render({
+      core: {
+        'discussion.reply': () => {
+          if (refuse) {
+            throw new Error(
+              'postId must have been created within the last 10 minutes',
+            );
+          }
+          return post({ authorIsInstructor: true });
+        },
+      },
+    });
+    await openThread(rendered);
+
+    await rendered.user.type(screen.getByLabelText('Your reply'), 'Hello');
+    await rendered.user.click(
+      screen.getByRole('button', { name: 'Post reply' }),
+    );
+    await screen.findByText(/Couldn't post your reply/);
+    refuse = false;
+    await rendered.user.click(
+      screen.getByRole('button', { name: 'Post reply' }),
+    );
+
+    expect(await screen.findByText('Reply posted')).toBeVisible();
+    const [first, second] = rendered.coreCalls
+      .filter((c) => c.path === 'discussion.reply')
+      .map((c) => (c.input as { postId: string }).postId);
+    expect(second).not.toBe(first);
   });
 
   it('returns focus to the Open thread button when the thread closes', async () => {

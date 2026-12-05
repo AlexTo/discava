@@ -2,8 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { refuseOldPostId } from '@discava/common-web-utils/testing';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   type Handler,
@@ -70,6 +71,8 @@ const render = (
 const ref = { ...lesson, threadId: 'q-1', postId: 'r-1' };
 const buttons = () =>
   screen.getAllByRole('button').map((button) => button.textContent);
+
+afterEach(() => vi.useRealTimers());
 
 describe('ThreadView', () => {
   it('lists the replies in the order given, with the Instructor badge', async () => {
@@ -278,6 +281,55 @@ describe('ThreadView', () => {
       screen.queryByText('Write your reply before posting it.'),
     ).toBeNull();
     expect(screen.getByLabelText('Your reply')).toBeValid();
+  });
+
+  it('posts a reply once the form has been open for 10 minutes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user, calls } = render(
+      {},
+      { 'discussion.reply': refuseOldPostId(() => post()) },
+    );
+    await user.type(await screen.findByLabelText('Your reply'), 'Thanks');
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    await user.click(screen.getByRole('button', { name: 'Post reply' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Your reply')).toHaveValue(''),
+    );
+    expect(calls.filter((c) => c.path === 'discussion.reply')).toHaveLength(1);
+  });
+
+  it('mints a new id when the API refuses the id for its age', async () => {
+    let refuse = true;
+    const { user, calls } = render(
+      {},
+      {
+        'discussion.reply': () => {
+          if (refuse) {
+            throw new ApiError(
+              'BAD_REQUEST',
+              'postId must have been created within the last 10 minutes',
+            );
+          }
+          return post();
+        },
+      },
+    );
+    await user.type(await screen.findByLabelText('Your reply'), 'Thanks');
+    await user.click(screen.getByRole('button', { name: 'Post reply' }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === 'discussion.reply')).toHaveLength(
+        1,
+      ),
+    );
+    refuse = false;
+    await user.click(await screen.findByRole('button', { name: 'Post reply' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Your reply')).toHaveValue(''),
+    );
+    const [first, second] = calls
+      .filter((c) => c.path === 'discussion.reply')
+      .map((c) => (c.input as { postId: string }).postId);
+    expect(second).not.toBe(first);
   });
 
   it('keeps the form and the post id when the reply fails, showing the message', async () => {
