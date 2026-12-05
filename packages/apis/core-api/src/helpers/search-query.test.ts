@@ -18,7 +18,7 @@ describe('buildSearchRequest', () => {
     expect(body.post_filter).toBeUndefined();
   });
 
-  it('searches text by relevance, with no explicit sort', () => {
+  it('searches text by relevance, with the course id as the tiebreaker', () => {
     const body = build({ q: 'dynamodb' });
 
     const { should, minimum_should_match } =
@@ -29,7 +29,9 @@ describe('buildSearchRequest', () => {
       fields: ['title', 'description'],
       type: 'cross_fields',
     });
-    expect(body.sort).toBeUndefined();
+    // Equal scores must not fall back to the index's internal doc order, which
+    // changes on re-index and would repeat or skip a course between pages.
+    expect(body.sort).toEqual([{ _score: 'desc' }, { courseId: 'asc' }]);
   });
 
   it('also matches the last word as a prefix, ranked below whole words', () => {
