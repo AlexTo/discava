@@ -359,7 +359,7 @@ describe('course.publicSearch', () => {
           boost_mode: 'multiply',
         },
       });
-      expect(body.sort).toBeUndefined();
+      expect(body.sort).toEqual([{ _score: 'desc' }, { courseId: 'asc' }]);
     });
 
     it('sorts by rating score, unrated last, then newest, then id', async () => {
