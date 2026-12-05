@@ -15,6 +15,7 @@ import {
   publishCourse as publishCourseInTable,
   refreshInstructorCourseUpdatedAt,
   setCertificateCriteria,
+  VersionConflictError,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import { v7 as uuidv7 } from 'uuid';
@@ -340,10 +341,16 @@ export const setCourseCertificateCriteria = courseInstructorProcedure(
   .mutation(async ({ ctx, input }) => {
     const { courseId, requireQuizPass, minUploadScorePercent } = input;
 
+    // Simultaneous saves race on the criteria's version; one that keeps
+    // losing changed nothing, so it's a CONFLICT the portal can explain.
     const course = await setCertificateCriteria({
       coreTable: ctx.coreTable,
       courseId,
       criteria: { requireQuizPass, minUploadScorePercent },
+    }).catch((error: unknown) => {
+      throw error instanceof VersionConflictError
+        ? transactionConflict()
+        : error;
     });
 
     await refreshInstructorCourseUpdatedAt(

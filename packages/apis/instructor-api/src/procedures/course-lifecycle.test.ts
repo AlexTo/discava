@@ -704,6 +704,15 @@ describe('setCourseCertificateCriteria', () => {
     expect(result.certificateCriteria).toEqual(required);
   });
 
+  it('throws CONFLICT when concurrent saves keep winning the version', async () => {
+    coursePatchGo.mockRejectedValue(conditionalCheckFailed());
+
+    await expect(
+      callAs().setCourseCertificateCriteria(input),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(coursePatchGo).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the version and writes nothing when the values are unchanged', async () => {
     const result = await callAs().setCourseCertificateCriteria({
       ...input,
