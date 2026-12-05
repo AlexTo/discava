@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Dialog,
@@ -17,10 +18,11 @@ import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
+import { focusFirstInvalid } from '@discava/common-shadcn/lib/focus-first-invalid';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useForm, useStore } from '@tanstack/react-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { z } from 'zod';
 import { useInstructorApi } from '../../../../../../api';
 
@@ -47,6 +49,8 @@ export function CreateLessonDialog({
     isError,
     error,
   } = useMutation(lesson.create.mutationOptions());
+
+  const formRef = useRef<HTMLFormElement>(null);
 
   const form = useForm({
     defaultValues: { title: '', description: '' },
@@ -97,11 +101,15 @@ export function CreateLessonDialog({
         </DialogHeader>
 
         <form
+          ref={formRef}
+          noValidate
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            void form.handleSubmit();
+            void form
+              .handleSubmit()
+              .then(() => focusFirstInvalid(formRef.current));
           }}
         >
           {isError && (
@@ -124,10 +132,16 @@ export function CreateLessonDialog({
                     onChange={(event) => handleChange(event.target.value)}
                     placeholder="e.g. Welcome and course overview"
                     aria-invalid={Boolean(error)}
+                    aria-describedby={error ? `${name}-error` : undefined}
                     autoFocus
                   />
                   {error && (
-                    <p className="text-xs text-destructive">{error.message}</p>
+                    <p
+                      id={`${name}-error`}
+                      className="text-xs text-destructive"
+                    >
+                      {error.message}
+                    </p>
                   )}
                 </div>
               );
@@ -155,13 +169,15 @@ export function CreateLessonDialog({
             <Button type="button" variant="outline" onClick={close}>
               Cancel
             </Button>
-            <form.Subscribe
-              selector={(state) => [state.canSubmit, state.isSubmitting]}
-            >
-              {([canSubmit, isSubmitting]) => (
-                <Button type="submit" disabled={!canSubmit || isSubmitting}>
-                  {isSubmitting ? 'Creating…' : 'Create lesson'}
-                </Button>
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
+                <PendingButton
+                  type="submit"
+                  pending={isSubmitting}
+                  pendingLabel="Creating…"
+                >
+                  Create lesson
+                </PendingButton>
               )}
             </form.Subscribe>
           </DialogFooter>
