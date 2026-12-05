@@ -12,11 +12,11 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import {
   DISCUSSION_BODY_MAX,
   DISCUSSION_TITLE_MAX,
+  usePostId,
 } from '@discava/common-web-utils/discussion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useCoreApi } from '../../../../../api';
-import { usePostId } from './post-id';
 
 export interface LessonRef {
   courseId: string;
@@ -28,18 +28,19 @@ export interface LessonRef {
 export function QuestionForm({ lesson }: { lesson: LessonRef }) {
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
-  const [postId, renewPostId] = usePostId();
+  const { postId, renew, renewIfTooOld } = usePostId();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [missing, setMissing] = useState(false);
 
   const ask = useMutation(
     trpc.discussion.ask.mutationOptions({
+      onError: renewIfTooOld,
       onSuccess: () => {
         setTitle('');
         setBody('');
         setMissing(false);
-        renewPostId();
+        renew();
         void queryClient.invalidateQueries({
           queryKey: trpc.discussion.listQuestions.pathKey(),
         });
@@ -62,7 +63,7 @@ export function QuestionForm({ lesson }: { lesson: LessonRef }) {
           return;
         }
         if (!ask.isPending) {
-          ask.mutate({ ...lesson, postId, title, body });
+          ask.mutate({ ...lesson, postId: postId(), title, body });
         }
       }}
     >
