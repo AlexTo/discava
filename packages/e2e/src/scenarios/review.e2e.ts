@@ -340,8 +340,10 @@ test.describe('responses and removals on the course page', () => {
 
     // An administrator reviewing the course still sees the review.
     const adminPage = await (await browser.newContext()).newPage();
-    await adminPage.goto(`${PORTALS.student}/learn/${courseId}`);
+    // The landing page is public, so sign in through a page that needs it.
+    await adminPage.goto(`${PORTALS.student}/learn/${courseId}/home`);
     await signIn(adminPage, testUser('Carol'));
+    await adminPage.goto(`${PORTALS.student}/learn/${courseId}`);
     await expect(
       adminPage.getByRole('heading', { level: 1, name: title }),
     ).toBeVisible();
