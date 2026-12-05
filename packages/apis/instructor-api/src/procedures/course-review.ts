@@ -2,8 +2,10 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { transactionConflict } from '@discava/common-server-utils/trpc-api-base';
 import {
   submitCourseForReview as submitCourseForReviewInTable,
+  VersionConflictError,
   withdrawCourseFromReview as withdrawCourseFromReviewInTable,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
@@ -20,6 +22,11 @@ import {
   WithdrawCourseFromReviewOutputSchema,
 } from '../schema/index.js';
 
+// Losing the course's version to concurrent writers changed nothing: CONFLICT.
+const conflictOnVersion = (error: unknown): never => {
+  throw error instanceof VersionConflictError ? transactionConflict() : error;
+};
+
 // An instructor sends a draft, or a taken-down course, to the administrators.
 // The rule and its transaction are core-table's `submitCourseForReview`; this
 // maps its outcomes. Any instructor of the course may submit it.
@@ -35,7 +42,7 @@ export const submitCourseForReview = courseInstructorProcedure(
       coreTable,
       courseId,
       actor: await instructorReviewActor(coreTable, ctx.user),
-    });
+    }).catch(conflictOnVersion);
     switch (result.outcome) {
       case 'ok':
         return loadCourseView(coreTable, courseId);
@@ -77,7 +84,7 @@ export const withdrawCourseFromReview = courseInstructorProcedure(
       coreTable,
       courseId,
       actor: await instructorReviewActor(coreTable, ctx.user),
-    });
+    }).catch(conflictOnVersion);
     switch (result.outcome) {
       case 'ok':
         return loadCourseView(coreTable, courseId);
