@@ -102,7 +102,11 @@ import {
 } from './procedures/course-image.js';
 import { updateCourseLanding } from './procedures/course-landing.js';
 import * as coursePreview from './procedures/course-preview.js';
-import { submitCourseForReview } from './procedures/course-review.js';
+import {
+  courseReviewHistory,
+  submitCourseForReview,
+  withdrawCourseFromReview,
+} from './procedures/course-review.js';
 import {
   dismissReports,
   hide as hideDiscussionPost,
@@ -203,6 +207,8 @@ export const appRouter = router({
     publish: publishCourse,
     restore: restoreCourse,
     submitForReview: submitCourseForReview,
+    withdrawFromReview: withdrawCourseFromReview,
+    reviewHistory: courseReviewHistory,
     setCertificates: setCourseCertificates,
     setCertificateCriteria: setCourseCertificateCriteria,
     setFirstLessonPrompt: setCourseFirstLessonPrompt,

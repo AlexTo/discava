@@ -1255,6 +1255,33 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
     await screenshot(page, 'admin payments at phone width');
   });
 
+  await test.step('the Request changes dialog fits, with 5,000 characters and a 70-character word', async () => {
+    const teacher = await apiUser('Ines', ['instructor']);
+    const waiting = await createDraftCourseViaApi(
+      teacher,
+      `${uniqueName('E2E phone review')} ${word('w', 70)}`,
+    );
+    await teacher.instructor.course.submitForReview.mutate({
+      courseId: waiting.courseId,
+    });
+    await page.goto(`${PORTALS.admin}/courses/${waiting.courseId}`);
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(page.getByRole('button', { name: 'Approve' }));
+    await expectOnScreen(page.getByRole('button', { name: 'Request changes' }));
+    await page.getByRole('button', { name: 'Request changes' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Request changes' });
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByLabel('Feedback')
+      .fill(`${word('f', 70)} ${'x'.repeat(4929)}`);
+    await expect(dialog).toContainText('5,000 / 5,000 characters');
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Send feedback' }));
+    await screenshot(page, 'admin request changes dialog at phone width');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   // Nothing is saved: the brand is shared by every scenario.
   await test.step('Branding’s name switch is at least 24px, and its text toggles it', async () => {
     await page.goto(`${PORTALS.admin}/settings/branding`);
