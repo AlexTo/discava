@@ -323,7 +323,6 @@ test('facets count the published courses under each filter', async ({
     await expect(count(`${one.name} (2)`)).toBeVisible();
     await expect(count(`${two.name} (1)`)).toBeVisible();
     await screenshot(page, 'facets-for-four-courses');
-    await screenshot(page, 'results-count-for-four-courses');
   });
 
   await test.step('one value narrows the courses; its own facet keeps the other values', async () => {
@@ -383,6 +382,50 @@ test('facets count the published courses under each filter', async ({
     await open({ levels: ['advanced'] });
     await page.goto(`${page.url()}&query=${encodeURIComponent('Facet')}`);
     await expect(page.getByText('1 course', { exact: true })).toBeVisible();
+  });
+});
+
+// The results line counts every match, not the page loaded so far (#1132):
+// fourteen courses sharing a tag fill one page of twelve with two left behind
+// "Load more results".
+test('the results line counts every match, then all of them once loaded', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const scope = uniqueName('counted').toLowerCase();
+  const instructor = await apiUser('Cora', ['instructor']);
+  // One at a time: approvals running together conflict on the review queue.
+  for (let index = 1; index <= 14; index++) {
+    const { courseId } = await createPublishedCourseViaApi(
+      instructor,
+      uniqueName(`Counted ${index}`),
+    );
+    await setCourseCatalogue(courseId, { tags: [scope] });
+  }
+  await page.goto(
+    `${PORTALS.student}/search?${new URLSearchParams({
+      tags: JSON.stringify([scope]),
+    })}`,
+  );
+
+  await test.step('the first page says it holds 12 of the 14', async () => {
+    // The index follows the table's stream by up to a few seconds.
+    await expectAfterReloads(page, async () => {
+      await expect(page.getByText('12 of 14 courses')).toBeVisible({
+        timeout: 2_000,
+      });
+    });
+    await screenshot(page, 'results-count-12-of-14');
+  });
+
+  await test.step('"Load more results" brings in the rest and the full count', async () => {
+    await page.getByRole('button', { name: 'Load more results' }).click();
+    const count = page.getByText('14 courses', { exact: true });
+    await expect(count).toBeVisible();
+    await expect(page.locator('main a[href^="/learn/"]')).toHaveCount(14);
+    // Focus moves to the first new card; bring the count back into view.
+    await count.scrollIntoViewIfNeeded();
+    await screenshot(page, 'results-count-all-14-loaded');
   });
 });
 
