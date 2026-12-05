@@ -92,6 +92,24 @@ describe('CourseStatusActions', () => {
 
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(calls).toEqual([]);
+      expect(
+        screen.getByRole('button', { name: 'Withdraw from review' }),
+      ).toHaveFocus();
+    });
+
+    it('returns focus to the button when Escape closes the dialog', async () => {
+      const { user } = renderActions('in_review');
+
+      await user.click(
+        screen.getByRole('button', { name: 'Withdraw from review' }),
+      );
+      await user.keyboard('{Escape}');
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Withdraw from review' }),
+        ).toHaveFocus(),
+      );
     });
 
     it('withdraws on confirm, refreshes the course and its history, and focuses the actions', async () => {

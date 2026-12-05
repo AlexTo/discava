@@ -20,7 +20,7 @@ import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Send } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 
 // Draft: Publish, or Submit for review when the stage requires it. Waiting
@@ -31,13 +31,19 @@ export function CourseStatusActions(props: CourseStatusActionsProps) {
   // administrator decides first, the refreshed course leaves that branch and
   // the dialog must stay open to show why the withdrawal was refused.
   const [withdrawing, setWithdrawing] = useState(false);
+  const withdrawButton = useRef<HTMLButtonElement>(null);
   return (
     <div id="course-actions" tabIndex={-1} className="outline-none">
-      <StatusActions {...props} onWithdraw={() => setWithdrawing(true)} />
+      <StatusActions
+        {...props}
+        withdrawButton={withdrawButton}
+        onWithdraw={() => setWithdrawing(true)}
+      />
       <WithdrawFromReviewDialog
         courseId={props.courseId}
         open={withdrawing}
         onOpenChange={setWithdrawing}
+        returnFocusTo={withdrawButton}
       />
     </div>
   );
@@ -58,7 +64,11 @@ function StatusActions({
   title,
   review,
   onWithdraw,
-}: CourseStatusActionsProps & { onWithdraw: () => void }) {
+  withdrawButton,
+}: CourseStatusActionsProps & {
+  onWithdraw: () => void;
+  withdrawButton: RefObject<HTMLButtonElement | null>;
+}) {
   switch (review.state) {
     case 'draft':
       return review.required ? (
@@ -78,7 +88,12 @@ function StatusActions({
                 ).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
               : 'Waiting for review'}
           </p>
-          <Button type="button" variant="outline" onClick={onWithdraw}>
+          <Button
+            ref={withdrawButton}
+            type="button"
+            variant="outline"
+            onClick={onWithdraw}
+          >
             Withdraw from review
           </Button>
         </div>
@@ -179,10 +194,14 @@ function WithdrawFromReviewDialog({
   courseId,
   open,
   onOpenChange,
+  returnFocusTo,
 }: {
   courseId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // The button that opened the dialog. There is no trigger element, so Radix
+  // has nothing to return focus to.
+  returnFocusTo: RefObject<HTMLButtonElement | null>;
 }) {
   // Set when the trigger is gone by the time the dialog closes: after a
   // withdrawal, or after a refusal (an administrator decided first).
@@ -227,6 +246,9 @@ function WithdrawFromReviewDialog({
             if (triggerGone.current) {
               event.preventDefault();
               document.getElementById('course-actions')?.focus();
+            } else {
+              event.preventDefault();
+              returnFocusTo.current?.focus();
             }
           }}
         >
