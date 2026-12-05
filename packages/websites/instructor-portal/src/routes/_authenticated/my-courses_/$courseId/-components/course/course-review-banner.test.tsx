@@ -24,6 +24,14 @@ describe('CourseReviewBanner', () => {
     expect(banner).toHaveTextContent('Add a lesson on testing.');
   });
 
+  it('wraps the title instead of clamping it, so the date stays visible', () => {
+    render(<CourseReviewBanner state="draft" latestDecision={decision()} />);
+
+    const title = screen.getByText(/Changes requested by Grace Hopper/);
+    expect(title).not.toHaveClass('line-clamp-1');
+    expect(title).toHaveClass('[overflow-wrap:anywhere]');
+  });
+
   it('keeps the line breaks of the message', () => {
     render(<CourseReviewBanner state="draft" latestDecision={decision()} />);
 
