@@ -151,12 +151,15 @@ export const enrol = courseProcedure
 
 // `paidFor` tells the portal whether to offer a refund or leaving the course
 // without exposing the order.
+// An order that took nothing (a code covered the whole price) is not paid for:
+// the student can leave.
 const withPaidFor = (
   stored: { orderId?: string } & IEnrolment,
+  paidFor: boolean,
   refundedBefore: boolean,
 ) => ({
   ...stored,
-  paidFor: Boolean(stored.orderId),
+  paidFor,
   refundedBefore,
 });
 
@@ -169,8 +172,13 @@ const getMyEnrolment = async (
     .get({ courseId, userId })
     .go()) as { data: ({ orderId?: string } & IEnrolment) | null };
   if (!stored.data) return null;
+  const { orderId } = stored.data;
+  const order = orderId
+    ? (await coreTable.entities.order.get({ orderId }).go()).data
+    : null;
   return withPaidFor(
     stored.data,
+    Boolean(orderId) && (!order || order.amount > 0),
     await readRefundedBefore({ coreTable, userId, courseId }),
   );
 };

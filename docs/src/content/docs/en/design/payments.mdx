@@ -176,7 +176,7 @@ A dropped enrolment keeps its progress and completions. The student can come bac
 
 ### Leaving a course
 
-`course.unenrol` ends an enrolment that was not paid for: `unenrolFromCourse` sets it to `dropped` only while it has no `orderId`, and refuses with `EnrolmentPaidForError` otherwise. A bought enrolment ends only by a refund, so a paid course cannot be left without one. Progress and completions are kept, and `course.enrol` restores the enrolment while the course is free. The course's status and price are not checked, so a student can leave an archived or since-priced course.
+`course.unenrol` ends an enrolment that was not paid for: `unenrolFromCourse` sets it to `dropped` only while it has no `orderId` or its order took nothing (a code covered the whole price: amount 0, `paidFor: false`), and refuses with `EnrolmentPaidForError` otherwise. A free order stays `paid`, the enrolment keeps its `orderId`, and the coupon redemption stays redeemed. A bought enrolment ends only by a refund, so a paid course cannot be left without one. Progress and completions are kept, and `course.enrol` restores the enrolment while the course is free. The course's status and price are not checked, so a student can leave an archived or since-priced course.
 
 ### Terms
 
