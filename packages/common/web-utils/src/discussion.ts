@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { useRef } from 'react';
 
 // The portals cannot import core-table, so its discussion limits are repeated
 // here; packages/apis/core-api/src/schema/discussion.test.ts asserts they are
@@ -23,6 +24,32 @@ export const newPostId = (now = Date.now()): string => {
   const random = hex(bytes.slice(6));
   return `${time.slice(0, 8)}-${time.slice(8)}-${random.slice(0, 4)}-${random.slice(4, 8)}-${random.slice(8)}`;
 };
+
+// The API's refusal of an id minted too long ago.
+export const isPostIdTooOld = (error: unknown): boolean =>
+  error instanceof Error &&
+  error.message.includes('within the last 10 minutes');
+
+// The id a form posts with. The API only takes ids under 10 minutes old, so it
+// is minted by `postId()` when the form is submitted, not when it opens. It is
+// kept across failed attempts (so a retry cannot post twice) until `renew()`
+// (after a success) or `renewIfTooOld(error)` (when the API refuses its age)
+// drops it, and the next submit mints a new one.
+export function usePostId() {
+  const ref = useRef<string | null>(null);
+  return {
+    postId: () => {
+      ref.current ??= newPostId();
+      return ref.current;
+    },
+    renew: () => {
+      ref.current = null;
+    },
+    renewIfTooOld: (error: unknown) => {
+      if (isPostIdTooOld(error)) ref.current = null;
+    },
+  };
+}
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 60 * 60],

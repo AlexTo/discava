@@ -2,8 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { refuseOldPostId } from '@discava/common-web-utils/testing';
 import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   type Handler,
@@ -52,8 +53,12 @@ const render = (
     },
   );
 
+const TOO_OLD = 'postId must have been created within the last 10 minutes';
+
 const postIdOf = (call: { input: unknown }) =>
   (call.input as { postId: string }).postId;
+
+afterEach(() => vi.useRealTimers());
 
 describe('QuestionsSection', () => {
   it('shows skeleton rows while loading', async () => {
@@ -239,6 +244,42 @@ describe('QuestionsSection', () => {
         title: 'Why?',
         body: 'Because.',
       });
+      expect(postIdOf(asks[1])).not.toBe(postIdOf(asks[0]));
+    });
+
+    it('posts a question once the form has been open for 10 minutes, and mints a new id if the API refuses the age', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { user, calls } = render({
+        'discussion.ask': refuseOldPostId(() => question()),
+      });
+      await fill(user);
+      vi.setSystemTime(Date.now() + 11 * 60_000);
+      await user.click(screen.getByRole('button', { name: 'Post question' }));
+      await waitFor(() =>
+        expect(screen.getByLabelText('Question title')).toHaveValue(''),
+      );
+      expect(calls.filter((c) => c.path === 'discussion.ask')).toHaveLength(1);
+    });
+
+    it('mints a new id when the API refuses the id for its age', async () => {
+      let refuse = true;
+      const { user, calls } = render({
+        'discussion.ask': () => {
+          if (refuse) {
+            throw new ApiError('BAD_REQUEST', TOO_OLD);
+          }
+          return question();
+        },
+      });
+      await fill(user);
+      await user.click(screen.getByRole('button', { name: 'Post question' }));
+      expect(await screen.findByText(TOO_OLD)).toBeInTheDocument();
+      refuse = false;
+      await user.click(screen.getByRole('button', { name: 'Post question' }));
+      await waitFor(() =>
+        expect(screen.getByLabelText('Question title')).toHaveValue(''),
+      );
+      const asks = calls.filter((c) => c.path === 'discussion.ask');
       expect(postIdOf(asks[1])).not.toBe(postIdOf(asks[0]));
     });
 
