@@ -76,6 +76,22 @@ test('the admin home page leads to every area, and a missing page leads home', a
     await page.unroute(/localhost:2025\/.*category\.list/);
   });
 
+  await test.step('Try again on a failed Courses list does not leave focus on the body', async () => {
+    const listCalls = /localhost:2025\/.*course\.list/;
+    await page.route(listCalls, (route) => route.abort('connectionfailed'));
+    await page.goto(`${PORTALS.admin}/courses?state=published`);
+    const alert = page.getByRole('alert').filter({
+      hasText: "Couldn't load the courses",
+    });
+    await expect(alert).toBeVisible();
+    await page.unroute(listCalls);
+    await alert.getByRole('button', { name: 'Try again' }).click();
+    await expect(alert).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.tagName))
+      .not.toBe('BODY');
+  });
+
   for (const { title, path, heading } of areas) {
     await test.step(`the ${title} card opens its page`, async () => {
       await page.goto(PORTALS.admin);

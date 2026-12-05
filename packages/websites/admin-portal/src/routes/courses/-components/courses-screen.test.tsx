@@ -168,6 +168,24 @@ describe('the Courses screen', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps focus on the page when Try again removes the alert', async () => {
+    let fail = true;
+    const rendered = await render({
+      'course.list': () => {
+        if (fail) throw new Error('x');
+        return { items: [physics], cursor: null };
+      },
+    });
+
+    const retry = await screen.findByRole('button', { name: /Try again/ });
+    retry.focus();
+    fail = false;
+    await rendered.user.click(retry);
+
+    expect(await screen.findByRole('link', { name: 'Physics' })).toBeVisible();
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+  });
+
   it('opens a course from a pasted link', async () => {
     const rendered = await render();
 
