@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { Eye, Save } from 'lucide-react';
@@ -99,9 +100,14 @@ export function QuizSaveBar({
             </Button>
           )}
           {!readOnly && (
-            <Button type="button" disabled={saving} onClick={onSave}>
-              <Save /> {saving ? 'Saving…' : 'Save quiz'}
-            </Button>
+            <PendingButton
+              type="button"
+              pending={saving}
+              pendingLabel="Saving…"
+              onClick={onSave}
+            >
+              <Save /> Save quiz
+            </PendingButton>
           )}
         </div>
       </div>
