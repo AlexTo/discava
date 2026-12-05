@@ -115,7 +115,12 @@ const withKey = (
   answerKey: StoredVideoAnswerKey,
   questionId: string,
 ) => {
-  const { correctOptionIds = [], explanation } = answerKey[questionId] ?? {};
+  const { correctOptionIds = [], explanation } = Object.hasOwn(
+    answerKey,
+    questionId,
+  )
+    ? (answerKey[questionId] ?? {})
+    : {};
   return {
     optionIds: entry.optionIds,
     correct: entry.correct,
@@ -166,7 +171,7 @@ export const viewVideoQuestions = courseProcedure
       ),
       answers: Object.fromEntries(
         questions
-          .filter(({ questionId }) => recorded[questionId])
+          .filter(({ questionId }) => Object.hasOwn(recorded, questionId))
           .map(({ questionId }) => [
             questionId,
             withKey(recorded[questionId]!, answerKey, questionId),
@@ -214,7 +219,7 @@ export const answerVideoQuestion = courseProcedure
         VideoAnswerEntry
       >;
       // Before the hash check, so a retry after an edit returns the record.
-      if (recorded[questionId]) {
+      if (Object.hasOwn(recorded, questionId)) {
         return {
           ...withKey(recorded[questionId], answerKey, questionId),
           recorded: false,
@@ -243,8 +248,12 @@ export const answerVideoQuestion = courseProcedure
 
       // Graded against the current key: an edit that left the question
       // alone doesn't interrupt the learner.
-      const { correctOptionIds = [], explanation } =
-        answerKey[questionId] ?? {};
+      const { correctOptionIds = [], explanation } = Object.hasOwn(
+        answerKey,
+        questionId,
+      )
+        ? (answerKey[questionId] ?? {})
+        : {};
       const entry: VideoAnswerEntry = {
         optionIds,
         correct: isCorrect(optionIds, correctOptionIds),

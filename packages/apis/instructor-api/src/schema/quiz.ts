@@ -24,15 +24,31 @@ const TiptapJsonSchema = z
   .max(20_000)
   .refine(isValidTiptapDocument, 'must be a valid Tiptap JSON document');
 
+// Ids are keys of plain objects (the answer key, a student's answers), so they
+// are limited to a safe character set, and a leading letter or digit rules out
+// `__proto__`. Names that Object.prototype also has are refused by name.
+const OBJECT_PROTOTYPE_NAMES = new Set(
+  Object.getOwnPropertyNames(Object.prototype),
+);
+const QuizIdSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
+    'must be letters, digits, "_" or "-", starting with a letter or digit',
+  )
+  .refine((id) => !OBJECT_PROTOTYPE_NAMES.has(id), 'is a reserved name');
+
 export const QuizQuestionKindSchema = z.enum(['single', 'multiple']);
 
 export const QuizOptionSchema = z.object({
-  optionId: z.string().min(1).max(128),
+  optionId: QuizIdSchema,
   text: z.string().trim().min(1).max(500),
 });
 
 export const QuizQuestionSchema = z.object({
-  questionId: z.string().min(1).max(128),
+  questionId: QuizIdSchema,
   kind: QuizQuestionKindSchema,
   prompt: TiptapJsonSchema,
   options: z
@@ -130,7 +146,9 @@ export const refineQuizDefinition = (
       optionIds.add(option.optionId);
     });
 
-    const entry = answerKey[question.questionId];
+    const entry = Object.hasOwn(answerKey, question.questionId)
+      ? answerKey[question.questionId]
+      : undefined;
     if (!entry) {
       issue('every question needs an answer key entry', [
         'answerKey',

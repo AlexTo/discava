@@ -199,8 +199,14 @@ export const gradeAttempt = (
 ) => {
   const correctQuestionIds = questions
     .filter(({ questionId }) => {
-      const selected = answers[questionId] ?? [];
-      const correct = new Set(answerKey[questionId]?.correctOptionIds ?? []);
+      const selected = Object.hasOwn(answers, questionId)
+        ? (answers[questionId] ?? [])
+        : [];
+      const correct = new Set(
+        Object.hasOwn(answerKey, questionId)
+          ? answerKey[questionId]?.correctOptionIds
+          : [],
+      );
       return (
         selected.length === correct.size &&
         selected.every((optionId) => correct.has(optionId))
