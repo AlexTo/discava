@@ -105,6 +105,7 @@ export const markNotificationsRead = async (
   service: CoreTable,
   userId: string,
   through: string,
+  now = new Date(),
 ): Promise<{ unreadCount: number; more: boolean }> => {
   const reads = service.entities;
   const writes = transactionEntities(service);
@@ -146,7 +147,7 @@ export const markNotificationsRead = async (
 
     const moved = writes.notificationState
       .patch({ userId })
-      .set({ readThrough: newThrough })
+      .set({ readThrough: newThrough, readThroughAt: now.toISOString() })
       .add({ version: 1 });
     const { canceled } = await service.transaction
       .write(() => [
