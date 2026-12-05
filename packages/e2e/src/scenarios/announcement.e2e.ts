@@ -43,6 +43,20 @@ test('an announcement is posted, read by the enrolled students, edited and delet
     title: course,
     summary: 'A course whose announcement the end-to-end test follows.',
   });
+  // Create is never disabled for an empty form: submitting says what is
+  // missing and focuses the field.
+  await page.getByRole('button', { name: 'New module' }).click();
+  const moduleDialog = page.getByRole('dialog', { name: 'New module' });
+  await moduleDialog.getByRole('button', { name: 'Create module' }).click();
+  await expect(
+    moduleDialog.getByText('Module title is required'),
+  ).toBeVisible();
+  await expect(moduleDialog.getByLabel('Module title')).toBeFocused();
+  await expect(
+    moduleDialog.getByRole('button', { name: 'Create module' }),
+  ).toBeEnabled();
+  await screenshot(page, 'the new module dialog after an empty submit');
+  await moduleDialog.getByRole('button', { name: 'Cancel' }).click();
   await addModule(page, 'Module one');
   await addLesson(page, 'Lesson one');
   await addTextItem(page, { title: 'Reading', body: 'Text.' });
@@ -63,6 +77,10 @@ test('an announcement is posted, read by the enrolled students, edited and delet
   const elsewhere = await apiUser('Eli', ['student']);
   await elsewhere.core.course.enrol.mutate({ courseId: otherCourse.courseId });
 
+  await page.getByRole('button', { name: 'Post announcement' }).click();
+  await expect(page.getByText('Title is required')).toBeVisible();
+  await expect(page.getByLabel('Title', { exact: true })).toBeFocused();
+  await screenshot(page, 'the announcement form after an empty submit');
   await page.getByLabel('Title', { exact: true }).fill(title);
   const editor = page.getByRole('textbox', { name: 'Announcement text' });
   await editor.click();

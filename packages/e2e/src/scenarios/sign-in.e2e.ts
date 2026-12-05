@@ -47,6 +47,21 @@ test('a student signs in to the student portal', async ({ page }) => {
   await expect(page.locator('#main-content')).toBeFocused();
 });
 
+test("the student portal's top-bar Sign in comes back to the page you were on", async ({
+  page,
+}) => {
+  const here = '/search?query=counted&level=beginner';
+  await page.goto(`${PORTALS.student}${here}`);
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: 'Sign in', exact: true })
+    .click();
+  await signIn(page, testUser('Bob'));
+
+  await expect(page).toHaveURL(`${PORTALS.student}${here}`);
+  await screenshot(page, 'back on the search after the top-bar sign in');
+});
+
 test('the student sign-in page stays up while it redirects', async ({
   page,
 }) => {

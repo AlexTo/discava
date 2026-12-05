@@ -16,6 +16,16 @@ const sample = (id: string): Record<string, string> =>
 
 const ids = Object.keys(NOTIFICATION_TYPES);
 
+/** False for a string holding a lone surrogate (`String#isWellFormed` needs ES2024 lib). */
+const isWellFormed = (text: string): boolean => {
+  try {
+    encodeURIComponent(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 describe('NOTIFICATION_TYPES', () => {
   it('has the v1 types and the discussion types', () => {
     expect(ids.sort()).toEqual([
@@ -404,6 +414,39 @@ describe('buildNotification', () => {
     expect(built.title.endsWith('…')).toBe(true);
     expect(built.body).toHaveLength(500);
     expect(built.body.endsWith('…')).toBe(true);
+  });
+
+  it.each([
+    ['a surrogate pair', '😀'],
+    ['a family emoji', '👨‍👩‍👧‍👦'],
+    ['a flag', '🇳🇿'],
+  ])('never splits %s when cutting the title or body', (_name, emoji) => {
+    for (let pad = 112; pad <= 125; pad += 1) {
+      const built = buildNotification('announcement.posted', {
+        courseId: 'c1',
+        courseTitle: 'C',
+        announcementTitle: `${'a'.repeat(pad)}${emoji}${'b'.repeat(10)}`,
+        excerpt: `${'e'.repeat(pad + 380)}${emoji}${'b'.repeat(10)}`,
+      });
+
+      expect(isWellFormed(built.title)).toBe(true);
+      expect(built.title.length).toBeLessThanOrEqual(120);
+      expect(built.title.endsWith('…')).toBe(true);
+      expect(built.title).not.toContain('\ud83d…');
+      expect(isWellFormed(built.body)).toBe(true);
+      expect(built.body.length).toBeLessThanOrEqual(500);
+      expect(built.body.endsWith('…')).toBe(true);
+    }
+  });
+
+  it('cuts an overlong param inside a title between whole characters', () => {
+    const built = buildNotification('certificate.issued', {
+      certificateId: 'x',
+      courseTitle: `${'a'.repeat(58)}😀 tail`,
+    });
+
+    expect(isWellFormed(built.title)).toBe(true);
+    expect(built.title).toContain(`${'a'.repeat(58)}…`);
   });
 
   it.each([
