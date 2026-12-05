@@ -1129,6 +1129,15 @@ describe('readRefundLimits', () => {
     expect(await readRefundedBefore(args(coreTable))).toBe(false);
   });
 
+  it('does not count a refund that failed, but still counts one that succeeded', async () => {
+    const { fake, coreTable } = setup([]);
+    fake.put('order', earlier({ refundFailedAt: LATER }));
+    fake.put('order', earlier({ orderId: 'order-2', status: 'paid' }));
+    expect(await readRefundedBefore(args(coreTable))).toBe(false);
+    fake.put('order', earlier({ orderId: 'order-3' }));
+    expect(await readRefundedBefore(args(coreTable))).toBe(true);
+  });
+
   it('ignores the refunds of another student or course', async () => {
     const { fake, coreTable } = setup([]);
     fake.put('order', earlier({ userId: 'user-2' }));

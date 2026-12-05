@@ -622,6 +622,24 @@ describe('refunds', () => {
       });
     });
 
+    it('lets a student refund a rebuy when the earlier refund failed', async () => {
+      mocks.completions = [];
+      mocks.orders = [
+        {
+          ...paid,
+          orderId: 'o0',
+          status: 'refunded',
+          refundReason: 'requested',
+          refundRequestedAt: PAID,
+          refundFailedAt: PAID,
+        },
+        paid,
+      ];
+      const result = await caller.myOrder({ courseId: 'c1' });
+      expect(result.canRequestRefund).toBe(true);
+      expect(result.refundBlockedBy).toBeUndefined();
+    });
+
     it('returns the most recent order and never exposes the order, intent or account', async () => {
       mocks.orders = [
         { ...paid, orderId: 'o0', status: 'refunded', amount: 1000 },
