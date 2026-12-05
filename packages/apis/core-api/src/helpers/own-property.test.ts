@@ -17,6 +17,11 @@ describe('ownValue', () => {
     },
   );
 
+  it('returns the fallback for a key that is not an own key', () => {
+    expect(ownValue({ q1: 1 }, 'constructor', 0)).toBe(0);
+    expect(ownValue({ q1: 1 }, 'q1', 0)).toBe(1);
+  });
+
   it('returns an own value even when its key names a prototype member', () => {
     expect(ownValue({ constructor: 2 }, 'constructor')).toBe(2);
   });

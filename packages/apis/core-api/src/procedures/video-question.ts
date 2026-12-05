@@ -116,8 +116,11 @@ const withKey = (
   answerKey: StoredVideoAnswerKey,
   questionId: string,
 ) => {
-  const { correctOptionIds = [], explanation } =
-    ownValue(answerKey, questionId) ?? {};
+  const { correctOptionIds = [], explanation } = ownValue(
+    answerKey,
+    questionId,
+    {},
+  );
   return {
     optionIds: entry.optionIds,
     correct: entry.correct,
@@ -245,8 +248,11 @@ export const answerVideoQuestion = courseProcedure
 
       // Graded against the current key: an edit that left the question
       // alone doesn't interrupt the learner.
-      const { correctOptionIds = [], explanation } =
-        ownValue(answerKey, questionId) ?? {};
+      const { correctOptionIds = [], explanation } = ownValue(
+        answerKey,
+        questionId,
+        {},
+      );
       const entry: VideoAnswerEntry = {
         optionIds,
         correct: isCorrect(optionIds, correctOptionIds),

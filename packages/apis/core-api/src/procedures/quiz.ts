@@ -200,9 +200,10 @@ export const gradeAttempt = (
 ) => {
   const correctQuestionIds = questions
     .filter(({ questionId }) => {
-      const selected = ownValue(answers, questionId) ?? [];
+      const selected = ownValue(answers, questionId, []);
       const correct = new Set(
-        ownValue(answerKey, questionId)?.correctOptionIds ?? [],
+        ownValue(answerKey, questionId, { correctOptionIds: [] })
+          .correctOptionIds,
       );
       return (
         selected.length === correct.size &&
