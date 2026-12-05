@@ -100,8 +100,13 @@ export const checkout = courseProcedure
     const now = new Date().toISOString();
     const open = await findOpenOrder({ coreTable, userId, courseId, now });
     // An open checkout that carries a code is not this request's: the student
-    // took the code off, so it is replaced, releasing the code.
-    if (open?.checkoutUrl && open.couponCode === undefined) {
+    // took the code off, so it is replaced, releasing the code. One at a price
+    // the course no longer has is replaced too, so nobody pays a stale price.
+    const openIsCurrent =
+      open !== undefined &&
+      open.couponCode === undefined &&
+      openMatchesPrice(open, course.priceAmount, course.priceCurrency);
+    if (open?.checkoutUrl && openIsCurrent) {
       return { checkoutUrl: open.checkoutUrl };
     }
     const { data: earlierOrders } = await coreTable.entities.order.query
@@ -110,8 +115,11 @@ export const checkout = courseProcedure
     const pendingOrders = (earlierOrders as OrderRecord[]).filter(
       (o) => o.status === 'pending',
     );
-    if (pendingOrders.some((o) => o.couponCode !== undefined)) {
-      return checkoutReplacingCouponOrder({
+    if (
+      pendingOrders.some((o) => o.couponCode !== undefined) ||
+      (open && !openIsCurrent)
+    ) {
+      return checkoutReplacingOrder({
         coreTable,
         course,
         userId,
@@ -209,11 +217,24 @@ const sessionHasEnded = async (order: OrderRecord) =>
   !order.checkoutSessionId ||
   (await expireSession(order.checkoutSessionId)) === 'expired';
 
+// Whether an open order was made at the price now in force: the list amount
+// and currency are the course's, and `amount` is what a checkout is for.
+const openMatchesPrice = (
+  open: OrderRecord,
+  listAmount: number,
+  currency: string,
+  amount = listAmount,
+) =>
+  open.listAmount === listAmount &&
+  open.amount === amount &&
+  open.currency.toLowerCase() === currency.toLowerCase();
+
 // A checkout without a code, from a student whose earlier unpaid order holds
-// a code: that order is replaced the way a different code replaces it (its
-// session expired first, then its order moved to `expired` and its
-// reservation released in the new order's transaction).
-const checkoutReplacingCouponOrder = async ({
+// a code or was made at a price the course no longer has: that order is
+// replaced the way a different code replaces it (its session expired first,
+// then its order moved to `expired` and its reservation released in the new
+// order's transaction).
+const checkoutReplacingOrder = async ({
   coreTable,
   course,
   userId,
@@ -343,7 +364,16 @@ const checkoutWithCoupon = async ({
       (o) => o.status === 'pending',
     );
     const open = await findOpenOrder({ coreTable, userId, courseId, now });
-    if (open?.checkoutUrl && open.couponCode === check.code) {
+    if (
+      open?.checkoutUrl &&
+      open.couponCode === check.code &&
+      openMatchesPrice(
+        open,
+        check.course.priceAmount,
+        check.course.priceCurrency,
+        check.price.totalAmount,
+      )
+    ) {
       return { checkoutUrl: open.checkoutUrl };
     }
 
