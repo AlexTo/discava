@@ -40,7 +40,9 @@ export function CourseReviewBanner({
   return (
     <ShadcnAlert role="status" data-testid="course-review-banner">
       <Info className="shrink-0" />
-      <AlertTitle className="[overflow-wrap:anywhere]">
+      {/* The shared title is clamped to one line, which cuts off the date at
+          375px; the whole sentence wraps instead. */}
+      <AlertTitle className="line-clamp-none [overflow-wrap:anywhere]">
         {changes ? 'Changes requested' : 'This course was taken down'} by{' '}
         {latestDecision.byName} on{' '}
         {new Date(latestDecision.at).toLocaleDateString(undefined, {
