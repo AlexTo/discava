@@ -254,6 +254,31 @@ describe('QuizBuilder', () => {
     });
   });
 
+  it('keeps focus on the save button while the quiz saves', async () => {
+    let finish: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { user } = renderExisting({
+      'contentItem.updateQuiz': async () => {
+        await gate;
+        return { contentItemId: 'quiz-1', quizVersion: 5 };
+      },
+    });
+
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
+    save().focus();
+    await user.keyboard('{Enter}');
+
+    const saving = screen.getByRole('button', { name: /saving…/i });
+    expect(saving).toHaveFocus();
+    expect(saving).not.toBeDisabled();
+    expect(saving).toHaveAttribute('aria-disabled', 'true');
+
+    finish();
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved');
+  });
+
   it('offers a reload when someone else saved the quiz first', async () => {
     const { user, onReload } = renderExisting({
       'contentItem.updateQuiz': () => {
