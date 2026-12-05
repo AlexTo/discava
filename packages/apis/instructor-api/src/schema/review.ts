@@ -46,6 +46,26 @@ export const ListReviewsOutputSchema = z.object({
 
 export type IListReviewsOutput = z.output<typeof ListReviewsOutputSchema>;
 
+export const ReviewSummaryInputSchema = z.object({
+  courseId: entityId().min(1).max(128),
+});
+
+// The same figures as core-api's review.summary, which a course that isn't
+// published answers with zeros; here the course's instructors always get
+// the real tally.
+export const ReviewSummaryOutputSchema = z.object({
+  count: z.number(),
+  // To one decimal; absent when count is 0.
+  average: z.number().optional(),
+  stars: z.object({
+    1: z.number(),
+    2: z.number(),
+    3: z.number(),
+    4: z.number(),
+    5: z.number(),
+  }),
+});
+
 export const RespondToReviewInputSchema = z.object({
   courseId: entityId().min(1).max(128),
   reviewerId: z.string().min(1).max(128),

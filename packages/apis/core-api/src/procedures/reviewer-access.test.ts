@@ -557,6 +557,8 @@ describe('writes refuse a reviewer as they refuse a user who is not enrolled', (
 const ACCEPTS_A_REVIEWER = [
   'course.view',
   'course.reviewLanding',
+  'review.reviewLandingSummary',
+  'review.reviewLandingList',
   'course.reviewPreviewVideoUrl',
   'contentItem.videoUrl',
   'contentItem.fileUrl',

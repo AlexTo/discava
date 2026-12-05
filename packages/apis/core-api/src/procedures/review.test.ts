@@ -11,6 +11,8 @@ import {
   listReviews,
   myReview,
   postReview,
+  reviewLandingList,
+  reviewLandingSummary,
   reviewSummary,
 } from './review.js';
 
@@ -51,6 +53,8 @@ const router = t.router({
   deleteReview,
   reviewSummary,
   listReviews,
+  reviewLandingSummary,
+  reviewLandingList,
 });
 
 const USER_SUB = 'student-1';
@@ -879,32 +883,8 @@ describe('reviews of a course that is not published', () => {
     expect(reviewQueryByCourse).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['archived', archived],
-    ['taken down', takenDown],
-    ['waiting for review', { status: 'draft', submittedForReviewAt: 'x' }],
-  ] as const)(
-    'serves an administrator the reviews of a course that is %s',
-    async (_name, data) => {
-      course(data);
-      reviewQueryByCourse.mockReturnValue({
-        go: vi.fn().mockResolvedValue({ data: [stored()], cursor: null }),
-      });
-      courseRatingGet.mockReturnValue({
-        go: vi.fn().mockResolvedValue({ data: null }),
-      });
-      const admin = callerFor(router, { sub: 'admin-1', groups: ['admin'] });
-
-      expect(
-        (await admin.listReviews({ courseId: 'course-1' })).items,
-      ).toHaveLength(1);
-      await admin.reviewSummary({ courseId: 'course-1' });
-      expect(courseRatingGet).toHaveBeenCalled();
-    },
-  );
-
-  it('keeps a draft nobody submitted hidden from an administrator', async () => {
-    course({ status: 'draft' });
+  it('ignores an administrator on the public procedures, which have no caller identity to trust', async () => {
+    course(archived);
     const admin = callerFor(router, { sub: 'admin-1', groups: ['admin'] });
 
     expect(await admin.listReviews({ courseId: 'course-1' })).toEqual({
@@ -912,5 +892,71 @@ describe('reviews of a course that is not published', () => {
       cursor: null,
     });
     expect(reviewQueryByCourse).not.toHaveBeenCalled();
+  });
+});
+
+describe('reviewLanding procedures', () => {
+  const course = (data: unknown) =>
+    courseGet.mockReturnValue({ go: vi.fn().mockResolvedValue({ data }) });
+  const asAdmin = () =>
+    callerFor(router, { sub: 'admin-1', groups: ['admin'] });
+
+  it.each([
+    ['archived', { status: 'archived' }],
+    [
+      'taken down',
+      { status: 'archived', takedown: { priorStatus: 'published' } },
+    ],
+    ['waiting for review', { status: 'draft', submittedForReviewAt: 'x' }],
+  ] as const)(
+    'serve an administrator the reviews and tally of a course that is %s',
+    async (_name, data) => {
+      course(data);
+      reviewQueryByCourse.mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: [stored()], cursor: null }),
+      });
+      courseRatingGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: {
+            courseId: 'course-1',
+            stars5: 1,
+          },
+        }),
+      });
+
+      const list = await asAdmin().reviewLandingList({ courseId: 'course-1' });
+      const summary = await asAdmin().reviewLandingSummary({
+        courseId: 'course-1',
+      });
+
+      expect(list.items).toHaveLength(1);
+      expect(courseRatingGet).toHaveBeenCalledWith({ courseId: 'course-1' });
+      expect(summary).toMatchObject({ count: 1, average: 5 });
+    },
+  );
+
+  it.each([
+    ['an unsubmitted draft', { status: 'draft' }],
+    ['a missing course', null],
+  ] as const)('are NOT_FOUND for an administrator on %s', async (_n, data) => {
+    course(data);
+
+    await expect(
+      asAdmin().reviewLandingList({ courseId: 'course-1' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      asAdmin().reviewLandingSummary({ courseId: 'course-1' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('are NOT_FOUND for a student, and need a signed-in caller', async () => {
+    course({ status: 'archived' });
+
+    await expect(
+      callAsUser().reviewLandingList({ courseId: 'course-1' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      callAnonymously().reviewLandingSummary({ courseId: 'course-1' }),
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
 });
