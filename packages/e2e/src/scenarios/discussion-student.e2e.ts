@@ -45,6 +45,8 @@ test.describe('lesson questions in the student portal', () => {
     await questions.getByRole('button', { name: 'Post question' }).click();
     await expect(questions.getByText('What is due?')).toBeVisible();
     await screenshot(page, 'lesson with one question');
+    await expect(questions.getByLabel('Question title')).toHaveValue('');
+    await screenshot(page, 'the question form ready for the next question');
 
     await questions.getByRole('button', { name: 'Open question' }).click();
     await expect(questions.getByText('Is the essay due Friday?')).toBeVisible();

@@ -18,8 +18,14 @@ function NextUp({
   courseId: string;
   player: CoursePlayer;
 }) {
-  const { lessons, nextLesson, isLessonComplete, enrolment, newItemIds } =
-    player;
+  const {
+    lessons,
+    nextLesson,
+    isLessonComplete,
+    allDone,
+    enrolment,
+    newItemIds,
+  } = player;
 
   if (!nextLesson) {
     return (
@@ -35,7 +41,6 @@ function NextUp({
     );
   }
 
-  const allDone = lessons.every(({ lesson }) => isLessonComplete(lesson));
   const started =
     allDone || lessons.some(({ lesson }) => isLessonComplete(lesson));
   // Everything done, but content was added since: pick up there.
