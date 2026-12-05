@@ -39,7 +39,8 @@ export const expectPendingKeepsFocus = async (
     await page.setViewportSize(size);
     await expect(pending).toBeFocused();
     await expect(pending).toHaveAttribute('aria-disabled', 'true');
-    await expect(pending).toBeEnabled();
+    // Not `toBeEnabled()`: Playwright counts `aria-disabled` as disabled.
+    await expect(pending).toHaveJSProperty('disabled', false);
     await pending.scrollIntoViewIfNeeded();
     await screenshot(page, `${name} at ${size.width}px`);
   }
