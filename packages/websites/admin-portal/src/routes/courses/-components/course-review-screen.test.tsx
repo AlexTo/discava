@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { RouterProvider } from '@tanstack/react-router';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   ApiError,
@@ -136,6 +136,27 @@ describe('the course review screen', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
+
+  it.each(['Cancel', 'Escape'])(
+    'returns focus to Approve when %s closes the dialog',
+    async (how) => {
+      const rendered = await render();
+      const approve = await screen.findByRole('button', { name: 'Approve' });
+
+      await rendered.user.click(approve);
+      const dialog = await screen.findByRole('dialog');
+      if (how === 'Cancel') {
+        await rendered.user.click(
+          within(dialog).getByRole('button', { name: 'Cancel' }),
+        );
+      } else {
+        await rendered.user.keyboard('{Escape}');
+      }
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(approve).toHaveFocus());
+    },
+  );
 
   it('offers no approval for a course that is not waiting', async () => {
     await render({

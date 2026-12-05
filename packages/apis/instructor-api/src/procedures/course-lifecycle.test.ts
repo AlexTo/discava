@@ -1360,7 +1360,7 @@ describe('submitForReview', () => {
     ).rejects.toMatchObject({
       code: 'PRECONDITION_FAILED',
       message:
-        'Add at least one visible content item before publishing the course',
+        'Add at least one visible content item before submitting the course for review',
     });
   });
 

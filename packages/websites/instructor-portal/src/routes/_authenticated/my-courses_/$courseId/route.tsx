@@ -184,7 +184,7 @@ function RouteComponent() {
                   readOnly={readOnly}
                 />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-48">
                 <Badge className={courseStatusStyles[status]}>{status}</Badge>
                 <h1
                   tabIndex={-1}
@@ -198,11 +198,13 @@ function RouteComponent() {
                   </p>
                 )}
               </div>
-              <CourseStatusActions
-                courseId={course.courseId}
-                title={course.title}
-                review={course.review}
-              />
+              <div className="max-sm:basis-full">
+                <CourseStatusActions
+                  courseId={course.courseId}
+                  title={course.title}
+                  review={course.review}
+                />
+              </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-sm text-muted-foreground">
               <span className="flex items-center gap-2">

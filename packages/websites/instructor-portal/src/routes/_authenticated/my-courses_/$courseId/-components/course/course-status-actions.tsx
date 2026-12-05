@@ -107,7 +107,8 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
             <AlertDialogTitle>Submit for review</AlertDialogTitle>
             <AlertDialogDescription>
               An administrator checks your course before learners can see it.
-              You can keep editing while you wait.
+              You can keep editing while you wait. The course needs at least one
+              visible content item before it can be submitted.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
