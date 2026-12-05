@@ -184,6 +184,17 @@ test('a category landing page lists only its own courses', async ({ page }) => {
     await screenshot(page, 'category-not-found');
   });
 
+  await test.step('an address with no page says so and leads home', async () => {
+    await page.goto(`${PORTALS.student}/no-such-page`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle('Page not found · Discava');
+    await screenshot(page, 'student-page-not-found');
+    await page.getByRole('link', { name: 'Search courses' }).click();
+    await expect(page).toHaveURL(/\/search/);
+  });
+
   await test.step('an archived category shows no longer available', async () => {
     await archiveCategory(category.categoryId);
     await page.goto(`${PORTALS.student}/category/${category.slug}`);
