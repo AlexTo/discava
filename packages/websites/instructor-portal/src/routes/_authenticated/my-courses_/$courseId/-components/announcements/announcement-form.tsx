@@ -19,6 +19,11 @@ import { RichTextEditor } from '../rich-text-editor';
 
 const TITLE_MAX = 120;
 
+// The API's refusal of an id minted too long ago; the next submit mints anew.
+const isIdTooOld = (error: unknown) =>
+  error instanceof Error &&
+  error.message.includes('within the last 10 minutes');
+
 export interface EditableAnnouncement {
   announcementId: string;
   title: string;
@@ -28,8 +33,10 @@ export interface EditableAnnouncement {
 
 /**
  * Posts a new announcement, or with `announcement` edits one. The id of a new
- * post is minted when the form opens and kept across failed attempts, so a
- * retry (or a double click) is the same post; a successful post mints the next.
+ * post is minted when it is submitted and kept across failed attempts, so a
+ * retry (or a double click) is the same post; a successful post, or one the API
+ * refuses for the id's age, drops it so the next submit mints a new one. The API
+ * only takes ids under 10 minutes old, so the form can't mint one on mount.
  */
 export function AnnouncementForm({
   courseId,
@@ -44,7 +51,7 @@ export function AnnouncementForm({
 }) {
   const [title, setTitle] = useState(announcement?.title ?? '');
   const [body, setBody] = useState(announcement?.body);
-  const [announcementId, setAnnouncementId] = useState(() => uuidv7());
+  const announcementIdRef = useRef<string | null>(null);
   // Remounts the editor, which reads its value only once, after a post.
   const [editorKey, setEditorKey] = useState(0);
   const [conflict, setConflict] = useState(false);
@@ -91,22 +98,26 @@ export function AnnouncementForm({
           body,
         });
       } else {
+        announcementIdRef.current ??= uuidv7();
         await create.mutateAsync({
           courseId,
-          announcementId,
+          announcementId: announcementIdRef.current,
           title: title.trim(),
           body,
         });
         setTitle('');
         setBody(undefined);
         setEditorKey((key) => key + 1);
-        setAnnouncementId(uuidv7());
+        announcementIdRef.current = null;
         create.reset();
         setStatus('Announcement posted');
         titleRef.current?.focus();
       }
     } catch (error) {
       const code = (error as { data?: { code?: string } }).data?.code;
+      if (code === 'BAD_REQUEST' && isIdTooOld(error)) {
+        announcementIdRef.current = null;
+      }
       setConflict(code === 'CONFLICT' && Boolean(announcement));
       return;
     }

@@ -3,14 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { fakeTrpcFetch, type Handler } from '@discava/common-web-utils/testing';
-import type { AppRouter as CoreRouter } from '@discava/core-api';
-import { QueryClient } from '@tanstack/react-query';
+import type { Handler } from '@discava/common-web-utils/testing';
 import { screen, waitFor, within } from '@testing-library/react';
-import { createTRPCClient, httpLink } from '@trpc/client';
-import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { describe, expect, it } from 'vitest';
-import { CoreApiTRPCContext } from '../../../../../api';
 import {
   ApiError,
   renderWithInstructorApi,
@@ -37,34 +32,10 @@ const summary = {
   stars: { 1: 0, 2: 0, 3: 1, 4: 1, 5: 1 },
 };
 
-// The summary is core-api's, so the screen needs both APIs.
-const render = ({
-  instructor,
-  core = { 'review.summary': () => summary },
-}: {
-  instructor: Record<string, Handler>;
-  core?: Record<string, Handler>;
-}) => {
-  const coreCalls: { path: string; input: unknown }[] = [];
-  const client = createTRPCClient<CoreRouter>({
-    links: [
-      httpLink({
-        url: 'http://core-api.test/',
-        fetch: fakeTrpcFetch(core, coreCalls),
-      }),
-    ],
+const render = ({ instructor }: { instructor: Record<string, Handler> }) =>
+  renderWithInstructorApi(<ReviewsScreen courseId="course-1" />, {
+    handlers: { 'review.summary': () => summary, ...instructor },
   });
-  const optionsProxy = createTRPCOptionsProxy<CoreRouter>({
-    client,
-    queryClient: new QueryClient(),
-  });
-  return renderWithInstructorApi(
-    <CoreApiTRPCContext.Provider value={{ client, optionsProxy }}>
-      <ReviewsScreen courseId="course-1" />
-    </CoreApiTRPCContext.Provider>,
-    { handlers: instructor },
-  );
-};
 
 describe('ReviewsScreen', () => {
   it('shows the average, the breakdown and the reviews', async () => {
@@ -140,8 +111,10 @@ describe('ReviewsScreen', () => {
 
   it('shows the empty states', async () => {
     render({
-      instructor: { 'review.list': () => ({ items: [] }) },
-      core: { 'review.summary': () => ({ count: 0, stars: summary.stars }) },
+      instructor: {
+        'review.list': () => ({ items: [] }),
+        'review.summary': () => ({ count: 0, stars: summary.stars }),
+      },
     });
 
     expect(await screen.findByText('No reviews yet.')).toBeInTheDocument();
@@ -191,7 +164,7 @@ describe('ReviewsScreen', () => {
     let fail = true;
     let summaryCalls = 0;
     const { calls, user } = render({
-      core: {
+      instructor: {
         'review.summary': () => {
           summaryCalls += 1;
           if (fail) {
@@ -203,8 +176,6 @@ describe('ReviewsScreen', () => {
             stars: { 5: 1, 4: 0, 3: 0, 2: 0, 1: 0 },
           };
         },
-      },
-      instructor: {
         'review.list': () => {
           if (fail) {
             throw new ApiError('INTERNAL_SERVER_ERROR', 'Boom');

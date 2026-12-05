@@ -147,7 +147,7 @@ describe('a post', () => {
   it('creates the review, checks enrolment and course, and counts the rating', () => {
     const items = itemsFor(post);
 
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     expect(items[0]!.Put?.Item).toMatchObject({
       courseId: 'course-1',
       userId: 'student-1',
@@ -164,6 +164,16 @@ describe('a post', () => {
     expect(conditionOf(items[2]!)).toContain('status = published');
     expect(updateOf(items[3]!)).toMatch(/ADD .*stars4 1/);
     expect(updateOf(items[3]!)).not.toMatch(/stars[^4]/);
+  });
+
+  it('checks the writer does not teach the course', () => {
+    const items = itemsFor(post);
+
+    expect(items[4]!.ConditionCheck?.Key).toMatchObject({
+      pk: expect.stringContaining('course-1'),
+      sk: expect.stringContaining('instructorid_student-1'),
+    });
+    expect(conditionOf(items[4]!)).toContain('attribute_not_exists');
   });
 
   it('stores a rating-only review with no text', () => {
@@ -222,7 +232,7 @@ describe('a post with notifications', () => {
     const items = itemsFor({ ...post, notifications } as ReviewWrite);
 
     expect(notifications).toHaveLength(4);
-    expect(items).toHaveLength(8);
+    expect(items).toHaveLength(9);
     const created = items.filter(
       (item) => item.Put?.Item.type === 'review.received',
     );
@@ -265,7 +275,7 @@ describe('a post with notifications', () => {
     expect(await notify([])).toEqual([]);
     expect(
       itemsFor({ ...post, notifications: [] } as ReviewWrite),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
   });
 
   it('notifies each instructor once and no more than a transaction holds', async () => {
@@ -294,13 +304,23 @@ describe('an edit', () => {
     const items = itemsFor(edit);
     const [patch] = items;
 
-    expect(items).toHaveLength(1);
+    expect(items).toHaveLength(2);
     expect(updateOf(patch!)).toContain('rating = 4');
     expect(updateOf(patch!)).toContain('text = Still good.');
     expect(updateOf(patch!)).toContain(`editedAt = ${AT}`);
     expect(updateOf(patch!)).toContain('version = 3');
     expect(conditionOf(patch!)).toContain('version = 2');
     expect(conditionOf(patch!)).toContain('status = visible');
+  });
+
+  it('checks the writer does not teach the course', () => {
+    const items = itemsFor(edit);
+
+    expect(items[1]!.ConditionCheck?.Key).toMatchObject({
+      pk: expect.stringContaining('course-1'),
+      sk: expect.stringContaining('instructorid_student-1'),
+    });
+    expect(conditionOf(items[1]!)).toContain('attribute_not_exists');
   });
 
   it('writes no counter when the rating is unchanged', () => {
@@ -313,7 +333,7 @@ describe('an edit', () => {
     const items = itemsFor({ ...edit, rating: 2 });
     const counters = items.filter((item) => updateOf(item).includes('stars'));
 
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(counters).toHaveLength(1);
     expect(updateOf(counters[0]!)).toMatch(/ADD .*stars4 -1/);
     expect(updateOf(counters[0]!)).toMatch(/ADD .*stars2 1/);
@@ -498,13 +518,34 @@ describe('classifyReviewCancellation', () => {
     expect(classifyReviewCancellation('post', reasons)).toBe(expected);
   });
 
-  it.each(['edit', 'delete', 'remove'] as const)(
-    'an %s on a changed review, or one with no count to move, is stale',
+  it('a post by an instructor of the course is refused, whatever else failed', () => {
+    expect(
+      classifyReviewCancellation('post', [none, failed, none, none, failed]),
+    ).toBe('own-course');
+  });
+
+  it.each(['delete', 'remove'] as const)(
+    'a %s on a changed review, or one with no count to move, is stale',
     (action) => {
       expect(classifyReviewCancellation(action, [failed, none])).toBe('stale');
       expect(classifyReviewCancellation(action, [none, failed])).toBe('stale');
     },
   );
+
+  it('an edit on a changed review, or one with no count to move, is stale', () => {
+    expect(classifyReviewCancellation('edit', [failed, none, none])).toBe(
+      'stale',
+    );
+    expect(classifyReviewCancellation('edit', [none, none, failed])).toBe(
+      'stale',
+    );
+  });
+
+  it('an edit by an instructor of the course is refused', () => {
+    expect(classifyReviewCancellation('edit', [none, failed, none])).toBe(
+      'own-course',
+    );
+  });
 
   it.each(['respond', 'deleteResponse'] as const)(
     'a %s on a missing or removed review is unavailable',
@@ -528,7 +569,7 @@ describe('classifyReviewCancellation', () => {
     const conflict = { code: 'TransactionConflict' };
 
     expect(
-      classifyReviewCancellation('post', [conflict, none, none, none]),
+      classifyReviewCancellation('post', [conflict, none, none, none, none]),
     ).toBeUndefined();
     expect(classifyReviewCancellation('edit', [conflict])).toBeUndefined();
     expect(classifyReviewCancellation('delete', [])).toBeUndefined();

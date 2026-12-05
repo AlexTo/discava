@@ -49,6 +49,7 @@ export const reviewerName = (
 //   counters, never a decrement and an increment;
 // - a review is posted only by an enrolled (not dropped) student of a
 //   published course, once; a removed review stays and blocks a new one;
+// - an instructor of a course never posts or edits a review of it;
 // - an edit or delete only affects the version it read, while it is visible;
 // - the review's times all come from the one `at` the caller passes.
 
@@ -159,10 +160,10 @@ export const reviewText = (text: string | undefined): string | undefined => {
   return trimmed;
 };
 
-// A transaction holds 100 items. A post writes 4, and each instructor's
+// A transaction holds 100 items. A post writes 5, and each instructor's
 // notification is 2 (the notification and the user's unread count).
 const TRANSACTION_ITEMS = 100;
-const POST_ITEMS = 4;
+const POST_ITEMS = 5;
 export const MAX_REVIEW_NOTIFIED_INSTRUCTORS = Math.floor(
   (TRANSACTION_ITEMS - POST_ITEMS) / 2,
 );
@@ -209,8 +210,10 @@ export const reviewNotifications = async (
 /**
  * The checks and writes of one post, edit, delete or removal. The items are in a fixed
  * order, which classifyReviewCancellation reads: a post's are the review,
- * the enrolment, the course, the tally and any notifications; an edit's, a delete's and a removal's are the
- * review, then the tally when it changes. A failed condition cancels the
+ * the enrolment, the course, the tally, the check that the writer does not
+ * teach the course and any notifications; an edit's are the review, that
+ * check, then the tally when it changes; a delete's and a removal's are the
+ * review, then the tally. A failed condition cancels the
  * whole transaction; the caller reads again and decides.
  */
 export const reviewWrites = (
@@ -255,6 +258,12 @@ export const reviewWrites = (
     ];
   }
 
+  // The writer must not teach the course. A check on an absent item passes.
+  const notInstructor = courseInstructor
+    .check({ courseId, instructorId: userId })
+    .where((attr, op) => op.notExists(attr.instructorId))
+    .commit();
+
   if (write.action === 'post') {
     const text = reviewText(write.text);
     return [
@@ -284,6 +293,7 @@ export const reviewWrites = (
         .update({ courseId })
         .add({ [starField(write.rating)]: 1 })
         .commit(),
+      notInstructor,
       ...(write.notifications ?? []),
     ];
   }
@@ -336,6 +346,7 @@ export const reviewWrites = (
     (text === undefined ? changes.remove(['text']) : changes)
       .where(unchanged)
       .commit(),
+    notInstructor,
   ];
   if (write.rating !== existing.rating) {
     const from = starField(existing.rating);
@@ -355,6 +366,7 @@ export type ReviewCancellation =
   | 'already-reviewed'
   | 'not-enrolled'
   | 'course-closed'
+  | 'own-course'
   | 'stale'
   | 'not-instructor'
   | 'unavailable';
@@ -380,6 +392,10 @@ export const classifyReviewCancellation = (
     return failed(0) ? 'unavailable' : undefined;
   }
   if (action === 'post') {
+    // First: an instructor who is not enrolled should not be told to enrol.
+    if (failed(4)) {
+      return 'own-course';
+    }
     if (failed(0)) {
       return 'already-reviewed';
     }
@@ -390,6 +406,12 @@ export const classifyReviewCancellation = (
       return 'course-closed';
     }
     return undefined;
+  }
+  if (action === 'edit') {
+    if (failed(1)) {
+      return 'own-course';
+    }
+    return failed(0) || failed(2) ? 'stale' : undefined;
   }
   // The review's version or status moved, or the tally has no count to move:
   // either way the caller's read is out of date.

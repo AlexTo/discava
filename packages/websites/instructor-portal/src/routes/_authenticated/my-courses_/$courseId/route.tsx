@@ -49,6 +49,8 @@ import { CourseFirstLessonPromptForm } from './-components/course/course-first-l
 import { CourseImage } from './-components/course/course-image';
 import { CourseModules } from './-components/course/course-modules';
 import { CoursePriceForm } from './-components/course/course-price-form';
+import { CourseReviewBanner } from './-components/course/course-review-banner';
+import { CourseReviewHistory } from './-components/course/course-review-history';
 import { CourseStatusActions } from './-components/course/course-status-actions';
 import { LandingPageCard } from './-components/course/landing-page-card';
 import { LandingPageChecklist } from './-components/course/landing-page-checklist';
@@ -237,6 +239,11 @@ function RouteComponent() {
             </div>
           </Card>
         </section>
+
+        <CourseReviewBanner
+          state={course.review.state}
+          latestDecision={course.review.latestDecision}
+        />
 
         <SectionLinks
           ready={!loading}
@@ -526,6 +533,8 @@ function RouteComponent() {
             draft={draft}
           />
         </section>
+
+        <CourseReviewHistory courseId={course.courseId} />
 
         <ArchivedSection
           courseId={course.courseId}

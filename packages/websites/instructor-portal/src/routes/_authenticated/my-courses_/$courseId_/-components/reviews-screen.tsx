@@ -10,7 +10,7 @@ import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useCoreApi, useInstructorApi } from '../../../../../api';
+import { useInstructorApi } from '../../../../../api';
 import {
   DeleteResponseDialog,
   respondButtonId,
@@ -73,8 +73,7 @@ function Summary({
 /**
  * A course's rating summary and its visible reviews, newest first, each with
  * Respond (or Edit response and Delete response) for the course's
- * instructors. The summary is core-api's, the list and responses
- * instructor-api's.
+ * instructors. The summary, list and responses are instructor-api's.
  */
 export function ReviewsScreen({ courseId }: { courseId: string }) {
   const trpc = useInstructorApi();
@@ -84,10 +83,7 @@ export function ReviewsScreen({ courseId }: { courseId: string }) {
       { getNextPageParam: (lastPage) => lastPage.cursor },
     ),
   );
-  const coreApi = useCoreApi();
-  const summaryQuery = useQuery(
-    coreApi.review.summary.queryOptions({ courseId }),
-  );
+  const summaryQuery = useQuery(trpc.review.summary.queryOptions({ courseId }));
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const [status, setStatus] = useState<string | null>(null);
 

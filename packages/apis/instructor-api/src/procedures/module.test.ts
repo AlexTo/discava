@@ -139,12 +139,14 @@ beforeEach(() => {
     go: vi.fn().mockResolvedValue({ data: module }),
   });
   moduleDelete.mockImplementation((attrs) => ({
+    where: () => ({ commit: () => ({ item: null, attrs }) }),
     commit: () => ({ item: null, attrs }),
   }));
   lessonQueryPrimary.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: [] }),
   });
   lessonDelete.mockImplementation((attrs) => ({
+    where: () => ({ commit: () => ({ item: null, attrs }) }),
     commit: () => ({ item: null, attrs }),
   }));
   contentItemQueryPrimary.mockReturnValue({

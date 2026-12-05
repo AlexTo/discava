@@ -72,6 +72,8 @@ test('an announcement is posted, read by the enrolled students, edited and delet
   await page.getByRole('button', { name: 'Post announcement' }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await screenshot(page, 'the instructor after posting');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
+  await screenshot(page, 'the announcement form ready for the next post');
 
   await studentPage.reload();
   await expect(studentPage.getByRole('heading', { name: title })).toBeVisible();

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { entityId } from '@discava/common-server-utils/entity-id';
+import { COURSE_REVIEW_MESSAGE_MAX } from '@discava/core-table';
 import { z } from 'zod';
 
 // The admin course review screens (specs/20261130-002921-admin-course-review/
@@ -66,6 +67,17 @@ export const CourseQueueSummaryOutputSchema = z.object({
 
 export const CourseIdInputSchema = z.object({
   courseId: entityId().uuid(),
+});
+
+// Feedback or a reason, in plain text.
+export const MessageSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(COURSE_REVIEW_MESSAGE_MAX);
+
+export const RequestCourseChangesInputSchema = CourseIdInputSchema.extend({
+  feedback: MessageSchema,
 });
 
 export const GetAdminCourseOutputSchema = AdminCourseSummarySchema.extend({

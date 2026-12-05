@@ -20,6 +20,7 @@ import {
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import { requireLearnerOrReviewer } from '../helpers/course-access.js';
+import { ownValue } from '../helpers/own-property.js';
 import { courseProcedure } from '../init.js';
 import {
   AnswerVideoQuestionInputSchema,
@@ -115,7 +116,9 @@ const withKey = (
   answerKey: StoredVideoAnswerKey,
   questionId: string,
 ) => {
-  const { correctOptionIds = [], explanation } = answerKey[questionId] ?? {};
+  const { correctOptionIds, explanation } = ownValue(answerKey, questionId, {
+    correctOptionIds: [],
+  });
   return {
     optionIds: entry.optionIds,
     correct: entry.correct,
@@ -166,7 +169,7 @@ export const viewVideoQuestions = courseProcedure
       ),
       answers: Object.fromEntries(
         questions
-          .filter(({ questionId }) => recorded[questionId])
+          .filter(({ questionId }) => ownValue(recorded, questionId))
           .map(({ questionId }) => [
             questionId,
             withKey(recorded[questionId]!, answerKey, questionId),
@@ -214,7 +217,7 @@ export const answerVideoQuestion = courseProcedure
         VideoAnswerEntry
       >;
       // Before the hash check, so a retry after an edit returns the record.
-      if (recorded[questionId]) {
+      if (ownValue(recorded, questionId)) {
         return {
           ...withKey(recorded[questionId], answerKey, questionId),
           recorded: false,
@@ -243,8 +246,13 @@ export const answerVideoQuestion = courseProcedure
 
       // Graded against the current key: an edit that left the question
       // alone doesn't interrupt the learner.
-      const { correctOptionIds = [], explanation } =
-        answerKey[questionId] ?? {};
+      const { correctOptionIds, explanation } = ownValue(
+        answerKey,
+        questionId,
+        {
+          correctOptionIds: [],
+        },
+      );
       const entry: VideoAnswerEntry = {
         optionIds,
         correct: isCorrect(optionIds, correctOptionIds),

@@ -71,6 +71,61 @@ describe('AnnouncementForm', () => {
     });
   });
 
+  it('mints the id when posting, so a form open for over 10 minutes still posts with a fresh one', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-12-05T10:00:00Z'),
+    });
+    try {
+      const { calls, user } = renderWithInstructorApi(
+        <AnnouncementForm courseId={COURSE_ID} />,
+        { handlers: { 'announcement.create': () => posted } },
+      );
+      await typeAnnouncement(user);
+      vi.setSystemTime(new Date('2026-12-05T10:11:00Z'));
+      await user.click(
+        screen.getByRole('button', { name: 'Post announcement' }),
+      );
+      await waitFor(() => expect(calls).toHaveLength(1));
+
+      const id = (calls[0]?.input as { announcementId: string }).announcementId;
+      const minted = Number.parseInt(id.replace(/-/g, '').slice(0, 12), 16);
+      expect(minted).toBe(new Date('2026-12-05T10:11:00Z').getTime());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('mints a new id when the API refuses the old one for its age', async () => {
+    let attempt = 0;
+    const { calls, user } = renderWithInstructorApi(
+      <AnnouncementForm courseId={COURSE_ID} />,
+      {
+        handlers: {
+          'announcement.create': () => {
+            attempt += 1;
+            if (attempt === 1) {
+              throw new ApiError(
+                'BAD_REQUEST',
+                'announcementId must have been created within the last 10 minutes',
+              );
+            }
+            return posted;
+          },
+        },
+      },
+    );
+
+    await typeAnnouncement(user);
+    await user.click(screen.getByRole('button', { name: 'Post announcement' }));
+    await screen.findByText(/within the last 10 minutes/);
+    await user.click(screen.getByRole('button', { name: 'Post announcement' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(
+      (calls[1]?.input as { announcementId: string }).announcementId,
+    ).not.toBe((calls[0]?.input as { announcementId: string }).announcementId);
+  });
+
   it('keeps Post focusable while posting', async () => {
     const { user } = renderWithInstructorApi(
       <AnnouncementForm courseId={COURSE_ID} />,

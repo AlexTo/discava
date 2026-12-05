@@ -63,6 +63,7 @@ const render = (handlers: Record<string, Handler> = {}) =>
       }),
       'certificate.list': () => ({ items: [] }),
       'announcement.list': () => ({ items: [] }),
+      'course.reviewHistory': () => ({ history: [] }),
       ...handlers,
     },
   });

@@ -36,6 +36,7 @@ export const spies = {
   courseReviewEventQueryPrimary: vi.fn(),
   readReviewSettings: vi.fn(),
   submitForReview: vi.fn(),
+  withdrawFromReview: vi.fn(),
 };
 export const {
   courseCreate,
@@ -65,6 +66,7 @@ export const {
   courseReviewEventQueryPrimary,
   readReviewSettings,
   submitForReview,
+  withdrawFromReview,
 } = spies;
 
 export const INSTRUCTOR_SUB = 'instructor-1';
