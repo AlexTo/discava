@@ -234,7 +234,9 @@ test('Continue skips a lesson with no items, and the course completes without it
   await markItemDone(student, 'Last reading');
   await student.goto(`${PORTALS.student}/learn/${courseId}/home`);
   await expectCourseCompleted(student);
-  await expect(student.getByText(/^Review/)).toBeVisible();
+  await expect(
+    student.getByRole('link', { name: 'Review', exact: true }),
+  ).toBeVisible();
   await screenshot(student, 'course completed with an empty lesson');
 });
 
