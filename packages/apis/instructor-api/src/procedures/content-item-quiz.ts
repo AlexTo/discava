@@ -136,22 +136,24 @@ export const updateContentItemQuiz = courseInstructorProcedure(
     }
 
     // An assignment's title is its lesson's, so a title edit in the quiz
-    // builder is written to the lesson too (#1447).
+    // builder is written to the lesson too (#1447), when it changes it.
+    const { data: lesson } = await coreTable.entities.lesson
+      .get({ courseId, moduleId, lessonId })
+      .go();
     const renameLesson =
       title !== undefined &&
-      (
-        await coreTable.entities.lesson
-          .get({ courseId, moduleId, lessonId })
-          .go()
-      ).data?.kind === 'assignment';
+      lesson?.kind === 'assignment' &&
+      lesson.title !== title;
 
     // One transaction: the module and lesson still active, the item itself
     // not archived, and the quiz still at the version the client loaded, so
     // a stale editor can't overwrite a newer save and `quizVersion` counts
-    // every save exactly once.
+    // every save exactly once. A transaction can't hold two operations on one
+    // item, so when the lesson is patched its active check moves into the
+    // patch's condition and the lesson is left out of the ancestors.
     await writeUnderActiveAncestors(
       coreTable,
-      key,
+      renameLesson ? { courseId, moduleId } : key,
       (entities) => [
         entities.contentItem
           .patch(key)
@@ -174,11 +176,15 @@ export const updateContentItemQuiz = courseInstructorProcedure(
               entities.lesson
                 .patch({ courseId, moduleId, lessonId })
                 .set({ title })
+                .where((attr, op) => op.notExists(attr.archivedAt))
                 .commit(),
             ]
           : []),
       ],
       async () => {
+        if (renameLesson) {
+          await requireAncestorsNotArchived(coreTable, key);
+        }
         const { data: current } = await coreTable.entities.contentItem
           .get(key)
           .go();

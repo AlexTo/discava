@@ -24,12 +24,14 @@ const {
   contentItemPatchSet,
   contentItemPatchWhere,
   lessonPatchSet,
+  lessonCheck,
   mockModule,
 } = await vi.hoisted(async () => ({
   transactionGo: vi.fn(),
   contentItemPatchSet: vi.fn(),
   contentItemPatchWhere: vi.fn(),
   lessonPatchSet: vi.fn(),
+  lessonCheck: vi.fn(),
   ...(await import('@discava/common-server-utils/trpc-testing')).mockCoreTable({
     course: ['get'],
     courseInstructor: ['get'],
@@ -176,7 +178,10 @@ beforeEach(() => {
       course: { check: ancestorCheck },
       module: { check: ancestorCheck },
       // Appending to the lesson claims its next order (#71).
-      lesson: { check: ancestorCheck, patch: lessonPatch },
+      lesson: {
+        check: lessonCheck.mockImplementation(ancestorCheck),
+        patch: lessonPatch,
+      },
       contentItem: { create: contentItemCreate, patch: contentItemPatch },
     });
     return { go: transactionGo };
@@ -516,6 +521,22 @@ describe('updateContentItemQuiz', () => {
       expect.objectContaining({ title: 'Renamed' }),
     );
     expect(lessonPatchSet).toHaveBeenCalledWith({ title: 'Renamed' });
+    // DynamoDB refuses a transaction with two operations on one item, so the
+    // lesson's active check can't sit beside its patch.
+    expect(lessonCheck).not.toHaveBeenCalled();
+  });
+
+  it("doesn't patch the lesson when the title is the one it already has", async () => {
+    lessonGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { ...lesson, kind: 'assignment' },
+      }),
+    });
+
+    await callAs().updateContentItemQuiz({ ...input, title: lesson.title });
+
+    expect(lessonPatchSet).not.toHaveBeenCalled();
+    expect(lessonCheck).toHaveBeenCalledTimes(1);
   });
 
   it("leaves the lesson alone when the title isn't edited", async () => {
