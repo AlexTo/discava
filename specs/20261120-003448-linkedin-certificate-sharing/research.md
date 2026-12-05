@@ -30,6 +30,8 @@ The two kinds of source disagree. Third parties, including ones dated 2026, docu
 
 **Checked with a real LinkedIn account on 2026-11-20 (T012).** A maintainer opened a link built by `buildLinkedInAddToProfileUrl` for a test certificate, with `organizationName` (no `organizationId`), and reported that it works: LinkedIn's form opened with the certificate's values. The parameter names above stand, and the contract and T008's test are unchanged. `organizationId` wasn't tried, because no stage has a LinkedIn page yet.
 
+**Rechecked field by field on 2026-12-05 (T035 step 3).** A maintainer opened a link built the same way (`organizationName`, no `organizationId`) for a certificate on `discava-development`, signed in to LinkedIn. Every field arrived filled in except the issue month and year. The name, organisation, credential ID and credential URL were filled in, so `organizationName` and `certId` are honoured. LinkedIn may have changed since the 2026-11-20 check, which reported the form opening with the certificate's values; neither check recorded the fields one by one. `issueYear` and `issueMonth` are still sent, since they cost nothing and other sources document them, so the contract and T008's test are unchanged. The learner picks the month and year by hand, and the owner's view of the verification page already lists them to copy (FR-006). The Add to LinkedIn flow still saves in a few steps, not one. Worth rechecking if LinkedIn's form changes.
+
 **What the design does about it**:
 
 - The address above is used: if LinkedIn honours the values, the learner saves in one step, and if it ignores them, the link still opens the right form.
