@@ -289,6 +289,17 @@ describe('postReview', () => {
     });
   });
 
+  it('answers FORBIDDEN when the caller teaches the course', async () => {
+    cancelled('None', 'None', 'None', 'None', 'ConditionalCheckFailed');
+
+    await expect(
+      callAsUser().postReview({ courseId: 'course-1', rating: 5 }),
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: 'You cannot review a course you teach',
+    });
+  });
+
   it('answers PRECONDITION_FAILED for a course that is a draft or archived', async () => {
     cancelled('None', 'None', 'ConditionalCheckFailed', 'None');
 
@@ -373,9 +384,14 @@ describe('postReview notifications', () => {
     transactionGo
       .mockResolvedValueOnce({
         canceled: true,
-        data: ['None', 'None', 'None', 'None', 'ConditionalCheckFailed'].map(
-          (code) => ({ code }),
-        ),
+        data: [
+          'None',
+          'None',
+          'None',
+          'None',
+          'None',
+          'ConditionalCheckFailed',
+        ].map((code) => ({ code })),
       })
       .mockResolvedValueOnce({ canceled: false, data: [] });
     reviewRecord(stored());
@@ -517,6 +533,18 @@ describe('editReview', () => {
     ).rejects.toMatchObject({
       code: 'CONFLICT',
       message: 'Your review changed; reload it',
+    });
+  });
+
+  it('answers FORBIDDEN when the caller teaches the course', async () => {
+    cancelled('None', 'ConditionalCheckFailed');
+    reviewRecord(stored());
+
+    await expect(
+      callAsUser().editReview({ courseId: 'course-1', rating: 4, version: 1 }),
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: 'You cannot review a course you teach',
     });
   });
 
