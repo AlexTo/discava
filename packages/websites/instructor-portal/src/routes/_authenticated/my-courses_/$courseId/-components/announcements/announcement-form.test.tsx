@@ -105,17 +105,18 @@ describe('AnnouncementForm', () => {
   });
 
   it('mints the id when posting, so a form open for over 10 minutes still posts with a fresh one', async () => {
-    // uuid v7 never goes back in time within a worker, so start ahead of any
-    // id an earlier test minted with the real clock.
-    const start = Date.now() + 24 * 60 * 60 * 1000;
-    vi.useFakeTimers({ toFake: ['Date'], now: start });
+    // uuid v7 never goes backwards within a process, so the fake clock has to
+    // start ahead of the real one or an earlier test's id would outrun it.
+    const opened = Date.now() + 60 * 60_000;
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(opened) });
     try {
       const { calls, user } = renderWithInstructorApi(
         <AnnouncementForm courseId={COURSE_ID} />,
         { handlers: { 'announcement.create': () => posted } },
       );
       await typeAnnouncement(user);
-      vi.setSystemTime(start + 11 * 60 * 1000);
+      const postedAt = opened + 11 * 60_000;
+      vi.setSystemTime(new Date(postedAt));
       await user.click(
         screen.getByRole('button', { name: 'Post announcement' }),
       );
@@ -123,7 +124,7 @@ describe('AnnouncementForm', () => {
 
       const id = (calls[0]?.input as { announcementId: string }).announcementId;
       const minted = Number.parseInt(id.replace(/-/g, '').slice(0, 12), 16);
-      expect(minted).toBe(start + 11 * 60 * 1000);
+      expect(minted).toBe(postedAt);
     } finally {
       vi.useRealTimers();
     }

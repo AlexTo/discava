@@ -47,11 +47,30 @@ export class NotificationInputError extends Error {
 /** Longest param a title template embeds before the words that carry its meaning. */
 const MAX_TITLE_PARAM_LENGTH = 60;
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * `text` cut to at most `max` UTF-16 units, the last being an ellipsis. The cut
+ * falls between whole characters (grapheme clusters), so an emoji is dropped
+ * entirely rather than split into a lone surrogate.
+ */
+const truncate = (text: string, max: number): string => {
+  if (text.length <= max) {
+    return text;
+  }
+  let kept = '';
+  for (const { segment } of graphemes.segment(text)) {
+    if (kept.length + segment.length > max - 1) {
+      break;
+    }
+    kept += segment;
+  }
+  return `${kept}…`;
+};
+
 /** Shortens a param inside a title so the words after it survive truncation. */
 const inTitle = (text: string): string =>
-  text.length <= MAX_TITLE_PARAM_LENGTH
-    ? text
-    : `${text.slice(0, MAX_TITLE_PARAM_LENGTH - 1)}…`;
+  truncate(text, MAX_TITLE_PARAM_LENGTH);
 
 const defineType = <P extends string>(type: NotificationType<P>) => type;
 
@@ -337,9 +356,6 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_BODY_LENGTH = 500;
 export const MAX_ACTION_LABEL_LENGTH = 60;
-
-const truncate = (text: string, max: number): string =>
-  text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 
 /**
  * Builds a notification's stored title, body and link from a type's params,

@@ -298,6 +298,19 @@ test('search results come first on a phone, with the filters collapsed', async (
     await screenshot(page, 'course catalogue at phone width');
   });
 
+  await test.step('the not-found page and its links fit a phone', async () => {
+    await page.goto(`${PORTALS.student}/no-such-page`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(
+      page.getByRole('link', { name: 'Go to the home page' }),
+    );
+    await expectOnScreen(page.getByRole('link', { name: 'Search courses' }));
+    await screenshot(page, 'page not found at phone width');
+  });
+
   await test.step('the category chips on /courses stay in one scrolling row', async () => {
     await page.goto(`${PORTALS.student}/courses`);
     const chips = page

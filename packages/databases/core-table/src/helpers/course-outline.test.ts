@@ -153,6 +153,18 @@ describe('nextLessonFrom', () => {
   it('is null when every lesson is completed', () => {
     expect(nextLessonFrom(outlineOf(), new Set(['l1', 'l2', 'l3']))).toBeNull();
   });
+
+  it('skips lessons with no visible items', () => {
+    const outline = outlineOf();
+    outline.modules[0].lessons[1].itemIds = [];
+    expect(nextLessonFrom(outline, new Set(['l1']))).toEqual({
+      lessonId: 'l3',
+      title: 'C',
+      moduleTitle: 'Two',
+      moduleIndex: 1,
+    });
+    expect(nextLessonFrom(outline, new Set(['l1', 'l3']))).toBeNull();
+  });
 });
 
 describe('newItemCountFrom and hasCompletedLesson', () => {
@@ -204,8 +216,12 @@ const oracle = (
       .sort((a, b) => a.order - b.order)
       .map((lesson) => ({ lesson, module, moduleIndex })),
   );
+  // A lesson with no visible items has no progress record to complete.
+  const hasItems = (lessonId: string) =>
+    visibleItems.some((i) => i.lessonId === lessonId);
   const next = ordered.find(
-    ({ lesson }) => !completedLessonIds.has(lesson.lessonId),
+    ({ lesson }) =>
+      hasItems(lesson.lessonId) && !completedLessonIds.has(lesson.lessonId),
   );
   const completedHere = new Set(
     ordered
