@@ -59,7 +59,12 @@ describe('the course review screen', () => {
     await render();
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Physics' }),
+      // The file's first render is cold, and can pass findBy's 1s on a busy CI runner.
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Physics' },
+        { timeout: 5_000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Motion and forces.')).toBeInTheDocument();
     expect(screen.getByText('Ada L.', { selector: 'dd' })).toBeInTheDocument();

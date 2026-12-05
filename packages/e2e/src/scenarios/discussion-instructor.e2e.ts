@@ -80,6 +80,8 @@ test.describe('lesson questions in the instructor portal', () => {
     await dialog.getByRole('button', { name: 'Post reply' }).click();
     await expect(dialog.getByText('Instructor', { exact: true })).toBeVisible();
     await screenshot(page, 'the thread with the instructor reply');
+    await expect(dialog.getByLabel('Your reply')).toHaveValue('');
+    await screenshot(page, 'the reply form ready for the next reply');
     await page.keyboard.press('Escape');
 
     await page.reload();
