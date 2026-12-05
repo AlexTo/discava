@@ -8,6 +8,7 @@ import {
   isSubmissionUploadKey,
   LESSON_FILE_MAX_BYTES,
   LESSON_FILE_TYPES,
+  LessonFileNameSchema,
   lessonFileType,
   storedFileName,
   submissionFileKey,
@@ -214,5 +215,16 @@ describe('deleteLessonMediaFolder', () => {
       deleteLessonMediaFolder(logger as never, 'a/'),
     ).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalled();
+  });
+});
+
+describe('LessonFileNameSchema', () => {
+  it('accepts a name with an emoji and trims it', () => {
+    expect(LessonFileNameSchema.parse(' 📄 report.pdf ')).toBe('📄 report.pdf');
+  });
+
+  it('refuses a lone surrogate, which contentDisposition cannot encode', () => {
+    expect(LessonFileNameSchema.safeParse('\ud800.pdf').success).toBe(false);
+    expect(LessonFileNameSchema.safeParse('a\udc00.pdf').success).toBe(false);
   });
 });

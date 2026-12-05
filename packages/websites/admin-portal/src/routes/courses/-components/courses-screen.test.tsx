@@ -119,6 +119,26 @@ describe('the Courses screen', () => {
     ).toBeInTheDocument();
   });
 
+  it('reads on past an empty page, and shows no Show more under an empty list', async () => {
+    const rendered = await render(
+      {
+        'course.list': (input: unknown) =>
+          (input as { cursor?: string }).cursor
+            ? { items: [], cursor: null }
+            : { items: [], cursor: 'next' },
+      },
+      '/courses?state=taken_down',
+    );
+
+    expect(
+      await screen.findByText('No taken down courses.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(rendered.calls.filter((c) => c.path === 'course.list')).toHaveLength(
+      2,
+    );
+  });
+
   it('pages with Show more', async () => {
     const rendered = await render({
       'course.list': (input: unknown) =>
@@ -146,6 +166,24 @@ describe('the Courses screen', () => {
     expect(
       await screen.findByRole('button', { name: /Try again/ }),
     ).toBeInTheDocument();
+  });
+
+  it('keeps focus on the page when Try again removes the alert', async () => {
+    let fail = true;
+    const rendered = await render({
+      'course.list': () => {
+        if (fail) throw new Error('x');
+        return { items: [physics], cursor: null };
+      },
+    });
+
+    const retry = await screen.findByRole('button', { name: /Try again/ });
+    retry.focus();
+    fail = false;
+    await rendered.user.click(retry);
+
+    expect(await screen.findByRole('link', { name: 'Physics' })).toBeVisible();
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
   });
 
   it('opens a course from a pasted link', async () => {

@@ -20,17 +20,36 @@ import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Send } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 
 // Draft: Publish, or Submit for review when the stage requires it. Waiting
 // for review: when it was submitted. Taken down: Submit for review. Archived:
 // Restore. A published course has none.
-export function CourseStatusActions({
-  courseId,
-  title,
-  review,
-}: {
+export function CourseStatusActions(props: CourseStatusActionsProps) {
+  // The withdraw dialog lives here, not in the in-review branch: when an
+  // administrator decides first, the refreshed course leaves that branch and
+  // the dialog must stay open to show why the withdrawal was refused.
+  const [withdrawing, setWithdrawing] = useState(false);
+  const withdrawButton = useRef<HTMLButtonElement>(null);
+  return (
+    <div id="course-actions" tabIndex={-1} className="outline-none">
+      <StatusActions
+        {...props}
+        withdrawButton={withdrawButton}
+        onWithdraw={() => setWithdrawing(true)}
+      />
+      <WithdrawFromReviewDialog
+        courseId={props.courseId}
+        open={withdrawing}
+        onOpenChange={setWithdrawing}
+        returnFocusTo={withdrawButton}
+      />
+    </div>
+  );
+}
+
+type CourseStatusActionsProps = {
   courseId: string;
   title: string;
   review: {
@@ -38,6 +57,17 @@ export function CourseStatusActions({
     required: boolean;
     submittedAt?: string;
   };
+};
+
+function StatusActions({
+  courseId,
+  title,
+  review,
+  onWithdraw,
+  withdrawButton,
+}: CourseStatusActionsProps & {
+  onWithdraw: () => void;
+  withdrawButton: RefObject<HTMLButtonElement | null>;
 }) {
   switch (review.state) {
     case 'draft':
@@ -50,13 +80,23 @@ export function CourseStatusActions({
       return <SubmitForReviewDialog courseId={courseId} />;
     case 'in_review':
       return (
-        <p className="text-sm text-muted-foreground">
-          {review.submittedAt
-            ? `Waiting for review since ${new Date(
-                review.submittedAt,
-              ).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
-            : 'Waiting for review'}
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            {review.submittedAt
+              ? `Waiting for review since ${new Date(
+                  review.submittedAt,
+                ).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
+              : 'Waiting for review'}
+          </p>
+          <Button
+            ref={withdrawButton}
+            type="button"
+            variant="outline"
+            onClick={onWithdraw}
+          >
+            Withdraw from review
+          </Button>
+        </div>
       );
     case 'archived':
       return <RestoreCourseButton courseId={courseId} />;
@@ -107,7 +147,8 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
             <AlertDialogTitle>Submit for review</AlertDialogTitle>
             <AlertDialogDescription>
               An administrator checks your course before learners can see it.
-              You can keep editing while you wait.
+              You can keep editing while you wait. The course needs at least one
+              visible content item before it can be submitted.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -134,6 +175,9 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
                 void queryClient.invalidateQueries({
                   queryKey: course.view.queryKey({ courseId }),
                 });
+                void queryClient.invalidateQueries({
+                  queryKey: course.reviewHistory.queryKey({ courseId }),
+                });
               }}
             >
               Submit for review
@@ -142,6 +186,113 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
         </AlertDialogContent>
       </AlertDialog>
       <StatusMessage message={isSuccess ? 'Submitted for review.' : null} />
+    </>
+  );
+}
+
+function WithdrawFromReviewDialog({
+  courseId,
+  open,
+  onOpenChange,
+  returnFocusTo,
+}: {
+  courseId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  // The button that opened the dialog. There is no trigger element, so Radix
+  // has nothing to return focus to.
+  returnFocusTo: RefObject<HTMLButtonElement | null>;
+}) {
+  // Set when the trigger is gone by the time the dialog closes: after a
+  // withdrawal, or after a refusal (an administrator decided first).
+  const triggerGone = useRef(false);
+  const { course } = useInstructorApi();
+  const queryClient = useQueryClient();
+  const {
+    mutateAsync: withdraw,
+    reset,
+    isPending,
+    isSuccess,
+    isError,
+    error,
+  } = useMutation(course.withdrawFromReview.mutationOptions());
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({
+      queryKey: course.view.queryKey({ courseId }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: course.reviewHistory.queryKey({ courseId }),
+    });
+  };
+
+  return (
+    <>
+      <AlertDialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          onOpenChange(nextOpen);
+          if (nextOpen) {
+            triggerGone.current = false;
+            reset();
+          }
+        }}
+      >
+        <AlertDialogContent
+          className="sm:max-w-md"
+          onCloseAutoFocus={(event) => {
+            // The trigger is replaced with the actions of the new state, which
+            // take focus instead of <body>.
+            if (triggerGone.current) {
+              event.preventDefault();
+              document.getElementById('course-actions')?.focus();
+            } else {
+              event.preventDefault();
+              returnFocusTo.current?.focus();
+            }
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Withdraw from review</AlertDialogTitle>
+            <AlertDialogDescription>
+              The administrators stop reviewing the course and it goes back to a
+              draft. You can submit it again when you are ready.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {isError && (
+            <ErrorAlert type="error" header="Couldn't withdraw the course">
+              {apiErrorMessage(error)}
+            </ErrorAlert>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <PendingButton
+              type="button"
+              pending={isPending}
+              pendingLabel="Withdrawing…"
+              onClick={async () => {
+                try {
+                  await withdraw({ courseId });
+                } catch {
+                  // Shown in the dialog, which stays open. A refusal means an
+                  // administrator decided first: show the outcome behind it.
+                  triggerGone.current = true;
+                  refresh();
+                  return;
+                }
+                triggerGone.current = true;
+                onOpenChange(false);
+                refresh();
+              }}
+            >
+              Withdraw from review
+            </PendingButton>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <StatusMessage message={isSuccess ? 'Withdrawn from review.' : null} />
     </>
   );
 }

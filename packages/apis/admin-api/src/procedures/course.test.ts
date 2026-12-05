@@ -5,10 +5,17 @@
 import { callerFor } from '@discava/common-server-utils/trpc-testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../init.js';
-import { approve, getCourse, listCourses, queueSummary } from './course.js';
+import {
+  approve,
+  getCourse,
+  listCourses,
+  queueSummary,
+  requestChanges,
+} from './course.js';
 
 const {
   approveCourse,
+  requestCourseChanges,
   courseGet,
   courseQueryByStatus,
   courseInstructorQueryPrimary,
@@ -20,6 +27,7 @@ const {
   byStatusWhere,
 } = vi.hoisted(() => ({
   approveCourse: vi.fn(),
+  requestCourseChanges: vi.fn(),
   courseGet: vi.fn(),
   courseQueryByStatus: vi.fn(),
   courseInstructorQueryPrimary: vi.fn(),
@@ -34,6 +42,7 @@ const {
 vi.mock('@discava/core-table', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@discava/core-table')>()),
   approveCourse,
+  requestCourseChanges,
   createCoreTableService: vi.fn(async () => ({
     entities: {
       course: { get: courseGet, query: { byStatus: courseQueryByStatus } },
@@ -52,6 +61,7 @@ const router = t.router({
   get: getCourse,
   queueSummary,
   approve,
+  requestChanges,
 });
 
 const callAs = (groups: string[] | null = ['admin'], sub = 'admin-1') =>
@@ -208,14 +218,14 @@ describe('course.list', () => {
       const result = await callAs().list({
         state,
         cursor: 'c1',
-        limit: 5,
+        limit: 1,
       });
 
       expect(courseQueryByStatus).toHaveBeenCalledWith({ status });
       expect(byStatusWhere).toHaveBeenCalledWith(filter);
       expect(go).toHaveBeenCalledWith({
         cursor: 'c1',
-        limit: 5,
+        limit: 1,
         order: 'desc',
       });
       expect(result.cursor).toBe('more');
@@ -224,6 +234,46 @@ describe('course.list', () => {
       expect(result.items[0]?.submittedAt).toBeUndefined();
     },
   );
+
+  it('fills the page when drafts waiting for review come first', async () => {
+    // DynamoDB's Limit counts items before the filter, so the first read can
+    // come back empty with a cursor while more drafts follow.
+    const go = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [], cursor: 'c1' })
+      .mockResolvedValueOnce({
+        data: [aStoredCourse({ courseId: ID_1 })],
+        cursor: 'c2',
+      })
+      .mockResolvedValueOnce({
+        data: [aStoredCourse({ courseId: ID_2 })],
+        cursor: 'c3',
+      });
+    courseQueryByStatus.mockReturnValue({ where: () => ({ go }) });
+
+    const result = await callAs().list({ state: 'draft', limit: 2 });
+
+    expect(go.mock.calls.map(([options]) => options)).toEqual([
+      { cursor: undefined, limit: 2, order: 'desc' },
+      { cursor: 'c1', limit: 2, order: 'desc' },
+      { cursor: 'c2', limit: 1, order: 'desc' },
+    ]);
+    expect(result.items.map(({ courseId }) => courseId)).toEqual([ID_1, ID_2]);
+    expect(result.cursor).toBe('c3');
+  });
+
+  it('ends the page at the end of the index', async () => {
+    const go = vi
+      .fn()
+      .mockResolvedValueOnce({ data: [], cursor: 'c1' })
+      .mockResolvedValueOnce({ data: [aStoredCourse()], cursor: null });
+    courseQueryByStatus.mockReturnValue({ where: () => ({ go }) });
+
+    const result = await callAs().list({ state: 'draft', limit: 5 });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.cursor).toBeNull();
+  });
 
   it('marks a taken-down course', async () => {
     byStatusPage([
@@ -541,6 +591,66 @@ describe('course.approve', () => {
   });
 });
 
+describe('course.requestChanges', () => {
+  beforeEach(() => {
+    userGet.mockReturnValue(
+      resolves({ userId: 'admin-1', givenName: 'Ada', familyName: 'Admin' }),
+    );
+    courseGet.mockReturnValue(resolves(aStoredCourse()));
+  });
+
+  it('sends the trimmed feedback as the calling admin and returns the course', async () => {
+    requestCourseChanges.mockResolvedValue({ outcome: 'ok', course: {} });
+
+    const result = await callAs().requestChanges({
+      courseId: ID_1,
+      feedback: '  Add a lesson on testing.  ',
+    });
+
+    expect(requestCourseChanges).toHaveBeenCalledWith(
+      expect.objectContaining({
+        courseId: ID_1,
+        message: 'Add a lesson on testing.',
+        actor: { id: 'admin-1', name: 'Ada Admin', role: 'admin' },
+      }),
+    );
+    expect(result.state).toBe('draft');
+    expect(result.courseId).toBe(ID_1);
+  });
+
+  it('requires feedback of 1 to 5,000 characters', async () => {
+    requestCourseChanges.mockResolvedValue({ outcome: 'ok', course: {} });
+    for (const feedback of ['', '   ', 'x'.repeat(5001)]) {
+      await expect(
+        callAs().requestChanges({ courseId: ID_1, feedback }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
+    expect(requestCourseChanges).not.toHaveBeenCalled();
+
+    await callAs().requestChanges({
+      courseId: ID_1,
+      feedback: 'x'.repeat(5000),
+    });
+    expect(requestCourseChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['not_found', 'NOT_FOUND', undefined],
+    ['teaches_course', 'FORBIDDEN', "You can't review a course you teach"],
+    ['wrong_state', 'CONFLICT', 'The course is no longer waiting for review'],
+    [
+      'already_decided',
+      'CONFLICT',
+      'The course is no longer waiting for review',
+    ],
+  ] as const)('refuses %s as %s', async (outcome, code, message) => {
+    requestCourseChanges.mockResolvedValue({ outcome });
+    await expect(
+      callAs().requestChanges({ courseId: ID_1, feedback: 'Fix it' }),
+    ).rejects.toMatchObject({ code, ...(message && { message }) });
+  });
+});
+
 describe('access', () => {
   it.each([
     ['an instructor who is not an admin', ['instructor']],
@@ -559,7 +669,11 @@ describe('access', () => {
     await expect(caller.approve({ courseId: ID_1 })).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
+    await expect(
+      caller.requestChanges({ courseId: ID_1, feedback: 'Fix it' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(approveCourse).not.toHaveBeenCalled();
+    expect(requestCourseChanges).not.toHaveBeenCalled();
   });
 
   it('refuses an anonymous caller', async () => {

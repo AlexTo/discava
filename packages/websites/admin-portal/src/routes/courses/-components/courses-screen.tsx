@@ -15,7 +15,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { formatPrice } from '@discava/common-web-utils/price';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAdminApi } from '../../../api';
 import { COURSE_STATES, type CourseState } from '../../-search';
 import { parseCourseRef } from './course-ref';
@@ -109,6 +109,16 @@ export function CoursesScreen() {
   );
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const queue = state === 'in_review';
+  // A page can come back empty with a cursor (the server filters after it
+  // reads), so keep reading until a course turns up or the pages run out.
+  const looking =
+    query.data !== undefined && items.length === 0 && query.hasNextPage;
+  const { fetchNextPage, isFetchingNextPage } = query;
+  useEffect(() => {
+    if (looking && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  }, [looking, isFetchingNextPage, fetchNextPage]);
 
   return (
     <div className="space-y-6">
@@ -120,7 +130,7 @@ export function CoursesScreen() {
         </p>
       </header>
 
-      <div className="flex flex-wrap items-end gap-6">
+      <div className="flex flex-wrap items-start gap-6">
         <div className="space-y-1">
           <Label htmlFor="course-state">Show</Label>
           <select
@@ -146,7 +156,9 @@ export function CoursesScreen() {
         </div>
       </div>
 
-      {query.isPending && <LoadingState label="Loading the courses…" />}
+      {(query.isPending || looking) && (
+        <LoadingState label="Loading the courses…" />
+      )}
       {query.isError && (
         <ErrorAlert
           type="error"
@@ -156,7 +168,7 @@ export function CoursesScreen() {
           {apiErrorMessage(query.error)}
         </ErrorAlert>
       )}
-      {query.data && items.length === 0 && (
+      {query.data && items.length === 0 && !looking && (
         <p className="text-sm text-muted-foreground">
           {queue
             ? 'No courses are waiting for review'
@@ -170,7 +182,7 @@ export function CoursesScreen() {
           aria-busy={query.isPlaceholderData || query.isFetchingNextPage}
           className="focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm max-sm:block">
             <caption className="sr-only">{STATE_LABELS[state]}</caption>
             <thead className="border-b text-muted-foreground max-sm:hidden">
               <tr>
@@ -190,13 +202,15 @@ export function CoursesScreen() {
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {items.map((course) => (
                 <tr
                   key={course.courseId}
                   className="border-b max-sm:block max-sm:py-3"
                 >
-                  <td className={`${cell} min-w-0 break-words font-medium`}>
+                  <td
+                    className={`${cell} min-w-0 font-medium [overflow-wrap:anywhere]`}
+                  >
                     <Link
                       to="/courses/$courseId"
                       params={{ courseId: course.courseId }}
@@ -205,7 +219,7 @@ export function CoursesScreen() {
                       {course.title}
                     </Link>
                   </td>
-                  <td className={`${cell} break-words`}>
+                  <td className={`${cell} [overflow-wrap:anywhere]`}>
                     <span className={label}>Instructors: </span>
                     {course.instructorNames.join(', ')}
                   </td>
@@ -240,7 +254,7 @@ export function CoursesScreen() {
           </table>
         </div>
       )}
-      {query.hasNextPage && (
+      {items.length > 0 && query.hasNextPage && (
         <PendingButton
           variant="outline"
           pending={query.isFetchingNextPage}

@@ -9,6 +9,7 @@ import { StatusMessage } from '@discava/common-shadcn/components/status-message'
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
+import { focusFirstInvalid } from '@discava/common-shadcn/lib/focus-first-invalid';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +20,11 @@ import { RichTextEditor } from '../rich-text-editor';
 
 const TITLE_MAX = 120;
 
+// The API's refusal of an id minted too long ago; the next submit mints anew.
+const isIdTooOld = (error: unknown) =>
+  error instanceof Error &&
+  error.message.includes('within the last 10 minutes');
+
 export interface EditableAnnouncement {
   announcementId: string;
   title: string;
@@ -28,8 +34,10 @@ export interface EditableAnnouncement {
 
 /**
  * Posts a new announcement, or with `announcement` edits one. The id of a new
- * post is minted when the form opens and kept across failed attempts, so a
- * retry (or a double click) is the same post; a successful post mints the next.
+ * post is minted when it is submitted and kept across failed attempts, so a
+ * retry (or a double click) is the same post; a successful post, or one the API
+ * refuses for the id's age, drops it so the next submit mints a new one. The API
+ * only takes ids under 10 minutes old, so the form can't mint one on mount.
  */
 export function AnnouncementForm({
   courseId,
@@ -44,12 +52,15 @@ export function AnnouncementForm({
 }) {
   const [title, setTitle] = useState(announcement?.title ?? '');
   const [body, setBody] = useState(announcement?.body);
-  const [announcementId, setAnnouncementId] = useState(() => uuidv7());
+  const announcementIdRef = useRef<string | null>(null);
   // Remounts the editor, which reads its value only once, after a post.
   const [editorKey, setEditorKey] = useState(0);
   const [conflict, setConflict] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Set by a submit with problems; the errors then follow what is typed.
+  const [attempted, setAttempted] = useState(false);
   const editing = Boolean(announcement);
 
   // Edit opens on its title field.
@@ -71,13 +82,21 @@ export function AnnouncementForm({
     title.trim() !== (announcement?.title ?? '') || body !== announcement?.body,
   );
 
-  const canSave = title.trim().length > 0 && Boolean(body);
+  const titleError =
+    attempted && title.trim().length === 0 ? 'Title is required' : undefined;
+  const bodyError =
+    attempted && !body ? 'Announcement text is required' : undefined;
 
   const refreshList = () =>
     queryClient.invalidateQueries(trpc.announcement.list.pathFilter());
 
   const handleSave = async () => {
-    if (!body || mutation.isPending) {
+    if (mutation.isPending) {
+      return;
+    }
+    if (title.trim().length === 0 || !body) {
+      setAttempted(true);
+      focusFirstInvalid(formRef.current);
       return;
     }
     setConflict(false);
@@ -91,22 +110,27 @@ export function AnnouncementForm({
           body,
         });
       } else {
+        announcementIdRef.current ??= uuidv7();
         await create.mutateAsync({
           courseId,
-          announcementId,
+          announcementId: announcementIdRef.current,
           title: title.trim(),
           body,
         });
         setTitle('');
+        setAttempted(false);
         setBody(undefined);
         setEditorKey((key) => key + 1);
-        setAnnouncementId(uuidv7());
+        announcementIdRef.current = null;
         create.reset();
         setStatus('Announcement posted');
         titleRef.current?.focus();
       }
     } catch (error) {
       const code = (error as { data?: { code?: string } }).data?.code;
+      if (code === 'BAD_REQUEST' && isIdTooOld(error)) {
+        announcementIdRef.current = null;
+      }
       setConflict(code === 'CONFLICT' && Boolean(announcement));
       return;
     }
@@ -118,6 +142,8 @@ export function AnnouncementForm({
 
   return (
     <form
+      ref={formRef}
+      noValidate
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -166,7 +192,17 @@ export function AnnouncementForm({
           value={title}
           maxLength={TITLE_MAX}
           onChange={(event) => setTitle(event.target.value)}
+          aria-invalid={Boolean(titleError)}
+          aria-describedby={titleError ? `${idPrefix}-title-error` : undefined}
         />
+        {titleError && (
+          <p
+            id={`${idPrefix}-title-error`}
+            className="text-xs text-destructive"
+          >
+            {titleError}
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -175,7 +211,14 @@ export function AnnouncementForm({
           value={body}
           onChange={setBody}
           ariaLabel="Announcement text"
+          invalid={Boolean(bodyError)}
+          describedBy={bodyError ? `${idPrefix}-body-error` : undefined}
         />
+        {bodyError && (
+          <p id={`${idPrefix}-body-error`} className="text-xs text-destructive">
+            {bodyError}
+          </p>
+        )}
         {!announcement && (
           <p className="text-xs text-muted-foreground">
             Posting notifies the students enrolled in this course.
@@ -193,7 +236,6 @@ export function AnnouncementForm({
         )}
         <PendingButton
           type="submit"
-          disabled={!canSave}
           pending={mutation.isPending}
           pendingLabel={announcement ? 'Saving…' : 'Posting…'}
         >

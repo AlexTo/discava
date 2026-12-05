@@ -230,6 +230,7 @@ export const publicSearchCourses = publicSearchProcedure
         };
       }),
       cursor: from + hits.length < total ? from + hits.length : null,
+      total,
       facets: facetsOf(
         (body.aggregations ?? {}) as Aggregations,
         input,

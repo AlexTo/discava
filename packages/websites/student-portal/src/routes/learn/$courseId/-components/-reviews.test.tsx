@@ -37,6 +37,26 @@ const render = (
   });
 
 describe('CourseReviews', () => {
+  it('reads the reviews of a reviewer through the signed-in reviewLanding procedures', async () => {
+    renderWithCoreApi(<CourseReviews courseId="course-1" reviewer />, {
+      signedIn: true,
+      handlers: {
+        'review.reviewLandingSummary': () => ({
+          count: 12,
+          average: 4.6,
+          stars,
+        }),
+        'review.reviewLandingList': () => ({
+          items: [review({ reviewerName: 'Cy P.' })],
+          cursor: null,
+        }),
+      },
+    });
+
+    expect(await screen.findByText('Cy P.')).toBeInTheDocument();
+    expect(await screen.findByText('4.6')).toBeInTheDocument();
+  });
+
   it('shows "No ratings yet" and no breakdown for an unrated course', async () => {
     render({
       'review.summary': () => ({

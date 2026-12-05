@@ -26,6 +26,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useAdminApi } from '../../../api';
 import { date, price, STATE_LABELS } from './courses-screen';
+import { RequestChangesDialog } from './request-changes-dialog';
 
 const EVENT_LABELS = {
   submitted: 'Submitted for review',
@@ -43,11 +44,13 @@ function ApproveDialog({
   courseId,
   open,
   onClose,
+  onCloseAutoFocus,
   onApproved,
 }: {
   courseId: string;
   open: boolean;
   onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
   onApproved: () => void;
 }) {
   const trpc = useAdminApi();
@@ -81,7 +84,10 @@ function ApproveDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className="sm:max-w-lg"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>Approve this course</DialogTitle>
           <DialogDescription>
@@ -120,6 +126,9 @@ export function CourseReviewScreen() {
   const query = useQuery(trpc.course.get.queryOptions({ courseId }));
   const course = query.data;
   const [approving, setApproving] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const requestChangesButton = useRef<HTMLButtonElement>(null);
   const [announcement, setAnnouncement] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -227,8 +236,20 @@ export function CourseReviewScreen() {
               </p>
             ) : course.state === 'in_review' ? (
               <div className="flex flex-wrap gap-2">
-                <Button type="button" onClick={() => setApproving(true)}>
+                <Button
+                  ref={approveButton}
+                  type="button"
+                  onClick={() => setApproving(true)}
+                >
                   Approve
+                </Button>
+                <Button
+                  ref={requestChangesButton}
+                  type="button"
+                  variant="outline"
+                  onClick={() => setRequesting(true)}
+                >
+                  Request changes
                 </Button>
               </div>
             ) : (
@@ -271,9 +292,34 @@ export function CourseReviewScreen() {
         courseId={courseId}
         open={approving}
         onClose={() => setApproving(false)}
+        onCloseAutoFocus={(event) => {
+          // Cancel and Escape leave the Approve button in place; after an
+          // approval it is gone and the heading takes focus instead.
+          if (approveButton.current) {
+            event.preventDefault();
+            approveButton.current.focus();
+          }
+        }}
         onApproved={() => {
           setAnnouncement('Course approved.');
           // The Approve button is gone, so focus goes to the page's heading.
+          requestAnimationFrame(() => heading.current?.focus());
+        }}
+      />
+      <RequestChangesDialog
+        courseId={courseId}
+        open={requesting}
+        onClose={() => setRequesting(false)}
+        onCloseAutoFocus={(event) => {
+          // Cancel and Escape leave the button in place; after the feedback
+          // is sent it is gone and the heading takes focus instead.
+          if (requestChangesButton.current) {
+            event.preventDefault();
+            requestChangesButton.current.focus();
+          }
+        }}
+        onSent={() => {
+          setAnnouncement('Changes requested.');
           requestAnimationFrame(() => heading.current?.focus());
         }}
       />

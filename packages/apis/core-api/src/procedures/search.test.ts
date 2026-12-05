@@ -102,6 +102,7 @@ describe('course.publicSearch', () => {
         },
       ],
       cursor: null,
+      total: 1,
       facets: noFacets,
     });
   });
@@ -247,6 +248,7 @@ describe('course.publicSearch', () => {
       size: 1,
     });
     expect(result.cursor).toBe(3);
+    expect(result.total).toBe(5);
   });
 
   it('browses without text', async () => {

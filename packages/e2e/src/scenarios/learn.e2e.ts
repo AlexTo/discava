@@ -26,6 +26,7 @@ import {
   expectCourseCompleted,
   lessonItem,
   lessonSteps,
+  markItemDone,
   openCourse,
   startFirstLesson,
 } from '../helpers/student-portal.js';
@@ -186,6 +187,57 @@ test('enrolling in a course with no lessons lands on the course home', async ({
   await expect(student.getByText("You're enrolled in")).toBeVisible();
   await expect(student.getByText('No lessons yet')).toBeVisible();
   await screenshot(student, 'landed-on-course-home');
+});
+
+// A lesson with no items has nothing to complete, so Continue skips it and the
+// course reads as done once the lessons with items are.
+test('Continue skips a lesson with no items, and the course completes without it', async ({
+  browser,
+}) => {
+  const course = uniqueName('E2E empty lesson course');
+  const instructor = await browser.newPage();
+  const student = await browser.newPage();
+
+  await instructor.goto(`${PORTALS.instructor}/my-courses`);
+  await signIn(instructor, newUser('Ivy', ['instructor']));
+  await createCourse(instructor, {
+    title: course,
+    summary: 'A course made by the end-to-end tests.',
+  });
+  await addModule(instructor, 'Module one');
+  await addLesson(instructor, 'First lesson');
+  await addTextItem(instructor, { title: 'First reading', body: 'First.' });
+  await addLesson(instructor, 'Empty lesson');
+  await addLesson(instructor, 'Last lesson');
+  await addTextItem(instructor, { title: 'Last reading', body: 'Last.' });
+  await publishCourse(instructor);
+
+  await openCourse(student, course);
+  await enrolAndLand(student, newUser('Sam', ['student']));
+  await expect(
+    student.getByRole('heading', { name: 'First lesson' }),
+  ).toBeVisible();
+  await markItemDone(student, 'First reading');
+
+  const courseId = /\/learn\/([0-9a-f-]+)\//.exec(student.url())?.[1];
+  await student.goto(`${PORTALS.student}/learn/${courseId}/home`);
+  await expect(student.getByText(/^Up next/)).toBeVisible();
+  await expect(
+    student.getByRole('heading', { name: 'Last lesson' }),
+  ).toBeVisible();
+  await screenshot(student, 'continue skips the empty lesson');
+
+  await student.getByRole('link', { name: 'Continue', exact: true }).click();
+  await expect(
+    student.getByRole('heading', { name: 'Last reading' }),
+  ).toBeVisible();
+  await markItemDone(student, 'Last reading');
+  await student.goto(`${PORTALS.student}/learn/${courseId}/home`);
+  await expectCourseCompleted(student);
+  await expect(
+    student.getByRole('link', { name: 'Review', exact: true }),
+  ).toBeVisible();
+  await screenshot(student, 'course completed with an empty lesson');
 });
 
 // The lesson is the wide column: at desktop width it is at least 1.8 times the

@@ -157,20 +157,83 @@ describe('parent restored while being permanently deleted', () => {
     expect(bestEffortDeleteContentItemVideos).not.toHaveBeenCalled();
   });
 
-  // Draft courses keep their unconditional hard delete: nothing there is
-  // ever archived, so there's no archive state to check.
-  it('a draft-course delete leaves the parent delete unconditional, but only lands while the course is still a draft', async () => {
+  // Every create under a parent claims its next order from the parent's
+  // lastChildOrder in its own transaction, so a delete that read the parent
+  // (and so its children) before such a create committed would miss the new
+  // child and orphan it. The draft-course delete lands only while that is
+  // unchanged, on the node and on each lesson deleted with it (#1446).
+  it('a draft-course delete lands only while the parent and its lessons have not claimed an order since they were read', async () => {
+    moduleGet.mockReturnValue(resolves({ ...module, lastChildOrder: 2 }));
+    lessonQueryPrimary.mockReturnValue(
+      resolves([
+        { ...lesson, lessonId: 'lesson-a', lastChildOrder: 3 },
+        { ...lesson, lessonId: 'lesson-b' },
+      ]),
+    );
     await callAs().deleteModule(moduleKey);
     expect(transactionWrites).toEqual([
-      { entity: 'module', op: 'delete', key: moduleKey },
+      {
+        entity: 'module',
+        op: 'delete',
+        key: moduleKey,
+        condition: 'lastChildOrder = 2',
+      },
+      {
+        entity: 'lesson',
+        op: 'delete',
+        key: { ...moduleKey, lessonId: 'lesson-a' },
+        condition: 'lastChildOrder = 3',
+      },
+      {
+        entity: 'lesson',
+        op: 'delete',
+        key: { ...moduleKey, lessonId: 'lesson-b' },
+        condition: 'not exists(lastChildOrder)',
+      },
       draftCourseCheck(moduleKey.courseId),
     ]);
 
+    lessonGet.mockReturnValue(resolves({ ...lesson, lastChildOrder: 1 }));
     await callAs().deleteLesson(lessonKey);
     expect(transactionWrites).toEqual([
-      { entity: 'lesson', op: 'delete', key: lessonKey },
+      {
+        entity: 'lesson',
+        op: 'delete',
+        key: lessonKey,
+        condition: 'lastChildOrder = 1',
+      },
       draftCourseCheck(lessonKey.courseId),
     ]);
+  });
+
+  it.each([
+    ['module', 'deleteModule', () => moduleKey],
+    ['lesson', 'deleteLesson', () => lessonKey],
+  ] as const)(
+    'a draft-course %s delete is refused when a child was created after its children were read',
+    async (_, procedure, key) => {
+      transactionGo.mockResolvedValue({
+        canceled: true,
+        data: [{ code: 'ConditionalCheckFailed' }, { code: 'None' }],
+      });
+
+      await expect(
+        callAs()[procedure](key() as typeof lessonKey),
+      ).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(bestEffortDeleteContentItemVideos).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a draft-course module delete is refused when a content item was created in one of its lessons after they were read', async () => {
+    lessonQueryPrimary.mockReturnValue(resolves([lesson]));
+    transactionGo.mockResolvedValue({
+      canceled: true,
+      data: [{ code: 'None' }, { code: 'ConditionalCheckFailed' }],
+    });
+
+    await expect(callAs().deleteModule(moduleKey)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
   });
 
   // Invariant: a delete that read the course as a draft can't destroy anything

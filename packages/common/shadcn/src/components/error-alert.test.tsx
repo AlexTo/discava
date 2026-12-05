@@ -2,7 +2,8 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ErrorAlert } from './error-alert';
 
@@ -63,5 +64,58 @@ describe('ErrorAlert', () => {
       </ErrorAlert>,
     );
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+  });
+
+  // Screens mount the alert only while their query is in error, so retrying
+  // removes the focused button and focus would fall to <body>.
+  it('moves focus to the page heading when Try again removes the alert', async () => {
+    const Screen = () => {
+      const [failed, setFailed] = React.useState(true);
+      return (
+        <div>
+          <h1>Courses</h1>
+          {failed && (
+            <ErrorAlert
+              type="error"
+              header="Couldn't load"
+              onRetry={() => setFailed(false)}
+            >
+              Details
+            </ErrorAlert>
+          )}
+        </div>
+      );
+    };
+    render(<Screen />);
+    const button = screen.getByRole('button', { name: 'Try again' });
+    button.focus();
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Courses' })).toHaveFocus(),
+    );
+  });
+
+  it('leaves focus alone when something else took it', async () => {
+    const Screen = () => {
+      const [failed, setFailed] = React.useState(true);
+      return (
+        <div>
+          <h1>Courses</h1>
+          {failed && (
+            <ErrorAlert header="Couldn't load" onRetry={() => setFailed(false)}>
+              Details
+            </ErrorAlert>
+          )}
+          {!failed && <input aria-label="Search" />}
+        </div>
+      );
+    };
+    render(<Screen />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    screen.getByLabelText('Search').focus();
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(screen.getByLabelText('Search')).toHaveFocus();
   });
 });

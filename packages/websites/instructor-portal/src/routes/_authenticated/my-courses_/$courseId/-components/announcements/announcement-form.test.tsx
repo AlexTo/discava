@@ -25,12 +25,13 @@ const typeAnnouncement = async (user: { type: Function }) => {
 };
 
 describe('AnnouncementForm', () => {
-  it('disables Post until there is a title and text, and counts the title', async () => {
+  it('keeps Post enabled, and counts the title', async () => {
     const { user } = renderWithInstructorApi(
       <AnnouncementForm courseId={COURSE_ID} />,
     );
-    const post = screen.getByRole('button', { name: 'Post announcement' });
-    expect(post).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Post announcement' }),
+    ).toBeEnabled();
     expect(
       screen.getByText(
         'Posting notifies the students enrolled in this course.',
@@ -39,9 +40,41 @@ describe('AnnouncementForm', () => {
 
     await user.type(screen.getByLabelText('Title'), 'Welcome');
     expect(screen.getByText('7/120')).toBeInTheDocument();
-    expect(post).toBeDisabled();
-    await user.type(screen.getByLabelText('Announcement text'), 'Hello');
-    expect(post).toBeEnabled();
+  });
+
+  it('on submit with no title focuses the title and ties the error to it', async () => {
+    const { calls, user } = renderWithInstructorApi(
+      <AnnouncementForm courseId={COURSE_ID} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Post announcement' }));
+
+    const title = screen.getByLabelText('Title');
+    expect(screen.getByText('Title is required')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Post announcement' }),
+    ).toBeEnabled();
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title).toBeInvalid();
+    expect(title).toHaveAccessibleDescription('Title is required');
+    expect(calls).toEqual([]);
+  });
+
+  it('on submit with a title but no text focuses the editor and ties the error to it', async () => {
+    const { calls, user } = renderWithInstructorApi(
+      <AnnouncementForm courseId={COURSE_ID} />,
+    );
+    await user.type(screen.getByLabelText('Title'), 'Welcome');
+    await user.click(screen.getByRole('button', { name: 'Post announcement' }));
+
+    const editor = screen.getByLabelText('Announcement text');
+    expect(
+      screen.getByText('Announcement text is required'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(editor).toHaveFocus());
+    expect(editor).toBeInvalid();
+    expect(editor).toHaveAccessibleDescription('Announcement text is required');
+    expect(screen.getByLabelText('Title')).not.toBeInvalid();
+    expect(calls).toEqual([]);
   });
 
   it('posts with a UUID v7, refreshes the list and starts a new post with a new id', async () => {
@@ -69,6 +102,62 @@ describe('AnnouncementForm', () => {
       courseId: COURSE_ID,
       title: 'Welcome',
     });
+  });
+
+  it('mints the id when posting, so a form open for over 10 minutes still posts with a fresh one', async () => {
+    // uuid v7 never goes backwards within a process, so the fake clock has to
+    // start ahead of the real one or an earlier test's id would outrun it.
+    const opened = Date.now() + 60 * 60_000;
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(opened) });
+    try {
+      const { calls, user } = renderWithInstructorApi(
+        <AnnouncementForm courseId={COURSE_ID} />,
+        { handlers: { 'announcement.create': () => posted } },
+      );
+      await typeAnnouncement(user);
+      const postedAt = opened + 11 * 60_000;
+      vi.setSystemTime(new Date(postedAt));
+      await user.click(
+        screen.getByRole('button', { name: 'Post announcement' }),
+      );
+      await waitFor(() => expect(calls).toHaveLength(1));
+
+      const id = (calls[0]?.input as { announcementId: string }).announcementId;
+      const minted = Number.parseInt(id.replace(/-/g, '').slice(0, 12), 16);
+      expect(minted).toBe(postedAt);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('mints a new id when the API refuses the old one for its age', async () => {
+    let attempt = 0;
+    const { calls, user } = renderWithInstructorApi(
+      <AnnouncementForm courseId={COURSE_ID} />,
+      {
+        handlers: {
+          'announcement.create': () => {
+            attempt += 1;
+            if (attempt === 1) {
+              throw new ApiError(
+                'BAD_REQUEST',
+                'announcementId must have been created within the last 10 minutes',
+              );
+            }
+            return posted;
+          },
+        },
+      },
+    );
+
+    await typeAnnouncement(user);
+    await user.click(screen.getByRole('button', { name: 'Post announcement' }));
+    await screen.findByText(/within the last 10 minutes/);
+    await user.click(screen.getByRole('button', { name: 'Post announcement' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(
+      (calls[1]?.input as { announcementId: string }).announcementId,
+    ).not.toBe((calls[0]?.input as { announcementId: string }).announcementId);
   });
 
   it('keeps Post focusable while posting', async () => {

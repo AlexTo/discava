@@ -315,6 +315,46 @@ test.describe('responses and removals on the course page', () => {
     await screenshot(page, 'the instructor response on the course page');
   });
 
+  test('an archived course serves its reviews to an administrator and its instructor, not to a visitor', async ({
+    browser,
+  }) => {
+    const { instructor, title, courseId } = await createReviewedCourse(
+      'E2E archived reviews',
+    );
+    await postReview(courseId, 5, 'Loved it.', 'Sam');
+    await instructor.instructor.course.archive.mutate({ courseId });
+
+    // The public procedures answer as for a course that doesn't exist.
+    const visitor = await apiUser('Ola', ['student']);
+    expect(await visitor.core.review.summary.query({ courseId })).toMatchObject(
+      { count: 0 },
+    );
+    expect(
+      (await visitor.core.review.list.query({ courseId })).items,
+    ).toHaveLength(0);
+
+    // Its instructor keeps the real tally.
+    expect(
+      await instructor.instructor.review.summary.query({ courseId }),
+    ).toMatchObject({ count: 1, average: 5 });
+
+    // An administrator reviewing the course still sees the review.
+    const adminPage = await (await browser.newContext()).newPage();
+    // The landing page is public, so sign in through a page that needs it.
+    await adminPage.goto(`${PORTALS.student}/learn/${courseId}/home`);
+    await signIn(adminPage, testUser('Carol'));
+    await adminPage.goto(`${PORTALS.student}/learn/${courseId}`);
+    await expect(
+      adminPage.getByRole('heading', { level: 1, name: title }),
+    ).toBeVisible();
+    await expect(adminPage.getByText('Loved it.')).toBeVisible();
+    await screenshot(
+      adminPage,
+      'an administrator reading the reviews of an archived course',
+    );
+    await adminPage.close();
+  });
+
   test('an admin removal drops the review everywhere and the author sees the notice', async ({
     page,
     browser,

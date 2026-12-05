@@ -5,7 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   ContentItemSchema,
+  CreateContentItemFileInputSchema,
+  CreateContentItemFileUploadUrlInputSchema,
   CreateContentItemQuizInputSchema,
+  UpdateContentItemFileInputSchema,
   UpdateContentItemVideoOutputSchema,
   UpdateVideoQuestionsInputSchema,
 } from './content-item.js';
@@ -150,6 +153,28 @@ describe('UpdateVideoQuestionsInputSchema', () => {
     expect(parse([videoQuestion(1, atSeconds)]).success).toBe(accepted);
   });
 
+  it.each([
+    'constructor',
+    'hasOwnProperty',
+    '__proto__',
+    'toString',
+    'a b',
+    '-q',
+  ])('refuses the question id %s', (questionId) => {
+    const question = { ...videoQuestion(1), questionId };
+    expect(parse([question], { q1: { correctOptionIds: ['a'] } }).success).toBe(
+      false,
+    );
+  });
+
+  it('refuses an option id naming an Object.prototype member', () => {
+    const question = videoQuestion(1);
+    question.options[0] = { optionId: 'constructor', text: 'Yes' };
+    expect(
+      parse([question], { q1: { correctOptionIds: ['constructor'] } }).success,
+    ).toBe(false);
+  });
+
   it('refuses a question with no key entry', () => {
     expect(parse([videoQuestion(1)], {}).success).toBe(false);
   });
@@ -220,5 +245,36 @@ describe('CreateContentItemQuizInputSchema reveal setting', () => {
       quizInput({ ...plain, revealAnswers: 'never' }),
     );
     expect(parsed.settings.revealAnswers).toBe('never');
+  });
+});
+
+describe('file item file names', () => {
+  const lesson = { courseId: 'c1', moduleId: 'm1', lessonId: 'l1' };
+
+  it('refuses a lone surrogate on upload URL, create and update', () => {
+    const fileName = '\ud800.pdf';
+    expect(
+      CreateContentItemFileUploadUrlInputSchema.safeParse({
+        ...lesson,
+        fileName,
+        fileSize: 4,
+      }).success,
+    ).toBe(false);
+    expect(
+      CreateContentItemFileInputSchema.safeParse({
+        ...lesson,
+        title: 'T',
+        objectKey: 'k',
+        fileName,
+      }).success,
+    ).toBe(false);
+    expect(
+      UpdateContentItemFileInputSchema.safeParse({
+        ...lesson,
+        contentItemId: 'i1',
+        objectKey: 'k',
+        fileName,
+      }).success,
+    ).toBe(false);
   });
 });

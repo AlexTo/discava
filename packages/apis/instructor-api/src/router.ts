@@ -102,7 +102,11 @@ import {
 } from './procedures/course-image.js';
 import { updateCourseLanding } from './procedures/course-landing.js';
 import * as coursePreview from './procedures/course-preview.js';
-import { submitCourseForReview } from './procedures/course-review.js';
+import {
+  courseReviewHistory,
+  submitCourseForReview,
+  withdrawCourseFromReview,
+} from './procedures/course-review.js';
 import {
   dismissReports,
   hide as hideDiscussionPost,
@@ -153,6 +157,7 @@ import {
   deleteReviewResponse,
   listReviews,
   respondToReview,
+  reviewSummary,
 } from './procedures/review.js';
 
 export const router = t.router;
@@ -192,6 +197,7 @@ export const appRouter = router({
   }),
   review: router({
     list: listReviews,
+    summary: reviewSummary,
     respond: respondToReview,
     deleteResponse: deleteReviewResponse,
   }),
@@ -201,6 +207,8 @@ export const appRouter = router({
     publish: publishCourse,
     restore: restoreCourse,
     submitForReview: submitCourseForReview,
+    withdrawFromReview: withdrawCourseFromReview,
+    reviewHistory: courseReviewHistory,
     setCertificates: setCourseCertificates,
     setCertificateCriteria: setCourseCertificateCriteria,
     setFirstLessonPrompt: setCourseFirstLessonPrompt,

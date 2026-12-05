@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { RouterProvider } from '@tanstack/react-router';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   ApiError,
@@ -59,7 +59,12 @@ describe('the course review screen', () => {
     await render();
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Physics' }),
+      // The file's first render is cold, and can pass findBy's 1s on a busy CI runner.
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Physics' },
+        { timeout: 5_000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Motion and forces.')).toBeInTheDocument();
     expect(screen.getByText('Ada L.', { selector: 'dd' })).toBeInTheDocument();
@@ -137,6 +142,27 @@ describe('the course review screen', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
+  it.each(['Cancel', 'Escape'])(
+    'returns focus to Approve when %s closes the dialog',
+    async (how) => {
+      const rendered = await render();
+      const approve = await screen.findByRole('button', { name: 'Approve' });
+
+      await rendered.user.click(approve);
+      const dialog = await screen.findByRole('dialog');
+      if (how === 'Cancel') {
+        await rendered.user.click(
+          within(dialog).getByRole('button', { name: 'Cancel' }),
+        );
+      } else {
+        await rendered.user.keyboard('{Escape}');
+      }
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(approve).toHaveFocus());
+    },
+  );
+
   it('offers no approval for a course that is not waiting', async () => {
     await render({
       'course.get': () => ({ ...course, state: 'published' }),
@@ -144,5 +170,162 @@ describe('the course review screen', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Physics' });
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
+  describe('Request changes', () => {
+    const open = async (rendered: Awaited<ReturnType<typeof render>>) => {
+      await rendered.user.click(
+        await screen.findByRole('button', { name: 'Request changes' }),
+      );
+      return screen.findByRole('dialog');
+    };
+
+    it('sends the trimmed feedback and shows the course as sent back', async () => {
+      const rendered = await render({
+        'course.requestChanges': () => ({ ...course, state: 'draft' }),
+      });
+      const dialog = await open(rendered);
+
+      await rendered.user.type(
+        within(dialog).getByLabelText('Feedback'),
+        '  Add a lesson.  ',
+      );
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Send feedback' }),
+      );
+
+      expect(await screen.findByText('Changes requested.')).toBeInTheDocument();
+      expect(
+        rendered.calls.find((c) => c.path === 'course.requestChanges')?.input,
+      ).toEqual({ courseId: ID, feedback: 'Add a lesson.' });
+      expect(
+        screen.queryByRole('button', { name: 'Request changes' }),
+      ).toBeNull();
+    });
+
+    it('focuses the field with its error when submitted empty, and sends nothing', async () => {
+      const rendered = await render();
+      const dialog = await open(rendered);
+
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Send feedback' }),
+      );
+
+      const field = within(dialog).getByLabelText('Feedback');
+      expect(field).toHaveFocus();
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(field).toHaveAccessibleDescription(
+        /Say what the instructors need to change/,
+      );
+      expect(rendered.calls.map((c) => c.path)).not.toContain(
+        'course.requestChanges',
+      );
+    });
+
+    it('counts the characters and ties the count to the field', async () => {
+      const rendered = await render();
+      const dialog = await open(rendered);
+      const field = within(dialog).getByLabelText('Feedback');
+
+      await rendered.user.type(field, 'Hello');
+
+      expect(field).toHaveAccessibleDescription('5 / 5,000 characters');
+    });
+
+    it('refuses feedback over 5,000 characters', async () => {
+      const rendered = await render();
+      const dialog = await open(rendered);
+      const field = within(dialog).getByLabelText('Feedback');
+
+      await rendered.user.click(field);
+      await rendered.user.paste('x'.repeat(5001));
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Send feedback' }),
+      );
+
+      expect(field).toHaveFocus();
+      expect(field).toHaveAccessibleDescription(
+        /Keep the feedback to 5,000 characters or fewer/,
+      );
+    });
+
+    it('asks before Escape discards typed text, and keeps it on Keep editing', async () => {
+      const rendered = await render();
+      const dialog = await open(rendered);
+      await rendered.user.type(
+        within(dialog).getByLabelText('Feedback'),
+        'Half written',
+      );
+
+      await rendered.user.keyboard('{Escape}');
+
+      const ask = await screen.findByRole('alertdialog');
+      expect(ask).toHaveTextContent('Discard unsaved changes?');
+      await rendered.user.click(
+        within(ask).getByRole('button', { name: 'Keep editing' }),
+      );
+      expect(
+        within(screen.getByRole('dialog')).getByLabelText('Feedback'),
+      ).toHaveValue('Half written');
+    });
+
+    it('closes without asking when nothing was typed, returning focus to the button', async () => {
+      const rendered = await render();
+      const trigger = await screen.findByRole('button', {
+        name: 'Request changes',
+      });
+      await rendered.user.click(trigger);
+      await screen.findByRole('dialog');
+
+      await rendered.user.keyboard('{Escape}');
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      await waitFor(() => expect(trigger).toHaveFocus());
+    });
+
+    it('shows a CONFLICT in the dialog, keeps the text and refreshes the course', async () => {
+      let gets = 0;
+      const rendered = await render({
+        'course.get': () => {
+          gets += 1;
+          return gets === 1 ? course : { ...course, state: 'draft' };
+        },
+        'course.requestChanges': () => {
+          throw new ApiError(
+            'CONFLICT',
+            'The course is no longer waiting for review',
+          );
+        },
+      });
+      const dialog = await open(rendered);
+      await rendered.user.type(
+        within(dialog).getByLabelText('Feedback'),
+        'Fix',
+      );
+
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Send feedback' }),
+      );
+
+      expect(
+        await within(dialog).findByText(
+          'The course is no longer waiting for review',
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Feedback')).toHaveValue('Fix');
+      expect(gets).toBe(2);
+    });
+
+    it('is not offered to an administrator who teaches the course', async () => {
+      await render({
+        'course.get': () => ({ ...course, teachesCourse: true }),
+      });
+
+      await screen.findByRole('heading', { level: 1, name: 'Physics' });
+      expect(
+        screen.queryByRole('button', { name: 'Request changes' }),
+      ).toBeNull();
+    });
   });
 });

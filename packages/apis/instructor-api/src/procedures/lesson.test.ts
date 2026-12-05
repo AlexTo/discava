@@ -19,6 +19,8 @@ const {
   lessonPatchSet,
   lessonDelete,
   contentItemQueryPrimary,
+  contentItemPatch,
+  contentItemPatchSet,
   contentItemDelete,
   contentItemDeleteWhere,
   transactionWrite,
@@ -29,6 +31,7 @@ const {
 } = await vi.hoisted(async () => ({
   lessonPatchSet: vi.fn(),
   contentItemDeleteWhere: vi.fn(),
+  contentItemPatchSet: vi.fn(),
   transactionGo: vi.fn(),
   bestEffortDeleteContentItemVideos: vi.fn(),
   bestEffortCancelTranscodeJobs: vi.fn(),
@@ -37,7 +40,7 @@ const {
     courseInstructor: ['get'],
     module: ['get'],
     lesson: ['query.primary', 'create', 'get', 'patch', 'delete'],
-    contentItem: ['query.primary', 'delete'],
+    contentItem: ['query.primary', 'patch', 'delete'],
     transaction: ['write'],
   }),
 }));
@@ -137,11 +140,14 @@ beforeEach(() => {
   });
   lessonPatch.mockReturnValue({ set: lessonPatchSet });
   lessonDelete.mockImplementation((attrs) => ({
+    where: () => ({ commit: () => ({ item: null, attrs }) }),
     commit: () => ({ item: null, attrs }),
   }));
   contentItemQueryPrimary.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: [] }),
   });
+  contentItemPatchSet.mockReturnValue({ commit: () => ({}) });
+  contentItemPatch.mockReturnValue({ set: contentItemPatchSet });
   contentItemDeleteWhere.mockImplementation(() => ({
     commit: () => ({ item: null }),
   }));
@@ -168,7 +174,7 @@ beforeEach(() => {
         patch: lessonPatch,
         delete: lessonDelete,
       },
-      contentItem: { delete: contentItemDelete },
+      contentItem: { patch: contentItemPatch, delete: contentItemDelete },
     });
     return { go: transactionGo };
   });
@@ -365,6 +371,61 @@ describe('updateLesson', () => {
       title: 'Updated title',
       description: 'Updated description',
     });
+  });
+
+  // An assignment's title is its lesson's; the item keeps a copy that
+  // analytics and the course view read, so a rename writes both (#1447).
+  describe.each(['quiz', 'assignment'] as const)('a %s assignment', (type) => {
+    const assignmentLesson = { ...lesson, kind: 'assignment' as const };
+    const item = { ...contentItem, type };
+
+    beforeEach(() => {
+      lessonGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: assignmentLesson }),
+      });
+      contentItemQueryPrimary.mockReturnValue({
+        go: vi.fn().mockResolvedValue({ data: [item] }),
+      });
+    });
+
+    it("renames the item with the lesson's title", async () => {
+      await callAs().updateLesson({
+        courseId: COURSE_ID,
+        moduleId: MODULE_ID,
+        lessonId: lesson.lessonId,
+        title: 'Renamed',
+      });
+
+      expect(contentItemPatch).toHaveBeenCalledWith({
+        courseId: COURSE_ID,
+        moduleId: MODULE_ID,
+        lessonId: lesson.lessonId,
+        contentItemId: item.contentItemId,
+      });
+      expect(contentItemPatchSet).toHaveBeenCalledWith({ title: 'Renamed' });
+    });
+
+    it('leaves the item alone when only the description changes', async () => {
+      await callAs().updateLesson({
+        courseId: COURSE_ID,
+        moduleId: MODULE_ID,
+        lessonId: lesson.lessonId,
+        description: 'New description',
+      });
+
+      expect(contentItemPatch).not.toHaveBeenCalled();
+    });
+  });
+
+  it("doesn't touch content items when an ordinary lesson is renamed", async () => {
+    await callAs().updateLesson({
+      courseId: COURSE_ID,
+      moduleId: MODULE_ID,
+      lessonId: lesson.lessonId,
+      title: 'Renamed',
+    });
+
+    expect(contentItemPatch).not.toHaveBeenCalled();
   });
 
   // The transaction returns no attributes, so the lesson is read back.

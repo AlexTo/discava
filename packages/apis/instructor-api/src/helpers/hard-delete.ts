@@ -15,6 +15,7 @@ import {
   MAX_TRANSACTION_ITEMS,
   type TransactionEntities,
   type TransactionItems,
+  unclaimedSince,
 } from './ancestor-writes.js';
 import { courseNoLongerDraft, draftCourseCheck } from './curriculum-guards.js';
 import {
@@ -27,17 +28,26 @@ import {
   type IDeletableVideoContentItem,
 } from './s3-client.js';
 
+// A parent's lastChildOrder as it was read; undefined until it has had a child.
+export interface ChildOrder {
+  lastChildOrder?: number | undefined;
+}
+
 export interface IHardDeleteCurriculumNodeOptions {
   courseId: string;
   moduleId: string;
   // The node's delete (a module's or a lesson's), conditioned on
-  // `checkedArchivedAt` when that's given. It is the transaction's first item.
+  // `checkedArchivedAt` when that's given, and on `checkedChildOrder` (the
+  // node's lastChildOrder as read with its children) when that's given. It is
+  // the transaction's first item.
   deleteNode: (
     entities: TransactionEntities,
     checkedArchivedAt: string | undefined,
+    checkedChildOrder: ChildOrder | undefined,
   ) => TransactionItems[number];
   // The lessons deleted along with the node (a module's); none for a lesson.
-  lessons?: { lessonId: string }[];
+  // Each one's lastChildOrder is checked too in a draft course.
+  lessons?: { lessonId: string; lastChildOrder?: number }[];
   contentItems: (ICancelableVideoContentItem &
     IDeletableVideoContentItem & { updatedAt: string; type: string })[];
   // The archivedAt the caller checked: the node delete is then conditioned on
@@ -47,6 +57,12 @@ export interface IHardDeleteCurriculumNodeOptions {
   // Set for a delete in a draft course: the delete lands only while the course
   // is still a draft.
   draftCourseId?: string;
+  // The node's lastChildOrder as read before its children. Every create under
+  // a node claims its next order in the same transaction, so a create that
+  // committed after the children were read moves it and cancels the delete,
+  // rather than leaving the new child without a parent. Given for a delete in
+  // a draft course, where there's no archivedAt to check.
+  checkedChildOrder?: ChildOrder;
   messages: {
     tooMany: string;
     restoredOrChanged: string;
@@ -71,6 +87,7 @@ export const hardDeleteCurriculumNode = async (
     contentItems,
     checkedArchivedAt,
     draftCourseId,
+    checkedChildOrder,
     messages,
   }: IHardDeleteCurriculumNodeOptions,
 ) => {
@@ -102,10 +119,21 @@ export const hardDeleteCurriculumNode = async (
   //   clock), and student data must never be deleted.
   const { canceled, data: transactionResults } = await coreTable.transaction
     .write((entities) => [
-      deleteNode(entities, checkedArchivedAt),
-      ...lessons.map(({ lessonId }) =>
-        entities.lesson.delete({ courseId, moduleId, lessonId }).commit(),
-      ),
+      deleteNode(entities, checkedArchivedAt, checkedChildOrder),
+      ...lessons.map(({ lessonId, lastChildOrder }) => {
+        const lessonDelete = entities.lesson.delete({
+          courseId,
+          moduleId,
+          lessonId,
+        });
+        return (
+          checkedChildOrder === undefined
+            ? lessonDelete
+            : lessonDelete.where((attr, op) =>
+                unclaimedSince(op, attr.lastChildOrder, { lastChildOrder }),
+              )
+        ).commit();
+      }),
       ...contentItems.map((item) =>
         entities.contentItem
           .delete({

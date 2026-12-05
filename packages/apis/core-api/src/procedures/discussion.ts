@@ -399,6 +399,13 @@ export const vote = courseProcedure
       ) {
         throw notFound();
       }
+      // A reply is not shown while its question is not. Taking back a vote
+      // stays refused the same way once the question is hidden or deleted.
+      if (kind === 'reply') {
+        shownPost(
+          await getPost(coreTable, ref, 'question', threadId, threadId),
+        );
+      }
       if (post.authorId === user.sub) {
         throw new TRPCError({
           code: 'FORBIDDEN',
@@ -507,15 +514,15 @@ export const report = courseProcedure
     return writeWithRetry(coreTable, async () => {
       const access = await requireDiscussionAccess(coreTable, user, ref);
       assertOpen(access);
+      const kind = kindOf(threadId, postId);
       const post = shownPost(
-        await getPost(
-          coreTable,
-          ref,
-          kindOf(threadId, postId),
-          threadId,
-          postId,
-        ),
+        await getPost(coreTable, ref, kind, threadId, postId),
       );
+      if (kind === 'reply') {
+        shownPost(
+          await getPost(coreTable, ref, 'question', threadId, threadId),
+        );
+      }
       if (post.authorId === user.sub) {
         throw new TRPCError({
           code: 'FORBIDDEN',

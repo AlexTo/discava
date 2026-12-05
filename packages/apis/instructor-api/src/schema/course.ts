@@ -2,8 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { LANGUAGES, LEVELS } from '@discava/core-table';
+
 import { entityId } from '@discava/common-server-utils/entity-id';
+import { LANGUAGES, LEVELS } from '@discava/core-table';
 import { z } from 'zod';
 import { ContentItemSchema } from './content-item.js';
 import { CoursePreviewSummarySchema } from './course-preview.js';
@@ -228,6 +229,44 @@ export type ISubmitCourseForReviewInput = z.output<
   typeof SubmitCourseForReviewInputSchema
 >;
 
+export const WithdrawCourseFromReviewInputSchema = z.object({
+  courseId: entityId().max(128),
+});
+
+export type IWithdrawCourseFromReviewInput = z.output<
+  typeof WithdrawCourseFromReviewInputSchema
+>;
+
+export const CourseReviewHistoryInputSchema = z.object({
+  courseId: entityId().max(128),
+});
+
+export const CourseReviewEventSchema = z.object({
+  eventId: z.string(),
+  type: z.enum([
+    'submitted',
+    'withdrawn',
+    'approved',
+    'changes_requested',
+    'taken_down',
+    'restored',
+    'published',
+  ]),
+  occurredAt: z.string(),
+  actorName: z.string(),
+  actorRole: z.enum(['instructor', 'admin', 'system']),
+  message: z.string().optional(),
+});
+
+export const CourseReviewHistoryOutputSchema = z.object({
+  // Newest first.
+  history: z.array(CourseReviewEventSchema),
+});
+
+export type ICourseReviewHistoryOutput = z.output<
+  typeof CourseReviewHistoryOutputSchema
+>;
+
 export const ViewCourseInputSchema = z.object({
   courseId: entityId().max(128),
 });
@@ -262,6 +301,8 @@ export const ViewCourseOutputSchema = CourseSchema.extend({
 export type IViewCourseOutput = z.output<typeof ViewCourseOutputSchema>;
 
 export const SubmitCourseForReviewOutputSchema = ViewCourseOutputSchema;
+
+export const WithdrawCourseFromReviewOutputSchema = ViewCourseOutputSchema;
 
 export type ISubmitCourseForReviewOutput = z.output<
   typeof SubmitCourseForReviewOutputSchema

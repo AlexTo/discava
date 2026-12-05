@@ -9,10 +9,12 @@ import {
   deleteReviewResponse,
   listReviews,
   respondToReview,
+  reviewSummary,
 } from './review.js';
 
 const {
   courseInstructorGet,
+  courseRatingGet,
   reviewGet,
   reviewQueryByCourse,
   userGet,
@@ -26,6 +28,7 @@ const {
   ...(await import('@discava/common-server-utils/trpc-testing')).mockCoreTable({
     courseInstructor: ['get'],
     review: ['get', 'query.byCourse'],
+    courseRating: ['get'],
     user: ['get'],
     transaction: ['write'],
   }),
@@ -37,6 +40,7 @@ vi.mock('@discava/core-table', async (importActual) =>
 
 const router = t.router({
   list: listReviews,
+  summary: reviewSummary,
   respond: respondToReview,
   deleteResponse: deleteReviewResponse,
 });
@@ -106,6 +110,10 @@ const clearInput = { courseId: 'course-1', reviewerId: 'student-1' };
 
 describe.each([
   ['list', (c: ReturnType<typeof callAs>) => c.list({ courseId: 'course-1' })],
+  [
+    'summary',
+    (c: ReturnType<typeof callAs>) => c.summary({ courseId: 'course-1' }),
+  ],
   ['respond', (c: ReturnType<typeof callAs>) => c.respond(respondInput)],
   [
     'deleteResponse',
@@ -131,6 +139,32 @@ describe.each([
       instructorId: INSTRUCTOR_SUB,
     });
     expect(transactionWrite).not.toHaveBeenCalled();
+  });
+});
+
+describe('summary', () => {
+  it("gives the course's instructors the real tally, whatever the course's state", async () => {
+    courseInstructorGet.mockReturnValue(resolves({ courseId: 'course-1' }));
+    courseRatingGet.mockReturnValue(
+      resolves({ courseId: 'course-1', stars5: 2, stars4: 1 }),
+    );
+
+    expect(await callAs().summary({ courseId: 'course-1' })).toEqual({
+      count: 3,
+      average: 4.7,
+      stars: { 1: 0, 2: 0, 3: 0, 4: 1, 5: 2 },
+    });
+    expect(courseRatingGet).toHaveBeenCalledWith({ courseId: 'course-1' });
+  });
+
+  it('is empty for a course with no tally', async () => {
+    courseInstructorGet.mockReturnValue(resolves({ courseId: 'course-1' }));
+    courseRatingGet.mockReturnValue(resolves(null));
+
+    expect(await callAs().summary({ courseId: 'course-1' })).toEqual({
+      count: 0,
+      stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    });
   });
 });
 

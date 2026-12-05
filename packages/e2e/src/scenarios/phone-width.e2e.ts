@@ -298,6 +298,19 @@ test('search results come first on a phone, with the filters collapsed', async (
     await screenshot(page, 'course catalogue at phone width');
   });
 
+  await test.step('the not-found page and its links fit a phone', async () => {
+    await page.goto(`${PORTALS.student}/no-such-page`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(
+      page.getByRole('link', { name: 'Go to the home page' }),
+    );
+    await expectOnScreen(page.getByRole('link', { name: 'Search courses' }));
+    await screenshot(page, 'page not found at phone width');
+  });
+
   await test.step('the category chips on /courses stay in one scrolling row', async () => {
     await page.goto(`${PORTALS.student}/courses`);
     const chips = page
@@ -1255,6 +1268,33 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
     await screenshot(page, 'admin payments at phone width');
   });
 
+  await test.step('the Request changes dialog fits, with 5,000 characters and a 70-character word', async () => {
+    const teacher = await apiUser('Ines', ['instructor']);
+    const waiting = await createDraftCourseViaApi(
+      teacher,
+      `${uniqueName('E2E phone review')} ${word('w', 70)}`,
+    );
+    await teacher.instructor.course.submitForReview.mutate({
+      courseId: waiting.courseId,
+    });
+    await page.goto(`${PORTALS.admin}/courses/${waiting.courseId}`);
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(page.getByRole('button', { name: 'Approve' }));
+    await expectOnScreen(page.getByRole('button', { name: 'Request changes' }));
+    await page.getByRole('button', { name: 'Request changes' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Request changes' });
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByLabel('Feedback')
+      .fill(`${word('f', 70)} ${'x'.repeat(4929)}`);
+    await expect(dialog).toContainText('5,000 / 5,000 characters');
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Send feedback' }));
+    await screenshot(page, 'admin request changes dialog at phone width');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   // Nothing is saved: the brand is shared by every scenario.
   await test.step('Branding’s name switch is at least 24px, and its text toggles it', async () => {
     await page.goto(`${PORTALS.admin}/settings/branding`);
@@ -1724,6 +1764,27 @@ test('the admin course review screens and the reviewer banner fit a phone', asyn
     );
     await screenshot(page, 'approve dialog at phone width');
     await page.keyboard.press('Escape');
+    await expect(approve).toBeFocused();
+  });
+
+  await test.step('every state of the list fits, with no Show more under an empty one', async () => {
+    for (const state of ['published', 'archived', 'taken_down']) {
+      await page.goto(`${PORTALS.admin}/courses?state=${state}`);
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Courses' }),
+      ).toBeVisible();
+      await expect(page.getByText('Loading the courses…')).toBeHidden();
+      await expectNoSidewaysScroll(page);
+      if ((await page.getByRole('link').filter({ hasText: /./ }).count()) > 0) {
+        const empty = page.getByText(/^No .* courses\.$/);
+        if (await empty.isVisible()) {
+          await expect(
+            page.getByRole('button', { name: 'Show more' }),
+          ).toBeHidden();
+        }
+      }
+    }
+    await screenshot(page, 'admin course list taken down at phone width');
   });
 
   await test.step('the reviewer banner fits the lesson', async () => {
@@ -1737,4 +1798,23 @@ test('the admin course review screens and the reviewer banner fit a phone', asyn
     await expectNoSidewaysScroll(page);
     await screenshot(page, 'reviewer banner at phone width');
   });
+});
+
+test('a draft course header fits a phone with a long title and Submit for review', async ({
+  page,
+}) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const title = `${uniqueName('E2E phone draft')} ${'d'.repeat(70)}`.slice(-90);
+  const { courseId } = await createDraftCourseViaApi(
+    await apiUserFor(ivy),
+    title,
+  );
+
+  await page.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
+  await signIn(page, ivy);
+  const submit = page.getByRole('button', { name: 'Submit for review' });
+  await expect(submit).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectOnScreen(submit);
+  await screenshot(page, 'draft course header at phone width');
 });

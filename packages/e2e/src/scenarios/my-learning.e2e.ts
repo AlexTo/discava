@@ -175,7 +175,17 @@ test('a learner’s card follows the instructor’s changes to the course', asyn
       title: 'Delta lesson',
     });
     lessons.Delta = lessonId;
+    // A lesson with no items is never next, so Delta needs one.
+    const { contentItemId } = await api.contentItem.createText.mutate({
+      ...lessonKey('Delta'),
+      title: 'Delta reading',
+      body: textBody('Delta'),
+    });
     await api.lesson.publish.mutate(lessonKey('Delta'));
+    await api.contentItem.publish.mutate({
+      ...lessonKey('Delta'),
+      contentItemId,
+    });
     await api.lesson.reorder.mutate({
       courseId,
       moduleId,

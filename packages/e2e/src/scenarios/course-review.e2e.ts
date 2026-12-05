@@ -146,3 +146,119 @@ test('an administrator reviews a submitted course as a learner, then approves it
     await screenshot(student, 'student enrolled in the approved course');
   });
 });
+
+// Review is a conversation: the administrator sends the course back with
+// feedback, the instructor reads it in the editor, submits again, and the
+// administrator sees both submissions and the feedback in the history. An
+// instructor can also take a waiting course back.
+test('an administrator requests changes, the instructor resubmits, and another course is withdrawn', async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E changes course');
+  const withdrawnTitle = uniqueName('E2E withdrawn course');
+  const feedback = 'Add a lesson on testing.\nThe price looks too high.';
+  const ivy = newUser('Ivy', ['instructor']);
+  const hana = newUser('Hana', ['admin']);
+  const instructorApi = await apiUserFor(ivy);
+  const { courseId } = await createDraftCourseViaApi(instructorApi, title);
+  const other = await createDraftCourseViaApi(instructorApi, withdrawnTitle);
+  await instructorApi.instructor.course.submitForReview.mutate({
+    courseId: other.courseId,
+  });
+
+  const instructor = await browser.newPage();
+  const admin = await browser.newPage();
+
+  await test.step('the instructor submits the course', async () => {
+    await instructor.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
+    await signIn(instructor, ivy);
+    await submitCourseForReview(instructor);
+  });
+
+  await test.step('the administrator requests changes', async () => {
+    await admin.goto(`${PORTALS.admin}/courses/${courseId}`);
+    await signIn(admin, hana);
+    await admin.getByRole('button', { name: 'Request changes' }).click();
+    const dialog = admin.getByRole('dialog', { name: 'Request changes' });
+    await dialog.getByRole('button', { name: 'Send feedback' }).click();
+    await expect(dialog.getByLabel('Feedback')).toBeFocused();
+    await screenshot(admin, 'request changes without feedback');
+    await dialog.getByLabel('Feedback').fill(feedback);
+    await screenshot(admin, 'request changes dialog with feedback');
+    await dialog.getByRole('button', { name: 'Send feedback' }).click();
+    await expect(admin.getByText('Changes requested.')).toBeAttached();
+    await expect(
+      admin.getByText('Draft', { exact: true }).first(),
+    ).toBeVisible();
+    await screenshot(admin, 'course sent back to draft');
+  });
+
+  await test.step('the instructor sees the feedback and a notification', async () => {
+    await instructor.reload();
+    const banner = instructor.getByTestId('course-review-banner');
+    await expect(banner).toContainText('Changes requested by');
+    await expect(banner).toContainText('Add a lesson on testing.');
+    await expect(banner).toContainText('The price looks too high.');
+    await screenshot(instructor, 'editor with the requested changes');
+
+    // At phone width the title wraps instead of clipping, so the date shows.
+    const viewport = instructor.viewportSize();
+    await instructor.setViewportSize({ width: 375, height: 800 });
+    await expect(banner).toContainText(
+      /Changes requested by .+ on \w+ \d+, \d{4}/,
+    );
+    await screenshot(instructor, 'requested changes banner at phone width');
+    if (viewport) await instructor.setViewportSize(viewport);
+
+    const { items } = await instructorApi.core.notification.list.query({});
+    expect(
+      items.filter((item) => item.type === 'course_review.changes_requested'),
+    ).toHaveLength(1);
+  });
+
+  await test.step('the instructor submits it again, and the banner goes', async () => {
+    await submitCourseForReview(instructor);
+    await expect(instructor.getByTestId('course-review-banner')).toHaveCount(0);
+    await expect(
+      instructor.getByRole('heading', { name: 'Review history' }),
+    ).toBeVisible();
+    await screenshot(instructor, 'resubmitted course with its review history');
+  });
+
+  await test.step('the administrator sees both submissions and the feedback', async () => {
+    await admin.reload();
+    const history = admin.getByRole('list', { name: 'History' });
+    await expect(history.getByText(/Submitted for review/)).toHaveCount(2);
+    await expect(history.getByText(/Changes requested/)).toHaveCount(1);
+    await expect(history).toContainText('The price looks too high.');
+    await screenshot(admin, 'history with both submissions and the feedback');
+  });
+
+  await test.step('the instructor withdraws a second course from review', async () => {
+    await instructor.goto(`${PORTALS.instructor}/my-courses/${other.courseId}`);
+    await expect(
+      instructor.getByText(/Waiting for review since/),
+    ).toBeVisible();
+    await instructor
+      .getByRole('button', { name: 'Withdraw from review' })
+      .click();
+    await screenshot(instructor, 'withdraw from review confirmation');
+    await instructor
+      .getByRole('alertdialog', { name: 'Withdraw from review' })
+      .getByRole('button', { name: 'Withdraw from review' })
+      .click();
+    await expect(
+      instructor.getByRole('button', { name: 'Submit for review' }),
+    ).toBeVisible();
+    await expect(instructor.locator('#course-actions')).toBeFocused();
+    await screenshot(instructor, 'course withdrawn from review');
+
+    const history = await instructorApi.instructor.course.reviewHistory.query({
+      courseId: other.courseId,
+    });
+    expect(history.history.map(({ type }) => type)).toEqual([
+      'withdrawn',
+      'submitted',
+    ]);
+  });
+});

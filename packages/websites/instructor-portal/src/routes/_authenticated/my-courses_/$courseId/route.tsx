@@ -49,6 +49,8 @@ import { CourseFirstLessonPromptForm } from './-components/course/course-first-l
 import { CourseImage } from './-components/course/course-image';
 import { CourseModules } from './-components/course/course-modules';
 import { CoursePriceForm } from './-components/course/course-price-form';
+import { CourseReviewBanner } from './-components/course/course-review-banner';
+import { CourseReviewHistory } from './-components/course/course-review-history';
 import { CourseStatusActions } from './-components/course/course-status-actions';
 import { LandingPageCard } from './-components/course/landing-page-card';
 import { LandingPageChecklist } from './-components/course/landing-page-checklist';
@@ -184,7 +186,7 @@ function RouteComponent() {
                   readOnly={readOnly}
                 />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-48">
                 <Badge className={courseStatusStyles[status]}>{status}</Badge>
                 <h1
                   tabIndex={-1}
@@ -198,11 +200,13 @@ function RouteComponent() {
                   </p>
                 )}
               </div>
-              <CourseStatusActions
-                courseId={course.courseId}
-                title={course.title}
-                review={course.review}
-              />
+              <div className="max-sm:basis-full">
+                <CourseStatusActions
+                  courseId={course.courseId}
+                  title={course.title}
+                  review={course.review}
+                />
+              </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-sm text-muted-foreground">
               <span className="flex items-center gap-2">
@@ -235,6 +239,11 @@ function RouteComponent() {
             </div>
           </Card>
         </section>
+
+        <CourseReviewBanner
+          state={course.review.state}
+          latestDecision={course.review.latestDecision}
+        />
 
         <SectionLinks
           ready={!loading}
@@ -524,6 +533,8 @@ function RouteComponent() {
             draft={draft}
           />
         </section>
+
+        <CourseReviewHistory courseId={course.courseId} />
 
         <ArchivedSection
           courseId={course.courseId}

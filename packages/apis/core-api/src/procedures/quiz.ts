@@ -17,6 +17,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { v7 as uuidv7 } from 'uuid';
 import { requireLearnerOrReviewer } from '../helpers/course-access.js';
+import { ownValue } from '../helpers/own-property.js';
 import { courseProcedure } from '../init.js';
 import {
   type IQuizAnswerKey,
@@ -199,8 +200,11 @@ export const gradeAttempt = (
 ) => {
   const correctQuestionIds = questions
     .filter(({ questionId }) => {
-      const selected = answers[questionId] ?? [];
-      const correct = new Set(answerKey[questionId]?.correctOptionIds ?? []);
+      const selected = ownValue(answers, questionId, []);
+      const correct = new Set(
+        ownValue(answerKey, questionId, { correctOptionIds: [] })
+          .correctOptionIds,
+      );
       return (
         selected.length === correct.size &&
         selected.every((optionId) => correct.has(optionId))

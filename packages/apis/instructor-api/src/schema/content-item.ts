@@ -3,11 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { LESSON_FILE_MAX_BYTES } from '@discava/common-server-utils/lesson-files';
+import { entityId } from '@discava/common-server-utils/entity-id';
+import {
+  LESSON_FILE_MAX_BYTES,
+  LessonFileNameSchema,
+} from '@discava/common-server-utils/lesson-files';
 import { isValidTiptapDocument } from '@discava/common-tiptap';
 import { isCaptionLanguage } from '@discava/common-web-utils/caption-languages';
 import { reportedCaptionsStatus } from '@discava/core-table';
-import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import {
   MAX_VIDEO_QUESTIONS,
@@ -558,13 +561,11 @@ export type IReorderContentItemsOutput = z.output<
   typeof ReorderContentItemsOutputSchema
 >;
 
-const FileNameSchema = z.string().trim().min(1).max(255);
-
 export const CreateContentItemFileUploadUrlInputSchema = z.object({
   courseId: entityId().max(128),
   moduleId: entityId().max(128),
   lessonId: entityId().max(128),
-  fileName: FileNameSchema,
+  fileName: LessonFileNameSchema,
   // Signed into the upload URL, so the upload has to be exactly this size.
   fileSize: z.number().int().positive().max(LESSON_FILE_MAX_BYTES),
   // Set when replacing an existing file item's file.
@@ -595,7 +596,7 @@ export const CreateContentItemFileInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(2000).optional(),
   objectKey: z.string(),
-  fileName: FileNameSchema,
+  fileName: LessonFileNameSchema,
 });
 
 export type ICreateContentItemFileInput = z.output<
@@ -618,7 +619,7 @@ export const UpdateContentItemFileInputSchema = z
     description: z.string().max(2000).optional(),
     // A new file, uploaded with createFileUploadUrl; both or neither.
     objectKey: z.string().optional(),
-    fileName: FileNameSchema.optional(),
+    fileName: LessonFileNameSchema.optional(),
   })
   .refine(
     ({ objectKey, fileName }) =>
