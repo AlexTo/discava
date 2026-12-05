@@ -36,6 +36,22 @@ export class ApiError extends Error {
   }
 }
 
+// `handler`, but refusing a `postId` minted over 10 minutes before the (fake)
+// clock's now, with the message core-api gives.
+export const refuseOldPostId =
+  (handler: Handler): Handler =>
+  (input) => {
+    const { postId } = input as { postId: string };
+    const minted = Number.parseInt(postId.replace(/-/g, '').slice(0, 12), 16);
+    if (Date.now() - minted > 10 * 60_000) {
+      throw new ApiError(
+        'BAD_REQUEST',
+        'postId must have been created within the last 10 minutes',
+      );
+    }
+    return handler(input);
+  };
+
 const HTTP_STATUS: Record<string, number> = {
   BAD_REQUEST: 400,
   UNAUTHORIZED: 401,

@@ -74,14 +74,21 @@ describe('EditModuleDialog', () => {
     });
   });
 
-  it('requires a title and disables Save changes until the error clears', async () => {
-    const { user } = renderDialog();
+  it('keeps Save changes enabled, and on submit with no title focuses the title and ties the error to it', async () => {
+    const { calls, user } = renderDialog();
 
     await user.click(screen.getByRole('button', { name: 'Edit module' }));
     await user.clear(screen.getByLabelText('Module title'));
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
+    const title = screen.getByLabelText('Module title');
     expect(screen.getByText('Module title is required')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title).toBeInvalid();
+    expect(title).toHaveAccessibleDescription('Module title is required');
+    expect(calls).toEqual([]);
   });
 
   it('shows a refusal from the API inside the dialog, which stays open', async () => {
