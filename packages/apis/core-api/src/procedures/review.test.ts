@@ -98,11 +98,9 @@ beforeEach(() => {
   }));
   transactionGo.mockResolvedValue({ canceled: false, data: [] });
   courseGet.mockReturnValue({
-    go: vi
-      .fn()
-      .mockResolvedValue({
-        data: { title: 'Intro to Rust', status: 'published' },
-      }),
+    go: vi.fn().mockResolvedValue({
+      data: { title: 'Intro to Rust', status: 'published' },
+    }),
   });
   courseInstructorQueryPrimary.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: [] }),
