@@ -83,6 +83,9 @@ export type ISearchFacets = z.output<typeof SearchFacetsSchema>;
 export const SearchCoursesOutputSchema = z.object({
   items: z.array(SearchCourseHitSchema),
   cursor: z.number().nullable(),
+  // How many courses match, across all pages (capped by OpenSearch's
+  // `track_total_hits`, 10,000 by default).
+  total: z.number().int().min(0),
   facets: SearchFacetsSchema,
 });
 

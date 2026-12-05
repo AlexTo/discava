@@ -23,6 +23,7 @@ const facets = {
 const page = (title: string) => ({
   items: [{ courseId: title, title, tags: [] }],
   cursor: null,
+  total: 1,
   facets,
 });
 
@@ -73,6 +74,22 @@ describe('CatalogueResults filters', () => {
     expect(
       calls.filter(({ path }) => path === 'course.publicSearch').at(-1)?.input,
     ).toEqual({ levels: ['beginner'], limit: 12, direction: 'forward' });
+  });
+
+  it('counts the matches, not just the courses loaded so far', async () => {
+    const { user } = renderWithCoreApi(<Harness />, {
+      signedIn: false,
+      handlers: {
+        'course.publicSearch': (input) =>
+          (input as { cursor?: number }).cursor === undefined
+            ? { ...page('First'), cursor: 1, total: 2 }
+            : { ...page('Second'), total: 2 },
+      },
+    });
+
+    expect(await screen.findByText('1 of 2 courses')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /Load more/ }));
+    expect(await screen.findByText('2 courses')).toBeInTheDocument();
   });
 
   it('shows how many filters are active on the Filters trigger', async () => {
