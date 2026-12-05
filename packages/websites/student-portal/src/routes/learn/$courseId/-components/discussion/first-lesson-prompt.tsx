@@ -8,12 +8,14 @@ import { PendingButton } from '@discava/common-shadcn/components/pending-button'
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
-import { DISCUSSION_BODY_MAX } from '@discava/common-web-utils/discussion';
+import {
+  DISCUSSION_BODY_MAX,
+  usePostId,
+} from '@discava/common-web-utils/discussion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useCoreApi } from '../../../../../api';
 import { errorCode } from '../../../../../hooks/use-course-player';
-import { usePostId } from './post-id';
 import type { LessonRef } from './question-form';
 
 // The course's first-lesson prompt, shown once to a new learner: answer it
@@ -30,7 +32,7 @@ export function FirstLessonPrompt({
 }) {
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
-  const [postId] = usePostId();
+  const { postId, renew, renewIfTooOld } = usePostId();
   const [body, setBody] = useState('');
   const [missing, setMissing] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -44,6 +46,7 @@ export function FirstLessonPrompt({
   const answer = useMutation(
     trpc.discussion.answerPrompt.mutationOptions({
       onSuccess: () => {
+        renew();
         queryClient.setQueryData(
           trpc.course.myEnrolment.queryKey({ courseId }),
           (enrolment) =>
@@ -56,6 +59,7 @@ export function FirstLessonPrompt({
         });
       },
       onError: (error) => {
+        renewIfTooOld(error);
         if (errorCode(error) === 'PRECONDITION_FAILED') {
           void refetchEnrolment();
         }
@@ -103,7 +107,7 @@ export function FirstLessonPrompt({
           return;
         }
         dismiss.reset();
-        answer.mutate({ ...lesson, postId, body });
+        answer.mutate({ ...lesson, postId: postId(), body });
       }}
     >
       <fieldset className="space-y-2">

@@ -9,6 +9,7 @@ import { StatusMessage } from '@discava/common-shadcn/components/status-message'
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
+import { focusFirstInvalid } from '@discava/common-shadcn/lib/focus-first-invalid';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -57,6 +58,9 @@ export function AnnouncementForm({
   const [conflict, setConflict] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Set by a submit with problems; the errors then follow what is typed.
+  const [attempted, setAttempted] = useState(false);
   const editing = Boolean(announcement);
 
   // Edit opens on its title field.
@@ -78,13 +82,21 @@ export function AnnouncementForm({
     title.trim() !== (announcement?.title ?? '') || body !== announcement?.body,
   );
 
-  const canSave = title.trim().length > 0 && Boolean(body);
+  const titleError =
+    attempted && title.trim().length === 0 ? 'Title is required' : undefined;
+  const bodyError =
+    attempted && !body ? 'Announcement text is required' : undefined;
 
   const refreshList = () =>
     queryClient.invalidateQueries(trpc.announcement.list.pathFilter());
 
   const handleSave = async () => {
-    if (!body || mutation.isPending) {
+    if (mutation.isPending) {
+      return;
+    }
+    if (title.trim().length === 0 || !body) {
+      setAttempted(true);
+      focusFirstInvalid(formRef.current);
       return;
     }
     setConflict(false);
@@ -106,6 +118,7 @@ export function AnnouncementForm({
           body,
         });
         setTitle('');
+        setAttempted(false);
         setBody(undefined);
         setEditorKey((key) => key + 1);
         announcementIdRef.current = null;
@@ -129,6 +142,8 @@ export function AnnouncementForm({
 
   return (
     <form
+      ref={formRef}
+      noValidate
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -177,7 +192,17 @@ export function AnnouncementForm({
           value={title}
           maxLength={TITLE_MAX}
           onChange={(event) => setTitle(event.target.value)}
+          aria-invalid={Boolean(titleError)}
+          aria-describedby={titleError ? `${idPrefix}-title-error` : undefined}
         />
+        {titleError && (
+          <p
+            id={`${idPrefix}-title-error`}
+            className="text-xs text-destructive"
+          >
+            {titleError}
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -186,7 +211,14 @@ export function AnnouncementForm({
           value={body}
           onChange={setBody}
           ariaLabel="Announcement text"
+          invalid={Boolean(bodyError)}
+          describedBy={bodyError ? `${idPrefix}-body-error` : undefined}
         />
+        {bodyError && (
+          <p id={`${idPrefix}-body-error`} className="text-xs text-destructive">
+            {bodyError}
+          </p>
+        )}
         {!announcement && (
           <p className="text-xs text-muted-foreground">
             Posting notifies the students enrolled in this course.
@@ -204,7 +236,6 @@ export function AnnouncementForm({
         )}
         <PendingButton
           type="submit"
-          disabled={!canSave}
           pending={mutation.isPending}
           pendingLabel={announcement ? 'Saving…' : 'Posting…'}
         >
