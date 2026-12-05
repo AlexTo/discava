@@ -2,7 +2,7 @@
 
 **Branch**: `20261120-003448-linkedin-certificate-sharing` | **Date**: 2026-11-20 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261120-003448-linkedin-certificate-sharing/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261120-003448-linkedin-certificate-sharing/spec.md`
 
 ## Summary
 
@@ -92,7 +92,7 @@ No assertion is loosened, and no test is skipped or deleted.
 ### Documentation (this feature)
 
 ```text
-specs/20261120-003448-linkedin-certificate-sharing/
+specs/_archive/20261120-003448-linkedin-certificate-sharing/
 ├── plan.md              # This file
 ├── research.md          # Phase 0: decisions R-1 to R-10, with the LinkedIn link's sources
 ├── data-model.md        # Phase 1: attributes, helpers, types, invariants, config

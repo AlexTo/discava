@@ -5,7 +5,7 @@ description: "Task list for adding a certificate to a LinkedIn profile"
 
 # Tasks: Add a Certificate to a LinkedIn Profile
 
-**Input**: Design documents from `/specs/20261120-003448-linkedin-certificate-sharing/`
+**Input**: Design documents from `/specs/_archive/20261120-003448-linkedin-certificate-sharing/`
 
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 
@@ -24,7 +24,7 @@ description: "Task list for adding a certificate to a LinkedIn profile"
 
 US3 has two phases: its rules in core-table and the notification pipeline (Phase 4), then the schedule, the Lambda and the infrastructure (Phase 5). Phase 4 sends nothing by itself.
 
-Paths are relative to the repository root. Each PR says "Part of #592" and links `specs/20261120-003448-linkedin-certificate-sharing/`. Only the last implementation PR may close #592.
+Paths are relative to the repository root. Each PR says "Part of #592" and links `specs/_archive/20261120-003448-linkedin-certificate-sharing/`. Only the last implementation PR may close #592.
 
 ## Format: `[ID] [P?] [Story] Description`
 
