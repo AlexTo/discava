@@ -27,9 +27,18 @@ import { useInstructorApi } from '../../../../../../api';
 // for review: when it was submitted. Taken down: Submit for review. Archived:
 // Restore. A published course has none.
 export function CourseStatusActions(props: CourseStatusActionsProps) {
+  // The withdraw dialog lives here, not in the in-review branch: when an
+  // administrator decides first, the refreshed course leaves that branch and
+  // the dialog must stay open to show why the withdrawal was refused.
+  const [withdrawing, setWithdrawing] = useState(false);
   return (
     <div id="course-actions" tabIndex={-1} className="outline-none">
-      <StatusActions {...props} />
+      <StatusActions {...props} onWithdraw={() => setWithdrawing(true)} />
+      <WithdrawFromReviewDialog
+        courseId={props.courseId}
+        open={withdrawing}
+        onOpenChange={setWithdrawing}
+      />
     </div>
   );
 }
@@ -44,7 +53,12 @@ type CourseStatusActionsProps = {
   };
 };
 
-function StatusActions({ courseId, title, review }: CourseStatusActionsProps) {
+function StatusActions({
+  courseId,
+  title,
+  review,
+  onWithdraw,
+}: CourseStatusActionsProps & { onWithdraw: () => void }) {
   switch (review.state) {
     case 'draft':
       return review.required ? (
@@ -64,7 +78,9 @@ function StatusActions({ courseId, title, review }: CourseStatusActionsProps) {
                 ).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
               : 'Waiting for review'}
           </p>
-          <WithdrawFromReviewDialog courseId={courseId} />
+          <Button type="button" variant="outline" onClick={onWithdraw}>
+            Withdraw from review
+          </Button>
         </div>
       );
     case 'archived':
@@ -159,9 +175,18 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
   );
 }
 
-function WithdrawFromReviewDialog({ courseId }: { courseId: string }) {
-  const [open, setOpen] = useState(false);
-  const withdrawn = useRef(false);
+function WithdrawFromReviewDialog({
+  courseId,
+  open,
+  onOpenChange,
+}: {
+  courseId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  // Set when the trigger is gone by the time the dialog closes: after a
+  // withdrawal, or after a refusal (an administrator decided first).
+  const triggerGone = useRef(false);
   const { course } = useInstructorApi();
   const queryClient = useQueryClient();
   const {
@@ -173,29 +198,33 @@ function WithdrawFromReviewDialog({ courseId }: { courseId: string }) {
     error,
   } = useMutation(course.withdrawFromReview.mutationOptions());
 
+  const refresh = () => {
+    void queryClient.invalidateQueries({
+      queryKey: course.view.queryKey({ courseId }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: course.reviewHistory.queryKey({ courseId }),
+    });
+  };
+
   return (
     <>
       <AlertDialog
         open={open}
         onOpenChange={(nextOpen) => {
-          setOpen(nextOpen);
+          onOpenChange(nextOpen);
           if (nextOpen) {
-            withdrawn.current = false;
+            triggerGone.current = false;
             reset();
           }
         }}
       >
-        <AlertDialogTrigger asChild>
-          <Button type="button" variant="outline">
-            Withdraw from review
-          </Button>
-        </AlertDialogTrigger>
         <AlertDialogContent
           className="sm:max-w-md"
           onCloseAutoFocus={(event) => {
-            // Withdrawing swaps this dialog's trigger for the draft's
-            // actions, so they take focus instead of <body>.
-            if (withdrawn.current) {
+            // The trigger is replaced with the actions of the new state, which
+            // take focus instead of <body>.
+            if (triggerGone.current) {
               event.preventDefault();
               document.getElementById('course-actions')?.focus();
             }
@@ -225,22 +254,15 @@ function WithdrawFromReviewDialog({ courseId }: { courseId: string }) {
                 try {
                   await withdraw({ courseId });
                 } catch {
-                  // Surfaced via the error above; keep the dialog open. A
-                  // refused withdrawal means an administrator decided first,
-                  // so the editor refreshes to show the outcome.
-                  void queryClient.invalidateQueries({
-                    queryKey: course.view.queryKey({ courseId }),
-                  });
+                  // Shown in the dialog, which stays open. A refusal means an
+                  // administrator decided first: show the outcome behind it.
+                  triggerGone.current = true;
+                  refresh();
                   return;
                 }
-                withdrawn.current = true;
-                setOpen(false);
-                void queryClient.invalidateQueries({
-                  queryKey: course.view.queryKey({ courseId }),
-                });
-                void queryClient.invalidateQueries({
-                  queryKey: course.reviewHistory.queryKey({ courseId }),
-                });
+                triggerGone.current = true;
+                onOpenChange(false);
+                refresh();
               }}
             >
               Withdraw from review

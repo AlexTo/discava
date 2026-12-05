@@ -2,7 +2,8 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
@@ -123,6 +124,55 @@ describe('CourseStatusActions', () => {
           courseId: COURSE_ID,
         }),
       });
+      await waitFor(() =>
+        expect(document.getElementById('course-actions')).toHaveFocus(),
+      );
+    });
+
+    it('keeps the refusal on screen when the refreshed course is no longer in review, and focuses the actions on close', async () => {
+      let leaveReview: () => void = () => {};
+      const Harness = () => {
+        const [state, setState] = useState<State>('in_review');
+        leaveReview = () => setState('draft');
+        return (
+          <CourseStatusActions
+            courseId={COURSE_ID}
+            title="Intro to DynamoDB"
+            review={{ state, required: true }}
+          />
+        );
+      };
+      const { user } = renderWithInstructorApi(<Harness />, {
+        handlers: {
+          'course.withdrawFromReview': () => {
+            // An administrator decided first: the refreshed course is a draft.
+            act(() => leaveReview());
+            throw new ApiError(
+              'CONFLICT',
+              'The course is no longer waiting for review',
+            );
+          },
+        },
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: 'Withdraw from review' }),
+      );
+      await user.click(
+        screen.getAllByRole('button', { name: 'Withdraw from review' }).at(-1)!,
+      );
+
+      const dialog = await screen.findByRole('alertdialog');
+      await waitFor(() =>
+        expect(dialog).toHaveTextContent(
+          'The course is no longer waiting for review',
+        ),
+      );
+      expect(
+        screen.getByRole('button', { name: 'Submit for review', hidden: true }),
+      ).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
       await waitFor(() =>
         expect(document.getElementById('course-actions')).toHaveFocus(),
       );
