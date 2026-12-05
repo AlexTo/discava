@@ -60,7 +60,9 @@ export const courseCatalogueWrites = async (
 ) => {
   const tags =
     catalogue.tags === undefined ? undefined : normaliseTags(catalogue.tags);
-  const { level, language, durationHours, categoryId } = catalogue;
+  const { level, language, durationHours } = catalogue;
+  // Ids are lowercase; ElectroDB lowercases key values but not this attribute.
+  const categoryId = catalogue.categoryId?.toLowerCase();
   if (level !== undefined && !LEVELS.includes(level)) {
     throw new InvalidRequestError('Unknown level');
   }
