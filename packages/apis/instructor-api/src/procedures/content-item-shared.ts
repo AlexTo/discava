@@ -19,6 +19,7 @@ import {
 } from '../helpers/content-item.js';
 import { getCourseOrThrow } from '../helpers/course-access.js';
 import {
+  ArchivedConcurrently,
   courseNoLongerDraft,
   draftCourseCheck,
   firstPublishedAt,
@@ -116,17 +117,35 @@ export const deleteContentItem = courseInstructorProcedure(
     // Archiving keeps a video's S3 objects and any running transcode: the
     // item can be restored. Conditioned, in one transaction, on the module
     // and lesson still being active.
-    await writeUnderActiveAncestors(
-      coreTable,
-      { courseId, moduleId, lessonId },
-      (entities) => [
-        entities.contentItem
-          .patch(key)
-          .set({ archivedAt: new Date().toISOString() })
-          .where((attr, op) => op.notExists(attr.archivedAt))
-          .commit(),
-      ],
-    );
+    try {
+      await writeUnderActiveAncestors(
+        coreTable,
+        { courseId, moduleId, lessonId },
+        (entities) => [
+          entities.contentItem
+            .patch(key)
+            .set({ archivedAt: new Date().toISOString() })
+            .where((attr, op) => op.notExists(attr.archivedAt))
+            .commit(),
+        ],
+        async () => {
+          // A concurrent repeat of this delete got there first: that is the
+          // outcome asked for, so it's a no-op rather than a failure.
+          if ((await getContentItemOrThrow(coreTable, key)).archivedAt) {
+            throw new ArchivedConcurrently();
+          }
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message:
+              'The content item was modified by another request; please retry',
+          });
+        },
+      );
+    } catch (error) {
+      if (!(error instanceof ArchivedConcurrently)) {
+        throw error;
+      }
+    }
 
     // Transactions don't return the written attributes.
     return asContentItemOutput<IDeleteContentItemOutput>(

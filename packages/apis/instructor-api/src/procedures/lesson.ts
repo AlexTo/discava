@@ -14,6 +14,7 @@ import {
 } from '../helpers/ancestor-writes.js';
 import { getCourseOrThrow } from '../helpers/course-access.js';
 import {
+  ArchivedConcurrently,
   firstPublishedAt,
   initialVisibilityFields,
   isDraftCourse,
@@ -277,18 +278,35 @@ export const deleteLesson = courseInstructorProcedure(DeleteLessonInputSchema)
     // from students because their lesson is archived. Conditioned, in one
     // transaction, on the module still being active, so a module archived
     // after the check above can't end up with an archived lesson inside it.
-    await writeUnderActiveAncestors(
-      coreTable,
-      { courseId, moduleId },
-      (entities) => [
-        entities.lesson
-          .patch(key)
-          .set({ archivedAt: new Date().toISOString() })
-          .where((attr, op) => op.notExists(attr.archivedAt))
-          .commit(),
-      ],
-      () => throwForLessonState(coreTable, key, 'Restore the lesson first'),
-    );
+    try {
+      await writeUnderActiveAncestors(
+        coreTable,
+        { courseId, moduleId },
+        (entities) => [
+          entities.lesson
+            .patch(key)
+            .set({ archivedAt: new Date().toISOString() })
+            .where((attr, op) => op.notExists(attr.archivedAt))
+            .commit(),
+        ],
+        async () => {
+          // A concurrent repeat of this delete got there first: that is the
+          // outcome asked for, so it's a no-op rather than a failure.
+          if ((await getLessonOrThrow(coreTable, key)).archivedAt) {
+            throw new ArchivedConcurrently();
+          }
+          return throwForLessonState(
+            coreTable,
+            key,
+            'Restore the lesson first',
+          );
+        },
+      );
+    } catch (error) {
+      if (!(error instanceof ArchivedConcurrently)) {
+        throw error;
+      }
+    }
 
     // Transactions don't return the written attributes.
     return getLessonOrThrow(coreTable, key);
