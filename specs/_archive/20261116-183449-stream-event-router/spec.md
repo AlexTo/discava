@@ -10,7 +10,7 @@
 
 **Parent issue**: none
 
-**Design page**: [`design/stream-event-router`](../../docs/src/content/docs/en/design/stream-event-router.mdx)
+**Design page**: [`design/stream-event-router`](../../../docs/src/content/docs/en/design/stream-event-router.mdx)
 
 ## Clarifications
 
