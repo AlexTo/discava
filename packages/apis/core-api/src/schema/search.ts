@@ -17,7 +17,7 @@ export const DURATION_BANDS = ['lt2', '2to10', '10to40', 'gt40'] as const;
 export const SearchCoursesInputSchema = z.object({
   // Absent means browse: every published course, newest first.
   q: z.string().min(1).max(200).optional(),
-  categoryId: z.string().max(100).optional(),
+  categoryId: entityId().max(100).optional(),
   tags: filterValues(8).optional(),
   levels: filterValues(10).optional(),
   languages: filterValues(20).optional(),
