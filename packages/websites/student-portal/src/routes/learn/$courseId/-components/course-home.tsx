@@ -10,6 +10,7 @@ import { Announcements } from './announcements';
 import { CertificateRequirements } from './certificate-requirements';
 import { type CoursePlayer, CoursePlayerLayout } from './course-player';
 import { EnrolledNotice } from './enrolled-notice';
+import { EnrolmentActions } from './enrolment-actions';
 
 function NextUp({
   courseId,
@@ -115,6 +116,15 @@ export function CourseHome({ courseId }: { courseId: string }) {
         <div className="space-y-6">
           {player.course ? (
             <EnrolledNotice courseTitle={player.course.title} />
+          ) : null}
+          {player.course?.status === 'archived' && player.enrolment ? (
+            <div className="space-y-3">
+              <EnrolmentActions
+                courseId={courseId}
+                courseTitle={player.course.title}
+                refundOnly
+              />
+            </div>
           ) : null}
           <NextUp courseId={courseId} player={player} />
           {player.course && player.enrolment ? (
