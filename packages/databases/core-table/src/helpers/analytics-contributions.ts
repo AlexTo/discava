@@ -14,7 +14,7 @@
 // An enrolment contributes its status counts, and also whether the learner has
 // started (`activated`: it has `lastActivityAt`) and what they did with the
 // first-lesson prompt (`promptAnswered`, `promptDismissed`; see
-// specs/20261120-154551-first-lesson-start/data-model.md).
+// specs/_archive/20261120-154551-first-lesson-start/data-model.md).
 
 export type AggregateKind =
   | 'courseStats'
