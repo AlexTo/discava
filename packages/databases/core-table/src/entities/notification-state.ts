@@ -31,6 +31,11 @@ export const createNotificationStateEntity = async () =>
         readThrough: {
           type: 'string',
         },
+        // When readThrough was last set (ISO instant). A notification written
+        // after it is unread, whatever its own occurredAt says.
+        readThroughAt: {
+          type: 'string',
+        },
         // 1 on creation, +1 on every write.
         version: {
           type: 'number',

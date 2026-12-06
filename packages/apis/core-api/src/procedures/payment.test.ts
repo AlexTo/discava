@@ -640,6 +640,23 @@ describe('refunds', () => {
       expect(result.refundBlockedBy).toBeUndefined();
     });
 
+    it('describes the order the enrolment names, not a refunded duplicate', async () => {
+      mocks.db.enrolment = { status: 'active', orderId: 'o1' };
+      mocks.orders = [
+        {
+          ...paid,
+          orderId: 'o2',
+          status: 'refunded',
+          refundReason: 'duplicate',
+        },
+        { ...paid, orderId: 'o1' },
+      ];
+      await expect(caller.myOrder({ courseId: 'c1' })).resolves.toMatchObject({
+        status: 'paid',
+        canRequestRefund: true,
+      });
+    });
+
     it('returns the most recent order and never exposes the order, intent or account', async () => {
       mocks.orders = [
         { ...paid, orderId: 'o0', status: 'refunded', amount: 1000 },

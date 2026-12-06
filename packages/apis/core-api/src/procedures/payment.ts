@@ -701,8 +701,8 @@ export const requestRefund = courseProcedure
     return { refundRequestedAt: marked?.refundRequestedAt ?? now };
   });
 
-// The caller's most recent paid or refunded order for a course, with what the
-// course page needs to show about refunding it. Reads only: no Stripe key.
+// The caller's paid or refunded order for a course (the one their enrolment
+// names, else the most recent), with what the course page needs to show about refunding it. Reads only: no Stripe key.
 export const myOrder = courseProcedure
   .input(MyOrderInputSchema)
   .output(MyOrderOutputSchema)
@@ -714,14 +714,19 @@ export const myOrder = courseProcedure
     const { data: orders } = await coreTable.entities.order.query
       .byStudentCourse({ userId, courseId })
       .go({ pages: 'all' });
-    const order = orders
-      .filter((o) => o.status === 'paid' || o.status === 'refunded')
-      .sort((a, b) => (a.orderId < b.orderId ? 1 : -1))[0];
-    if (!order?.paidAt) return null;
-
     const { data: enrolment } = await coreTable.entities.enrolment
       .get({ courseId, userId })
       .go();
+    const settled = orders.filter(
+      (o) => o.status === 'paid' || o.status === 'refunded',
+    );
+    // The order the enrolment names is the student's purchase; a duplicate
+    // checkout refunded automatically must not stand for it.
+    const order =
+      settled.find((o) => o.orderId === enrolment?.orderId) ??
+      settled.sort((a, b) => (a.orderId < b.orderId ? 1 : -1))[0];
+    if (!order?.paidAt) return null;
+
     const decision = refundEligibility({
       order,
       enrolment: enrolment ?? { status: 'dropped' },

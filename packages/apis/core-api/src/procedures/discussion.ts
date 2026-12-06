@@ -347,8 +347,11 @@ export const reply = courseProcedure
         },
         // An unusable postId is refused by discussionWrites, before any use.
         notify: async () => {
-          const createdAt = checkPostId(postId, now).time;
-          return createdAt === undefined
+          // The post id's time is the client's; the notification is stamped
+          // with the server's write time so it can't sort below a mark-all.
+          const valid = checkPostId(postId, now).time !== undefined;
+          const createdAt = now.toISOString();
+          return !valid
             ? []
             : discussionNotificationWrites(coreTable, {
                 kind: 'reply',

@@ -132,14 +132,21 @@ export const checkCouponRedemptionHasOrder = (
 
 // A free order (paid, nothing charged, made by a code) is how a code that takes
 // the whole price enrols: it has the student's enrolment for the course, which
-// names it. An enrolment dropped since still counts; only a missing one, or
-// one that has been given another order, does not.
+// names it. An enrolment dropped since still counts, and so does one the student
+// has since left and come back to: it names a later order, or none. Only a
+// missing enrolment, or one naming an order that is not later, does not.
+const isLater = (
+  candidate: TableSnapshot['orders'][number] | undefined,
+  order: TableSnapshot['orders'][number],
+) => !!candidate && candidate.createdAt > order.createdAt;
+
 export const checkFreeCouponOrderHasEnrolment = (
   snapshot: TableSnapshot,
 ): Violation[] => {
   const enrolments = new Map(
     snapshot.enrolments.map((e) => [`${e.userId} ${e.courseId}`, e]),
   );
+  const orders = new Map(snapshot.orders.map((o) => [o.orderId, o]));
   return snapshot.orders.flatMap((order) => {
     if (
       order.status !== 'paid' ||
@@ -151,7 +158,9 @@ export const checkFreeCouponOrderHasEnrolment = (
     const enrolment = enrolments.get(`${order.userId} ${order.courseId}`);
     const problem = !enrolment
       ? 'a free order made by a code has no enrolment for the student'
-      : enrolment.orderId !== order.orderId
+      : enrolment.orderId !== undefined &&
+          enrolment.orderId !== order.orderId &&
+          !isLater(orders.get(enrolment.orderId), order)
         ? 'a free order made by a code is not the order its enrolment names'
         : undefined;
     return problem

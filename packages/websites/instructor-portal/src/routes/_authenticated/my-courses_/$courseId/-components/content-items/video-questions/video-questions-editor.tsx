@@ -9,6 +9,7 @@ import {
   type PlayerCaption,
 } from '@discava/common-shadcn/components/hls-video';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
@@ -428,9 +429,14 @@ export function VideoQuestionsEditor({
             Close
           </Button>
           {!readOnly && (
-            <Button type="button" disabled={state.saving} onClick={state.save}>
-              <Save /> {state.saving ? 'Saving…' : 'Save'}
-            </Button>
+            <PendingButton
+              type="button"
+              pending={state.saving}
+              pendingLabel="Saving…"
+              onClick={state.save}
+            >
+              <Save /> Save
+            </PendingButton>
           )}
         </div>
       </div>
