@@ -10,11 +10,11 @@ import { v7 as uuidv7 } from 'uuid';
 import {
   MAX_TRANSACTION_ITEMS,
   unclaimedSince,
-  writeInActiveCourse,
   writeUnderActiveAncestors,
 } from '../helpers/ancestor-writes.js';
 import { getCourseOrThrow } from '../helpers/course-access.js';
 import {
+  ArchivedConcurrently,
   firstPublishedAt,
   initialVisibilityFields,
   isDraftCourse,
@@ -270,17 +270,43 @@ export const deleteLesson = courseInstructorProcedure(DeleteLessonInputSchema)
       return existing;
     }
 
-    // An archived course is read-only, so nothing in it is archived either.
-    requireCourseNotArchived(course);
+    // An archived course or module is read-only, so nothing under it is
+    // archived either: a restore of the parent would leave it behind.
+    await requireAncestorsNotArchived(coreTable, { courseId, moduleId });
 
     // Only the lesson itself is marked archived; its content items are hidden
-    // from students because their lesson is archived.
-    await writeInActiveCourse(coreTable, courseId, (entities) => [
-      entities.lesson
-        .patch(key)
-        .set({ archivedAt: new Date().toISOString() })
-        .commit(),
-    ]);
+    // from students because their lesson is archived. Conditioned, in one
+    // transaction, on the module still being active, so a module archived
+    // after the check above can't end up with an archived lesson inside it.
+    try {
+      await writeUnderActiveAncestors(
+        coreTable,
+        { courseId, moduleId },
+        (entities) => [
+          entities.lesson
+            .patch(key)
+            .set({ archivedAt: new Date().toISOString() })
+            .where((attr, op) => op.notExists(attr.archivedAt))
+            .commit(),
+        ],
+        async () => {
+          // A concurrent repeat of this delete got there first: that is the
+          // outcome asked for, so it's a no-op rather than a failure.
+          if ((await getLessonOrThrow(coreTable, key)).archivedAt) {
+            throw new ArchivedConcurrently();
+          }
+          return throwForLessonState(
+            coreTable,
+            key,
+            'Restore the lesson first',
+          );
+        },
+      );
+    } catch (error) {
+      if (!(error instanceof ArchivedConcurrently)) {
+        throw error;
+      }
+    }
 
     // Transactions don't return the written attributes.
     return getLessonOrThrow(coreTable, key);

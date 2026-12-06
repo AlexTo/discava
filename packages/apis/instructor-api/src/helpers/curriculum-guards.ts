@@ -46,6 +46,12 @@ export const requireOrdinaryLesson = (lesson: { kind?: string }) => {
   }
 };
 
+// Thrown from an archive write's conflict handler when the record turned out
+// to be archived already: a concurrent repeat of the same delete, whose
+// outcome is what was asked for. The delete catches it and returns the record
+// instead of failing, like the early return for an already-archived record.
+export class ArchivedConcurrently extends Error {}
+
 export const requireNotArchived = (
   record: { archivedAt?: string },
   message: string,
