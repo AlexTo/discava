@@ -8,7 +8,7 @@ import type {
   QuizAttempt,
   QuizSummary,
 } from '@discava/common-web-utils/quiz';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QuizCard, type QuizCardProps } from './quiz-card';
@@ -345,6 +345,37 @@ describe('QuizCard', () => {
       );
       expect(screen.getByText(/2 of 2 questions answered/)).toBeInTheDocument();
       expect(button('Submit answers')).toBeEnabled();
+    });
+
+    it('keeps focus on the submit button while the answers are submitting', async () => {
+      type Result = Awaited<ReturnType<QuizCardProps['onSubmit']>>;
+      let finish: (value: Result) => void = () => {};
+      const { user } = show({
+        onSubmit: vi.fn(
+          () =>
+            new Promise<Result>((resolve) => {
+              finish = resolve;
+            }),
+        ),
+      });
+      await answerAll(user);
+      button('Submit answers').focus();
+      await user.keyboard('{Enter}');
+
+      const submitting = button('Submitting…');
+      expect(submitting).toHaveFocus();
+      expect(submitting).not.toBeDisabled();
+      expect(submitting).toHaveAttribute('aria-disabled', 'true');
+
+      await act(async () => {
+        finish({
+          status: 'submitted',
+          attempt: attempt(),
+          summary: summary(),
+          reveal,
+        });
+      });
+      expect(await screen.findByText(/This attempt: 50%/)).toBeInTheDocument();
     });
 
     it('focuses the review when the questions change under it', async () => {

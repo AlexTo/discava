@@ -12,6 +12,7 @@ import {
   createCourse,
   publishCourse,
 } from '../helpers/instructor-portal.js';
+import { expectPendingKeepsFocus, holdRequests } from '../helpers/pending.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import {
@@ -125,9 +126,18 @@ test('a student takes a quiz with the keyboard', async ({ page }) => {
   await expect(quiz.getByText('This uses attempt 1 of 2.')).toBeVisible();
   await screenshot(page, 'quiz review with attempt line');
 
-  await quiz.getByRole('button', { name: 'Submit answers' }).click();
+  const release = await holdRequests(page, '**/quiz.submitAttempt*');
+  await quiz.getByRole('button', { name: 'Submit answers' }).focus();
+  await page.keyboard.press('Enter');
+  await expectPendingKeepsFocus(
+    page,
+    quiz.getByRole('button', { name: 'Submitting…' }),
+    'submit answers pending',
+  );
+  await release();
   await expect(quiz.getByText(/This attempt: 100%/)).toBeFocused();
   expect(await focusIsInQuiz()).toBe(true);
+  await screenshot(page, 'quiz result after submitting answers');
 
   await quiz.getByRole('button', { name: 'Done' }).click();
   await expect(quiz.getByText(/3 questions · Pass 50%/)).toBeFocused();

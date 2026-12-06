@@ -39,6 +39,7 @@ const reply = post({
   body: 'the answer',
   createdAt: '2026-11-16T10:05:00.000Z',
 });
+
 const AT = '2026-11-16T11:00:00.000Z';
 
 const calls = () => notificationWrites.mock.calls.map(([, input]) => input);
@@ -155,6 +156,29 @@ describe('accepted', () => {
     expect(calls().map((c) => [c.type, c.userId])).toEqual([
       ['discussion.accepted', 'asker'],
     ]);
+  });
+
+  it.each(['teacher', 'asker'])(
+    'writes nothing when %s accepts a reply whose acceptance was notified',
+    async (acceptor) => {
+      expect(
+        await discussionNotificationWrites(
+          service,
+          accepted(acceptor, {
+            reply: post({ postId: 'r1', acceptNotified: true }),
+          }),
+        ),
+      ).toEqual([]);
+      expect(calls()).toEqual([]);
+    },
+  );
+
+  it('dates the notifications at the accept, so they are new to a reader who has read the reply', async () => {
+    await discussionNotificationWrites(service, accepted('teacher'));
+    for (const input of calls()) {
+      expect(input.occurredAt).toBe(AT);
+      expect(input.occurredAt > reply.createdAt).toBe(true);
+    }
   });
 
   it('writes nothing for a hidden reply', async () => {
