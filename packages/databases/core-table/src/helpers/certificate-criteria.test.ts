@@ -110,7 +110,7 @@ describe('evaluateCertificateCriteria', () => {
   it('does not count a completed item that is hidden, and is not met with none counted', () => {
     const { met, assessment } = evaluateCertificateCriteria({
       criteria: DEFAULT_CERTIFICATE_CRITERIA,
-      curriculum: curriculumOf([{ ...text, visibility: 'hidden' as const }]),
+      curriculum: curriculumOf([{ ...text, visibility: 'hidden' } as never]),
       quizSummaries: [],
       completedContentItemIds: ['t1'],
     });
