@@ -27,6 +27,12 @@ describe('courses mapping', () => {
     });
   });
 
+  it('adds an unstemmed title sub-field that keeps stop words', () => {
+    expect(properties).toMatchObject({
+      title: { fields: { plain: { type: 'text', analyzer: 'standard' } } },
+    });
+  });
+
   it('adds the catalogue fields as new properties', () => {
     expect(properties).toMatchObject({
       categoryId: { type: 'keyword' },
