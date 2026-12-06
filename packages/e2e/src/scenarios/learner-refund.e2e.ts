@@ -618,3 +618,59 @@ test("a failed partial refund does not shorten the student's own refund", async 
     ).toEqual([1999]);
   });
 });
+
+// The refund is the student's whatever the course costs now: when the
+// instructor makes the course free, the student who paid still sees it.
+test('a student who paid can still ask for a refund once the course is free', async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E refund after free course');
+  await connectLocalStripe();
+  const instructor = await browser.newPage();
+
+  await test.step('an instructor publishes a course priced at 19.99', async () => {
+    await instructor.goto(`${PORTALS.instructor}/my-courses`);
+    await signIn(instructor, newUser('Rae', ['instructor']));
+    await createCourse(instructor, {
+      title,
+      summary: 'A course made free after a student paid for it.',
+    });
+    await instructor.getByLabel('Price', { exact: true }).fill('19.99');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+    await addModule(instructor, 'Module one');
+    await addLesson(instructor, 'Lesson one');
+    await addTextItem(instructor, { title: 'Reading one', body: 'Refund.' });
+    await publishCourse(instructor);
+  });
+
+  const student = await browser.newPage();
+  await test.step('a student buys the course', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Sign in to buy' }).click();
+    await student
+      .getByRole('dialog', { name: 'Sign in to buy' })
+      .getByRole('link', { name: 'Continue to sign in' })
+      .click();
+    await signIn(student, newUser('Gus', ['student']));
+    await buy(student);
+  });
+
+  await test.step('the instructor makes the course free', async () => {
+    await instructor.reload();
+    await instructor.getByLabel('Price', { exact: true }).fill('0');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+  });
+
+  await test.step('the course page still offers the student a refund', async () => {
+    await openCourse(student, title);
+    await expect(
+      student.getByText(/You can request a refund until/),
+    ).toBeVisible();
+    await expect(
+      student.getByRole('button', { name: 'Request a refund' }),
+    ).toBeVisible();
+    await screenshot(student, 'refund-offered-after-the-course-became-free');
+  });
+});
