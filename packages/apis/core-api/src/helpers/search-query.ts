@@ -134,9 +134,10 @@ const sortOf = (input: ISearchCoursesInput) => {
     case 'newest':
       return [{ publishedAt: 'desc' }, { courseId: 'asc' }];
     default:
-      // Without text there is no relevance: newest published first.
+      // Without text there is no relevance: newest published first. With
+      // text, ties on the score break by id, not the index's doc order.
       return input.q
-        ? undefined
+        ? [{ _score: 'desc' }, { courseId: 'asc' }]
         : [{ publishedAt: 'desc' }, { courseId: 'asc' }];
   }
 };
@@ -193,7 +194,7 @@ export const buildSearchRequest = (input: ISearchCoursesInput) => {
         ],
       },
     },
-    ...(sort && { sort }),
+    sort,
     ...(all.length > 0 && { post_filter: { bool: { filter: all } } }),
     aggs: {
       // The taxonomy is bounded at 500, so every category is listed, not the
