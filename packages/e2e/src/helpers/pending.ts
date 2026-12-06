@@ -14,15 +14,13 @@ export const holdRequests = async (page: Page, pattern: string) => {
   const gate = new Promise<void>((resolve) => {
     open = resolve;
   });
-  const handler = async (route: import('@playwright/test').Route) => {
+  await page.route(pattern, async (route) => {
     await gate;
     await route.continue();
-  };
-  await page.route(pattern, handler);
-  return async () => {
-    open();
-    await page.unroute(pattern, handler);
-  };
+  });
+  // The route stays: once the gate is open it passes every later request on.
+  // Unrouting here would cancel the held request's handler mid-flight.
+  return open;
 };
 
 // A button whose action is running keeps keyboard focus (it is a
