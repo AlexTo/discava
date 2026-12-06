@@ -107,6 +107,10 @@ export interface EvaluateCertificateCriteriaInput {
   quizSummaries: QuizSummary[];
   // Only read when `criteria.minUploadScorePercent` is set.
   submissions?: Submission[];
+  // The items the student has completed. When given, `assessment.itemCount`
+  // is how many of them are effectively visible (not how many items are), and
+  // a student with none counted does not meet the criteria.
+  completedContentItemIds?: Iterable<string>;
 }
 
 // Whether a student's record meets a course's certificate criteria, and what
@@ -117,6 +121,7 @@ export const evaluateCertificateCriteria = ({
   curriculum,
   quizSummaries,
   submissions = [],
+  completedContentItemIds,
 }: EvaluateCertificateCriteriaInput): CertificateEvaluation => {
   const visible = filterEffectivelyVisible(curriculum);
   const lessonOrder = new Map(
@@ -248,7 +253,12 @@ export const evaluateCertificateCriteria = ({
       scorePercent: scorePercent ?? 0,
     })),
   ];
+  const completed = completedContentItemIds && new Set(completedContentItemIds);
+  const itemCount = completed
+    ? visible.contentItems.filter((i) => completed.has(i.contentItemId)).length
+    : visible.contentItems.length;
   const met =
+    (completed === undefined || itemCount > 0) &&
     (!criteria.requireQuizPass ||
       quizzes.every(({ state }) => state === 'passed')) &&
     uploads.every(({ state }) => state === 'met');
@@ -262,7 +272,7 @@ export const evaluateCertificateCriteria = ({
     ...(criteria.minUploadScorePercent !== undefined && {
       minUploadScorePercent: criteria.minUploadScorePercent,
     }),
-    itemCount: visible.contentItems.length,
+    itemCount,
     assessedItemCount: assessedItems.length,
     ...(minScore !== undefined && { assessedUploadCount: uploads.length }),
     assessedItems,
