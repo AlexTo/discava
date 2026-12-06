@@ -15,6 +15,7 @@ import {
   hasCatalogueFilters,
   parseCatalogueFilters,
 } from '../../lib/catalogue-filters';
+import { searchText } from '../../lib/search-text';
 
 // A long query is cut so the title stays readable.
 const shortQuery = (query: string) =>
@@ -22,7 +23,9 @@ const shortQuery = (query: string) =>
 
 export const Route = createFileRoute('/search/')({
   validateSearch: (search: Record<string, unknown>) => ({
-    ...(typeof search.query === 'string' && { query: search.query }),
+    ...(searchText(search.query) !== undefined && {
+      query: searchText(search.query),
+    }),
     ...catalogueFiltersToSearch(parseCatalogueFilters(search)),
   }),
   component: RouteComponent,
