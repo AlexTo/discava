@@ -46,6 +46,7 @@ describe('NOTIFICATION_TYPES', () => {
       'discussion.answered',
       'discussion.reply',
       'order.refund_failed',
+      'order.refund_failed_automatic',
       'order.refund_failed_repurchased',
       'order.refunded',
       'review.received',
@@ -80,6 +81,7 @@ describe('NOTIFICATION_TYPES', () => {
       'discussion.answered': 'default-on',
       'discussion.accepted': 'default-off',
       'order.refund_failed': 'required',
+      'order.refund_failed_automatic': 'required',
       'order.refund_failed_repurchased': 'required',
       'order.refunded': 'required',
       'review.received': 'default-off',
@@ -102,6 +104,7 @@ describe('emailPreferenceType', () => {
     expect(followers.map((type) => type.id)).toEqual([
       'certificate.reminder',
       'order.refund_failed_repurchased',
+      'order.refund_failed_automatic',
     ]);
   });
 
