@@ -8,6 +8,7 @@ import {
   CAPTION_MAX_BYTES,
   captionKey,
   captionUploadKey,
+  findInvalidCueTiming,
   isWebVtt,
 } from '@discava/common-server-utils/captions';
 import {
@@ -206,6 +207,14 @@ export const attachContentItemCaption = courseProcedure
       throw new TRPCError({
         code: 'BAD_REQUEST',
         message: 'The file is not a WebVTT caption file',
+      });
+    }
+    const badTiming = findInvalidCueTiming(bytes);
+    if (badTiming !== undefined) {
+      await bestEffortDeleteCaptionUpload(ctx.logger, uploadKey);
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: `The caption file has a cue with an invalid time (24 hours at most, start before end): ${badTiming}`,
       });
     }
 

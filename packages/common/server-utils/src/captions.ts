@@ -9,6 +9,9 @@
 /** The largest caption file accepted: 1 MB. */
 export const CAPTION_MAX_BYTES = 1_048_576;
 
+/** The latest a cue may start or end: 24 hours, beyond any lesson video. */
+export const CAPTION_MAX_SECONDS = 24 * 60 * 60;
+
 interface ItemRef {
   courseId: string;
   moduleId: string;
@@ -97,4 +100,38 @@ export const isWebVtt = (bytes: Uint8Array): boolean => {
   }
   const body = text.startsWith('﻿') ? text.slice(1) : text;
   return /^WEBVTT[ \t\r\n]|^WEBVTT$/.test(body) && /^.*-->.*$/m.test(body);
+};
+
+const CUE_TIMING =
+  /^\s*(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})\s+-->\s+(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})(?:\s|$)/;
+
+const toSeconds = (h: string | undefined, m: string, s: string, ms: string) =>
+  Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s) + Number(ms) / 1000;
+
+/**
+ * The first cue timing line of a WebVTT file that cannot be indexed or played
+ * (a time that is not finite or is past CAPTION_MAX_SECONDS, or a cue that
+ * ends before it starts), as the line's text; undefined when every timing
+ * line is sane. Call it on text isWebVtt accepted.
+ */
+export const findInvalidCueTiming = (bytes: Uint8Array): string | undefined => {
+  const text = new TextDecoder().decode(bytes);
+  for (const line of text.split(/\r\n?|\n/)) {
+    const match = CUE_TIMING.exec(line);
+    if (!match) {
+      continue;
+    }
+    const start = toSeconds(match[1], match[2], match[3], match[4]);
+    const end = toSeconds(match[5], match[6], match[7], match[8]);
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start > CAPTION_MAX_SECONDS ||
+      end > CAPTION_MAX_SECONDS ||
+      end < start
+    ) {
+      return line.trim().slice(0, 80);
+    }
+  }
+  return undefined;
 };
