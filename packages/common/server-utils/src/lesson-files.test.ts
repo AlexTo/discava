@@ -74,6 +74,13 @@ describe('the file allowlist', () => {
     expect(lessonFileType('run.exe')).toBeUndefined();
     expect(lessonFileType('noextension')).toBeUndefined();
   });
+
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])(
+    'does not treat an Object.prototype member (%s) as an extension',
+    (extension) => {
+      expect(lessonFileType(`a.${extension}`)).toBeUndefined();
+    },
+  );
 });
 
 describe('storedFileName', () => {
