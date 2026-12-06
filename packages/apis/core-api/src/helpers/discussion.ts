@@ -78,6 +78,7 @@ export const asNotificationPost = (
   body: post.body,
   state: post.state,
   createdAt: post.createdAt,
+  acceptNotified: post.acceptNotified,
 });
 
 export const placeholder = (

@@ -350,7 +350,9 @@ describe('accept', () => {
     expect(list).toHaveLength(5);
     expectChecks(list);
     expect(conditionOf(list[3]!)).toContain('state = "shown"');
-    expect(list[3]!.ConditionCheck?.ExpressionAttributeValues).toBeDefined();
+    expect(clause(updateOf(list[3]!), 'SET')).toContain(
+      'acceptNotified = true',
+    );
     const update = updateOf(list[4]!);
     expect(clause(update, 'SET')).toContain(`acceptedPostId = \"${RID}"`);
     expect(clause(update, 'REMOVE')).toContain('unanswered');
@@ -377,8 +379,8 @@ describe('accept', () => {
     ).toBeUndefined();
   });
 
-  it('checks the reply of that question: the key holds its threadId and kind', () => {
-    const check = items(ACCEPT)[3]!.ConditionCheck as unknown as {
+  it('marks the reply of that question: the key holds its threadId and kind', () => {
+    const check = items(ACCEPT)[3]!.Update as unknown as {
       Key: { sk: string };
     };
 
