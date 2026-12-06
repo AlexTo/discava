@@ -483,6 +483,35 @@ describe('course.publicSearch', () => {
       expect(facets.durationBands).toEqual([{ value: 'gt40', count: 0 }]);
     });
 
+    it('counts a selected tag or language outside the top buckets', async () => {
+      searchMock.mockResolvedValue(
+        withAggregations({
+          tags: {
+            ...values(['sql', 9]),
+            selected: { buckets: [{ key: 'rare', doc_count: 1 }] },
+          },
+          languages: {
+            ...values(['en', 9]),
+            selected: { buckets: [{ key: 'fr', doc_count: 2 }] },
+          },
+        }),
+      );
+
+      const { facets } = await callAnonymously().publicSearch({
+        tags: ['rare'],
+        languages: ['fr'],
+      });
+
+      expect(facets.tags).toEqual([
+        { value: 'sql', count: 9 },
+        { value: 'rare', count: 1 },
+      ]);
+      expect(facets.languages).toEqual([
+        { value: 'en', count: 9 },
+        { value: 'fr', count: 2 },
+      ]);
+    });
+
     it('returns no items and no error for unknown filter values', async () => {
       searchMock.mockResolvedValue(withAggregations({}));
 
