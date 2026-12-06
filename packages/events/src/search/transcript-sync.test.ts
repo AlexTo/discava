@@ -372,6 +372,23 @@ describe('syncItemTranscripts', () => {
     await expect(t.sync()).rejects.toThrow('_bulk reported failures');
   });
 
+  it('throws on throttling even beside a refused document', async () => {
+    const t = setup({}, FILES);
+    t.client.bulk.mockResolvedValue({
+      body: {
+        errors: true,
+        items: [
+          { index: { _id: 'a', status: 201 } },
+          { index: { _id: 'b', status: 400 } },
+          { index: { _id: 'c', status: 429 } },
+          { delete: {} },
+        ],
+      },
+    });
+
+    await expect(t.sync()).rejects.toThrow('_bulk reported failures');
+  });
+
   it('throws when a delete fails', async () => {
     const t = setup({}, FILES);
     t.client.bulk.mockResolvedValue({
