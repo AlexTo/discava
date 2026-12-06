@@ -56,6 +56,16 @@ export const createCode = async (
     maxRedemptions: options.maxRedemptions,
   });
 
+// Moves a code's expiry to a day already past. The API refuses a past expiry,
+// so this is the only way to get a code that has expired.
+export const expireCode = async (courseId: string, code: string) => {
+  const coreTable = await createCoreTableService();
+  await coreTable.entities.coupon
+    .patch({ courseId, code })
+    .set({ expiresAt: '2020-11-23T23:59:59.999Z' })
+    .go();
+};
+
 // A new student with no enrolments.
 export const newStudent = (givenName = 'Sam') => apiStudent(givenName);
 

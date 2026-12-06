@@ -4,6 +4,7 @@
  */
 
 import { connectLocalPayments } from '../helpers/api.js';
+import { expireCode } from '../helpers/coupon.js';
 import { createCourse } from '../helpers/instructor-portal.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
@@ -119,6 +120,30 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     await screenshot(instructor, 'coupons-disabled');
     await instructor.getByRole('button', { name: `Enable ${code}` }).click();
     await expect(instructor.getByText('Active', { exact: true })).toBeVisible();
+  });
+
+  await test.step('the limit of an expired code is changed without touching its expiry', async () => {
+    const courseId = /my-courses\/([^/]+)\/coupons/.exec(instructor.url())?.[1];
+    expect(courseId).toBeDefined();
+    await expireCode(courseId as string, code);
+    await instructor.reload();
+    await expect(
+      instructor.getByText('Expired', { exact: true }),
+    ).toBeVisible();
+    await instructor
+      .getByRole('button', { name: `Edit limits for ${code}` })
+      .click();
+    const dialog = instructor.getByRole('dialog');
+    await expect(dialog.getByLabel('Expires on')).toHaveValue('2020-11-23');
+    await dialog.getByLabel('Maximum redemptions').fill('7');
+    await screenshot(instructor, 'coupons-edit-limits-expired');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(instructor.getByText(/0 of 7 used/)).toBeVisible();
+    await expect(
+      instructor.getByText('Expired', { exact: true }),
+    ).toBeVisible();
+    await screenshot(instructor, 'coupons-expired-limit-saved');
   });
 
   await test.step('an unused code is deleted after a confirmation', async () => {
