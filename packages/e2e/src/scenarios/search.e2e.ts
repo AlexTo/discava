@@ -64,6 +64,26 @@ test('a search for a stop word finds a course titled with it', async ({
   });
 });
 
+// The router's search parser reads an unquoted ?query=2024 as a number, which
+// crashed the results page with "Something went wrong!" (#1567).
+test('a link to a search for a number shows its results', async ({ page }) => {
+  const word = uniqueName('Sweep').replaceAll(/\W/g, '');
+  const title = `Numbers 2024 ${word}`;
+  const instructor = await apiUser('Nia', ['instructor']);
+  await createPublishedCourseViaApi(instructor, title);
+
+  await page.goto(`${PORTALS.student}/search?query=2024`);
+  await expect(
+    page.getByRole('heading', { name: 'Results for “2024”' }),
+  ).toBeVisible();
+  await expectAfterReloads(page, async () => {
+    await expect(page.getByRole('link', { name: title })).toBeVisible({
+      timeout: 2_000,
+    });
+  });
+  await screenshot(page, 'results for a numeric query');
+});
+
 // While the search collection wakes from zero, the API answers TIMEOUT for
 // minutes (#1280). The page keeps its spinner with a "starting up" note and
 // asks again by itself, rather than showing an error.
