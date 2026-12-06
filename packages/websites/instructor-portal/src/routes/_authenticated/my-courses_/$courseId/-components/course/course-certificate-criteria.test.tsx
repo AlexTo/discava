@@ -233,6 +233,39 @@ describe('CourseCertificateCriteria', () => {
       },
     );
 
+    it.each([
+      ['the assignment checkbox', uploadBox, { minUploadScorePercent: 60 }],
+      ['the quiz checkbox', () => checkbox(), { requireQuizPass: false }],
+    ] as const)(
+      'applies a click on %s made right after editing the percentage',
+      async (_name, target, extra) => {
+        const { calls, user } = renderCriteria(
+          { minUploadScorePercent: 60, requireQuizPass: false },
+          { 'course.setCertificateCriteria': () => ({}) },
+        );
+
+        await user.clear(percent());
+        await user.type(percent(), '80');
+        await user.click(target());
+
+        await waitFor(() => expect(calls).toHaveLength(2));
+        expect(calls[0].input).toEqual({
+          courseId: COURSE_ID,
+          requireQuizPass: false,
+          minUploadScorePercent: 80,
+        });
+        expect(calls[1].input).toEqual(
+          extra.requireQuizPass === false
+            ? { courseId: COURSE_ID, requireQuizPass: true }
+            : {
+                courseId: COURSE_ID,
+                requireQuizPass: false,
+                minUploadScorePercent: null,
+              },
+        );
+      },
+    );
+
     it('is disabled while certificates are off', () => {
       renderCriteria({ certificatesEnabled: false, minUploadScorePercent: 60 });
 
