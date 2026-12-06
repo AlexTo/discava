@@ -22,6 +22,7 @@ import {
   catalogueFiltersToSearch,
   parseCatalogueFilters,
 } from '../../lib/catalogue-filters';
+import { searchText } from '../../lib/search-text';
 
 // The category is the address, so it is never a filter here.
 const parseFilters = (search: Record<string, unknown>): CatalogueFilters => ({
@@ -31,8 +32,7 @@ const parseFilters = (search: Record<string, unknown>): CatalogueFilters => ({
 
 export const Route = createFileRoute('/category/$slug')({
   validateSearch: (search: Record<string, unknown>) => ({
-    ...(typeof search.query === 'string' &&
-      search.query !== '' && { query: search.query }),
+    ...(searchText(search.query) && { query: searchText(search.query) }),
     ...catalogueFiltersToSearch(parseFilters(search)),
   }),
   component: RouteComponent,

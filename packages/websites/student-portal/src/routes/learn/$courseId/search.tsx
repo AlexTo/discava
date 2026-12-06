@@ -4,6 +4,7 @@
  */
 import { createFileRoute } from '@tanstack/react-router';
 import { requireSignIn } from '../../../lib/require-sign-in';
+import { searchText } from '../../../lib/search-text';
 import { CoursePlayerLayout } from './-components/course-player';
 import { TranscriptSearchResults } from './-components/transcript-search-results';
 
@@ -11,8 +12,10 @@ import { TranscriptSearchResults } from './-components/transcript-search-results
 // student.
 export const Route = createFileRoute('/learn/$courseId/search')({
   beforeLoad: requireSignIn,
-  validateSearch: (search: Record<string, unknown>): { q?: string } =>
-    typeof search.q === 'string' ? { q: search.q } : {},
+  validateSearch: (search: Record<string, unknown>): { q?: string } => {
+    const q = searchText(search.q);
+    return q !== undefined ? { q } : {};
+  },
   component: RouteComponent,
 });
 

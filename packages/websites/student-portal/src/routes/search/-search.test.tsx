@@ -44,6 +44,25 @@ const search = (
   });
 
 describe('/search', () => {
+  it.each([
+    ['2024', '2024'],
+    ['true', 'true'],
+  ])('reads an unquoted ?query=%s as text, not a crash', async (raw, text) => {
+    renderWithCoreApi(null, {
+      routeTree,
+      path: `/search?query=${raw}`,
+      signedIn: false,
+      handlers: {
+        'course.publicSearch': () => ({ items: [], cursor: null, facets }),
+        'category.list': () => [],
+      },
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: `Results for “${text}”` }),
+    ).toBeInTheDocument();
+  });
+
   it('lists the matching courses, linking to each', async () => {
     search('linear');
 
