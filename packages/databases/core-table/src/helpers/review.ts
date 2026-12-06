@@ -267,6 +267,16 @@ export const reviewWrites = (
 
   if (write.action === 'post') {
     const text = reviewText(write.text);
+    const enrolled = (attr: any, op: any) =>
+      `${op.exists(attr.userId)} AND ${op.ne(attr.status, 'dropped')}`;
+    const enrolmentActive = (how: 'mark' | 'check') =>
+      how === 'mark'
+        ? enrolment
+            .patch(key)
+            .set({ reviewNotified: true })
+            .where(enrolled)
+            .commit()
+        : enrolment.check(key).where(enrolled).commit();
     return [
       review
         .create({
@@ -281,15 +291,7 @@ export const reviewWrites = (
         .commit(),
       // With notifications the enrolment also records that the instructors
       // were told, which a later post after a delete reads to stay quiet.
-      (write.notifications?.length
-        ? enrolment.patch(key).set({ reviewNotified: true })
-        : enrolment.check(key)
-      )
-        .where(
-          (attr, op) =>
-            `${op.exists(attr.userId)} AND ${op.ne(attr.status, 'dropped')}`,
-        )
-        .commit(),
+      enrolmentActive(write.notifications?.length ? 'mark' : 'check'),
       course
         .check({ courseId })
         .where((attr, op) => op.eq(attr.status, 'published'))
