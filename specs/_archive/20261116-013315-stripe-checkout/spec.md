@@ -14,7 +14,7 @@
 
 **Amendment (2026-11-23)**: limits on a student's own refund, set by the maintainer. No refund once half of the course is completed, and one refund per student per course: a second purchase of a course the student was refunded for at their own request is not refundable by them. Requests stay automatic, with no review. See the 2026-11-23 clarifications session, User Story 7 scenarios 1, 2 and 10 to 13, and FR-041 to FR-043.
 
-**Design page**: [`design/payments`](../../docs/src/content/docs/en/design/payments.mdx)
+**Design page**: [`design/payments`](../../../docs/src/content/docs/en/design/payments.mdx)
 
 **Parent issue**: #284
 

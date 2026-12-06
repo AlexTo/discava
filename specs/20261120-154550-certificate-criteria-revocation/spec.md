@@ -10,7 +10,7 @@
 
 **Parent issue**: #594
 
-**Related**: #276 (certificates, which this feature changes: [archived spec](../_archive/20261115-204447-certificates/spec.md)); #284 (Stripe checkout and refunds: [spec](../20261116-013315-stripe-checkout/spec.md)); #102 part 3 (grading of uploaded work, not built yet); #592 (add a certificate to a LinkedIn profile, specified in parallel); #290 (path certificates).
+**Related**: #276 (certificates, which this feature changes: [archived spec](../_archive/20261115-204447-certificates/spec.md)); #284 (Stripe checkout and refunds: [spec](../_archive/20261116-013315-stripe-checkout/spec.md)); #102 part 3 (grading of uploaded work, not built yet); #592 (add a certificate to a LinkedIn profile, specified in parallel); #290 (path certificates).
 
 **Design page**: [`design/certificates`](../../docs/src/content/docs/en/design/certificates.mdx)
 

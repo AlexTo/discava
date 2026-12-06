@@ -5,7 +5,7 @@ description: "Task list for Stripe checkout for paid courses"
 
 # Tasks: Stripe Checkout for Paid Courses
 
-**Input**: Design documents from `/specs/20261116-013315-stripe-checkout/`
+**Input**: Design documents from `/specs/_archive/20261116-013315-stripe-checkout/`
 
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 
