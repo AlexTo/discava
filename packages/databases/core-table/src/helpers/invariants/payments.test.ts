@@ -269,6 +269,22 @@ describe('payments: price, orders and the connection', () => {
       expect(violationsOf('order-shape')).toEqual([]);
     });
 
+    it.each(['unavailable', 'duplicate', 'mismatch'] as const)(
+      'accepts an order refunded as %s whose refund failed, with no refund request',
+      (refundReason) => {
+        paidTable();
+        Object.assign(table.orders[0], {
+          status: 'refunded',
+          refundedAt: LATER,
+          refundedAmount: 1999,
+          refundReason,
+          refundFailedAt: LATER,
+        });
+        table.enrolments[0].orderId = 'o2';
+        expect(violationsOf('order-shape')).toEqual([]);
+      },
+    );
+
     it('reports a paid order with refundFailedAt that still has refundedAt', () => {
       paidTable();
       Object.assign(table.orders[0], {

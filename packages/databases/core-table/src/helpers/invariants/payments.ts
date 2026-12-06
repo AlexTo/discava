@@ -133,7 +133,13 @@ export const checkOrderShape = (snapshot: TableSnapshot): Violation[] => {
     ) {
       problems.push('paid with refundFailedAt, but refundedAt is set');
     }
-    if (order.refundFailedAt !== undefined) {
+    // An automatic refund (`unavailable`, `duplicate`, `mismatch`) is never
+    // requested, so its failure has no request to follow.
+    const automaticRefund =
+      order.status === 'refunded' &&
+      order.refundReason !== undefined &&
+      order.refundReason !== 'requested';
+    if (order.refundFailedAt !== undefined && !automaticRefund) {
       if (order.refundRequestedAt === undefined) {
         problems.push('refund failed, but no refund was requested');
       } else if (order.refundFailedAt < order.refundRequestedAt) {
