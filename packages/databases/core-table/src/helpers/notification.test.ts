@@ -250,6 +250,76 @@ describe('publishNotification', () => {
     expect(state.unreadCount).toBe(1);
   });
 
+  it('answers duplicate for a delivered notification published again after mark-all', async () => {
+    const { service, rows } = createFakeNotificationTable();
+    expect(await publishNotification(service, input())).toBe('created');
+    const state = rows.notificationState!.get('student-1')!;
+    const markAll = (at: string) => {
+      state.readThrough = `${AT}#${idOf()}`;
+      state.readThroughAt = at;
+      state.unreadCount = 0;
+    };
+    markAll('2026-11-16T12:05:00.000Z');
+    const notifications = rows.notification!.size;
+
+    expect(
+      await publishNotification(
+        service,
+        input(),
+        new Date('2026-11-16T12:10:00.000Z'),
+      ),
+    ).toBe('duplicate');
+    expect(rows.notification!.size).toBe(notifications);
+    expect(state.unreadCount).toBe(0);
+
+    markAll('2026-11-16T12:20:00.000Z');
+    expect(
+      await publishNotification(
+        service,
+        input(),
+        new Date('2026-11-16T12:30:00.000Z'),
+      ),
+    ).toBe('duplicate');
+    expect(rows.notification!.size).toBe(notifications);
+    expect(state.unreadCount).toBe(0);
+  });
+
+  it('answers duplicate for a moved copy published again after a second mark-all', async () => {
+    const { service, rows } = createFakeNotificationTable();
+    await publishNotification(service, input());
+    const state = rows.notificationState!.get('student-1')!;
+    state.readThrough = `2026-11-16T12:00:00.000Z#${'f'.repeat(16)}`;
+    state.readThroughAt = '2026-11-16T12:05:00.000Z';
+    state.unreadCount = 0;
+    const late = input({
+      dedupeKey: 'late',
+      occurredAt: '2026-11-16T11:00:00.000Z',
+    });
+    expect(
+      await publishNotification(
+        service,
+        late,
+        new Date('2026-11-16T12:10:00.000Z'),
+      ),
+    ).toBe('created');
+    const notifications = rows.notification!.size;
+
+    // A second mark-all reads the moved copy and moves readThrough on.
+    state.readThrough = `2026-11-16T13:00:00.000Z#${'f'.repeat(16)}`;
+    state.readThroughAt = '2026-11-16T13:05:00.000Z';
+    state.unreadCount = 0;
+
+    expect(
+      await publishNotification(
+        service,
+        late,
+        new Date('2026-11-16T13:10:00.000Z'),
+      ),
+    ).toBe('duplicate');
+    expect(rows.notification!.size).toBe(notifications);
+    expect(state.unreadCount).toBe(0);
+  });
+
   it('sorts a late notification just past a future-dated readThrough', async () => {
     const { service, rows } = createFakeNotificationTable();
     await publishNotification(service, input());
