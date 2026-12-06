@@ -312,6 +312,25 @@ describe('CoursePage', () => {
     expect(screen.queryByText('Elimination with matrices')).toBeNull();
   });
 
+  it('lets the first module be closed, and leaves it closed', async () => {
+    const { user } = renderPage();
+    const first = await screen.findByRole('button', { name: /Module 1/ });
+    const second = screen.getByRole('button', { name: /Orthogonality/ });
+    expect(first).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(first);
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    expect(second).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(second);
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    expect(second).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(second);
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    expect(second).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('marks an assignment in the outline with its label, and a lesson not', async () => {
     renderPage();
 
