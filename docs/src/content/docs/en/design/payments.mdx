@@ -156,7 +156,7 @@ core-api's `payment.requestRefund` lets a student refund their own purchase, and
 - no refund has been requested for it yet;
 - the student hasn't completed the course;
 - the student has completed less than `REFUND_PROGRESS_LIMIT_PERCENT` (50) of it, computed when the request is made from their completions and the current curriculum (`readRefundLimits`), not read from the stored `progressPercent`;
-- none of the student's earlier orders for the course was refunded at their own request (`refundRequestedAt` set; an operator's refund or an automatic refund doesn't count);
+- none of the student's earlier orders for the course was refunded at their own request (`refundRequestedAt` set; an operator's refund, an automatic refund or a refund that failed (`refundFailedAt` set) doesn't count);
 - it is within `REFUND_WINDOW_DAYS` (14) of payment.
 
 `requestRefund` asks Stripe to refund what's left of the amount, with an idempotency key built from the order ID, then sets `refundRequestedAt` on the order. It never moves the order or the enrolment itself: the `charge.refunded` that follows does. Stripe is called before the mark, so a crash between the two leaves a refund the notice still records, never a mark with no refund.

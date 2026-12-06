@@ -979,8 +979,9 @@ export const refundEligibility = ({
 
 /**
  * Whether an earlier order of the student's for the course was refunded at
- * their own request. An operator's refund (no `refundRequestedAt`) and an
- * automatic one (`duplicate`, `unavailable`, `mismatch`) don't count.
+ * their own request. An operator's refund (no `refundRequestedAt`), an
+ * automatic one (`duplicate`, `unavailable`, `mismatch`) and one that failed
+ * (`refundFailedAt`: the student was not refunded) don't count.
  */
 export const readRefundedBefore = async ({
   coreTable,
@@ -998,7 +999,8 @@ export const readRefundedBefore = async ({
     (o) =>
       o.status === 'refunded' &&
       o.refundReason === 'requested' &&
-      o.refundRequestedAt !== undefined,
+      o.refundRequestedAt !== undefined &&
+      o.refundFailedAt === undefined,
   );
 };
 
