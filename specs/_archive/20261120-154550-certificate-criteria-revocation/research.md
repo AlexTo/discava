@@ -4,7 +4,7 @@ Decisions made while planning, each with what was rejected. File and function na
 
 ## R-1: Completion stays as it is; the criteria gate only the certificate
 
-**Decision**: An enrolment still becomes `completed` when every effectively visible item has an `itemCompletion`, and a quiz item still completes when it is passed or its attempts are used up ([progress and completion](../../docs/src/content/docs/en/design/progress-and-completion.mdx)). `recalculateStudent` (`packages/events/src/progress/recalculate.ts`) keeps writing that exactly as today. What changes is its last step: it calls `issueCertificate` only when the course's criteria are also met.
+**Decision**: An enrolment still becomes `completed` when every effectively visible item has an `itemCompletion`, and a quiz item still completes when it is passed or its attempts are used up ([progress and completion](../../../docs/src/content/docs/en/design/progress-and-completion.mdx)). `recalculateStudent` (`packages/events/src/progress/recalculate.ts`) keeps writing that exactly as today. What changes is its last step: it calls `issueCertificate` only when the course's criteria are also met.
 
 **Rationale**: `completed` already has readers that must not change meaning: the refund period (a student cannot ask for a refund after completing, checkout spec FR-032, added by its 2026-11-19 amendment), My Learning, the analytics funnel, `completed-at-iff-completed` and `certificate-has-completed-enrolment`. Completion is also permanent, and criteria can change, so tying the two would mean either un-completing students or completing them late.
 
