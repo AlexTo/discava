@@ -188,6 +188,17 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     await expect(visitor).toHaveURL(`${coursePage}#modules`);
     await screenshot(visitor, 'course page after choosing Modules');
   });
+
+  await test.step('the first module can be closed, and stays closed', async () => {
+    const module = visitor
+      .getByRole('region', { name: /modules? in this course/ })
+      .locator('button[aria-expanded]')
+      .first();
+    await expect(module).toHaveAttribute('aria-expanded', 'true');
+    await module.click();
+    await expect(module).toHaveAttribute('aria-expanded', 'false');
+    await screenshot(visitor, 'course page with the first module closed');
+  });
 });
 
 // A course that is archived is not found for anyone, including a student who
