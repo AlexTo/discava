@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   startOrder: vi.fn(),
   attach: vi.fn(),
   expire: vi.fn(),
+  expireSession: vi.fn(),
+  expireWrites: vi.fn(),
   refund: vi.fn(),
   mark: vi.fn(),
 }));
@@ -73,13 +75,16 @@ vi.mock('@discava/core-table', async (importOriginal) => ({
   startOrder: mocks.startOrder,
   attachCheckoutSession: mocks.attach,
   expireOrder: mocks.expire,
+  expireOrderWrites: mocks.expireWrites,
   markRefundRequested: mocks.mark,
 }));
 
 vi.mock('@discava/common-server-utils/stripe/client', () => ({
   withStripe: vi.fn(async (call: (stripe: unknown) => unknown) =>
     call({
-      checkout: { sessions: { create: mocks.create } },
+      checkout: {
+        sessions: { create: mocks.create, expire: mocks.expireSession },
+      },
       refunds: { create: mocks.refund },
     }),
   ),
@@ -108,6 +113,7 @@ const order = {
   courseId: 'c1',
   accountId: 'acct_1',
   courseTitle: 'Algebra',
+  listAmount: 4900,
   amount: 4900,
   currency: 'usd',
   status: 'pending',
@@ -233,6 +239,50 @@ describe('payment.checkout', () => {
     expect(second).toEqual(first);
     expect(mocks.startOrder).toHaveBeenCalledTimes(1);
     expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with an open checkout after the price changed', () => {
+    const open = {
+      ...order,
+      checkoutSessionId: 'cs_old',
+      checkoutUrl: 'https://pay/cs_old',
+      expiresAt: '2099-01-01T00:00:00.000Z',
+    };
+    const newOrder = { ...order, orderId: 'o2' };
+
+    beforeEach(() => {
+      mocks.open = open;
+      mocks.orders = [open];
+      mocks.startOrder.mockResolvedValue(newOrder);
+      mocks.create.mockResolvedValue({ id: 'cs_new', url: 'https://pay/new' });
+    });
+
+    it.each([
+      ['raised', { priceAmount: 9900 }],
+      ['lowered', { priceAmount: 1000 }],
+      ['moved to another currency', { priceCurrency: 'eur' }],
+    ])('replaces it when the price is %s', async (_, change) => {
+      mocks.db = { course: { ...course, ...change } };
+      expect(await caller.checkout({ courseId: 'c1' })).toEqual({
+        checkoutUrl: 'https://pay/new',
+      });
+      expect(mocks.expireSession).toHaveBeenCalledWith('cs_old');
+      expect(mocks.startOrder).toHaveBeenCalledTimes(1);
+      // The old order is expired in the new order's transaction.
+      mocks.startOrder.mock.calls[0]?.[0].extraWrites({}, newOrder);
+      expect(mocks.expireWrites).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ orderId: 'o1' }),
+      );
+    });
+
+    it('still reuses it when the price is unchanged', async () => {
+      expect(await caller.checkout({ courseId: 'c1' })).toEqual({
+        checkoutUrl: 'https://pay/cs_old',
+      });
+      expect(mocks.startOrder).not.toHaveBeenCalled();
+      expect(mocks.expireSession).not.toHaveBeenCalled();
+    });
   });
 
   it('expires the order and fails when Stripe does', async () => {
