@@ -113,6 +113,26 @@ const validate = (input: {
   return built;
 };
 
+// Where a notification with this id is stored, if it is: at its own position
+// or at one a mark-all moved it to, which lies between the two.
+const storedOccurredAt = async (
+  service: CoreTable,
+  userId: string,
+  occurredAt: string,
+  id: string,
+  readThrough: string,
+) => {
+  const through = parseNotificationPosition(readThrough);
+  const { data } = await service.entities.notification.query
+    .primary({ userId })
+    .between(
+      { occurredAt, id: '0'.repeat(16) },
+      { occurredAt: through?.occurredAt ?? occurredAt, id: 'f'.repeat(16) },
+    )
+    .go({ pages: 'all' });
+  return data.find((n) => n.id === id)?.occurredAt;
+};
+
 /**
  * The transaction items that publish one notification: its create, and the
  * user's state create or update. Add them to the producer's own
@@ -138,7 +158,18 @@ export const notificationWrites = async (
     state?.readThrough !== undefined &&
     notificationPosition(occurredAt, id) <= state.readThrough
   ) {
-    if (
+    const stored = await storedOccurredAt(
+      service,
+      input.userId,
+      input.occurredAt,
+      id,
+      state.readThrough,
+    );
+    if (stored !== undefined) {
+      // Already delivered, here or moved past an earlier mark-all. Create it
+      // at the stored position so the create reports 'duplicate'.
+      occurredAt = stored;
+    } else if (
       state.readThroughAt !== undefined &&
       now.toISOString() > state.readThroughAt
     ) {
