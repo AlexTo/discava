@@ -69,19 +69,18 @@ const relativeTime = (iso: string): string => {
   return 'just now';
 };
 
-// Which section a message from the server is about, by what it names.
+// Which section an error from the server is about: the field the API named
+// for an image, else the name when the message says so.
 const fieldOf = (
+  error: unknown,
   message: string,
-): 'name' | 'logo' | 'icon' | 'share-image' | undefined =>
-  /\bname\b/i.test(message)
-    ? 'name'
-    : /\bshare image\b/i.test(message)
-      ? 'share-image'
-      : /\blogo\b/i.test(message)
-        ? 'logo'
-        : /\bicon\b/i.test(message)
-          ? 'icon'
-          : undefined;
+): 'name' | 'logo' | 'icon' | 'share-image' | undefined => {
+  const field = (error as { data?: { field?: unknown } } | null)?.data?.field;
+  if (field === 'logo' || field === 'icon' || field === 'share-image') {
+    return field;
+  }
+  return /\bname\b/i.test(message) ? 'name' : undefined;
+};
 
 const NAME_MESSAGE = `The name must be 1–${BRAND_NAME_MAX_LENGTH} characters.`;
 
@@ -200,7 +199,9 @@ export function BrandingForm({
   const name = nameText.trim() || DEFAULT_BRAND_NAME;
   const conflict = save.error as { data?: { code?: string } } | null;
   const isConflict = conflict?.data?.code === 'CONFLICT';
-  const serverField = serverError ? fieldOf(serverError) : undefined;
+  const serverField = serverError
+    ? fieldOf(save.error, serverError)
+    : undefined;
   const nameMessage = nameInvalid
     ? NAME_MESSAGE
     : serverField === 'name'

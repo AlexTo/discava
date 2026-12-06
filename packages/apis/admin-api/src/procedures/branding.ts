@@ -17,6 +17,7 @@ import {
   bestEffortDetachPublicMediaObject,
   presignPublicMediaUpload,
 } from '@discava/common-server-utils/public-media';
+import { FieldError } from '@discava/common-server-utils/trpc-api-base';
 import {
   BrandConflictError,
   BrandValidationError,
@@ -143,7 +144,11 @@ export const saveBranding = adminProcedure
       if (next) {
         const result = await inspectBrandImage(kind, next);
         if (!result.ok) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: result.message });
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: result.message,
+            cause: new FieldError(kind, result.message),
+          });
         }
         added.push(next);
       }

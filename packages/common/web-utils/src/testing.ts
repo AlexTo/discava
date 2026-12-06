@@ -31,6 +31,8 @@ export class ApiError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    // What the API adds to the error's `data`, e.g. `{ field: 'logo' }`.
+    readonly data: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -116,7 +118,12 @@ export const fakeTrpcFetch =
           error: {
             message: (error as Error).message,
             code: -32000,
-            data: { code, httpStatus, path },
+            data: {
+              code,
+              httpStatus,
+              path,
+              ...(error instanceof ApiError ? error.data : {}),
+            },
           },
         },
         httpStatus,
