@@ -196,10 +196,16 @@ export const postReview = courseProcedure
     // The instructors are told in the same transaction as the post. Anything
     // the transaction cancels over that the review itself doesn't explain (an
     // instructor's unread count changed or was held by another transaction,
-    // or the same student's earlier review was deleted and posted again,
-    // which names the same notification) is retried without the
+    // or the same student's earlier review was deleted and posted again
+    // by a request that read the enrolment before it was marked) is retried without the
     // notifications: the review matters more than the notice.
-    const notifications = await instructorNotifications(coreTable, post);
+    // A student who deleted a review and posts again has told them already.
+    const { data: enrolment } = await coreTable.entities.enrolment
+      .get({ courseId, userId })
+      .go();
+    const notifications = enrolment?.reviewNotified
+      ? []
+      : await instructorNotifications(coreTable, post);
     const withoutNotifications = () =>
       commit(coreTable, post, (retried) =>
         postCancelled(coreTable, courseId, userId, retried),

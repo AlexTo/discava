@@ -58,6 +58,12 @@ export const createEnrolmentEntity = async () =>
         orderId: {
           type: 'string',
         },
+        // Set when the student's review first told the course's instructors,
+        // and never cleared, so deleting the review and posting another does
+        // not tell them again. Written only by reviewWrites.
+        reviewNotified: {
+          type: 'boolean',
+        },
         createdAt: {
           type: 'string',
           required: true,
