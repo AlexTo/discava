@@ -239,18 +239,19 @@ export const attachContentItemCaption = courseProcedure
     // after it was read.
     await putCaptionFile(key, bytes);
     try {
-      await coreTable.entities.contentItem
-        .patch(ref)
-        .set({
-          captionTracks: change.tracks,
-          captionTracksRev: rev + 1,
-          // A track now exists, so captioning is no longer waiting or failed.
-          ...(item.captionsStatus === 'failed' ||
-          item.captionsStatus === 'pending'
-            ? { captionsStatus: 'ready' as const }
-            : {}),
-        })
-        .remove(['captionsPendingSince'])
+      const patch = coreTable.entities.contentItem.patch(ref).set({
+        captionTracks: change.tracks,
+        captionTracksRev: rev + 1,
+        // A track now exists, so captioning is no longer failed. A pending
+        // status stays: Transcribe's result is still applied when it arrives.
+        ...(item.captionsStatus === 'failed'
+          ? { captionsStatus: 'ready' as const }
+          : {}),
+      });
+      await (item.captionsStatus === 'failed'
+        ? patch.remove(['captionsPendingSince'])
+        : patch
+      )
         .where(captionWriteCondition(rev, nonce))
         .go();
     } catch (error) {
