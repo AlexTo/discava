@@ -189,6 +189,7 @@ export const recalculateStudent = async (
       curriculum,
       quizSummaries,
       submissions,
+      completedContentItemIds: completions.map((c) => c.contentItemId),
     });
     certificate = await issueCertificate({
       coreTable,

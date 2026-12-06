@@ -96,6 +96,28 @@ describe('evaluateCertificateCriteria', () => {
     });
   });
 
+  it('states the items completed, not the items visible, when completions are given', () => {
+    const { met, assessment } = evaluateCertificateCriteria({
+      criteria: DEFAULT_CERTIFICATE_CRITERIA,
+      curriculum: curriculumOf([text, quiz('q1', 70)]),
+      quizSummaries: [],
+      completedContentItemIds: ['t1'],
+    });
+    expect(met).toBe(true);
+    expect(assessment.itemCount).toBe(1);
+  });
+
+  it('does not count a completed item that is hidden, and is not met with none counted', () => {
+    const { met, assessment } = evaluateCertificateCriteria({
+      criteria: DEFAULT_CERTIFICATE_CRITERIA,
+      curriculum: curriculumOf([{ ...text, visibility: 'hidden' as const }]),
+      quizSummaries: [],
+      completedContentItemIds: ['t1'],
+    });
+    expect(met).toBe(false);
+    expect(assessment.itemCount).toBe(0);
+  });
+
   it('is not met while a quiz is failed', () => {
     const { met, requirements } = evaluateCertificateCriteria({
       criteria: required,

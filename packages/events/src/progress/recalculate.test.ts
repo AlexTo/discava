@@ -512,6 +512,38 @@ describe('recalculateStudent', () => {
       expect(reads.quizSummaries).not.toHaveBeenCalled();
     });
 
+    it('states the items the student completed when items were added after completion', async () => {
+      completed('a');
+      completedEnrolment();
+
+      await recalculate();
+
+      expect([...db.certificates.values()][0]).toMatchObject({
+        assessment: { itemCount: 1 },
+      });
+    });
+
+    it('counts only completed items that are still visible, and issues none when there are none', async () => {
+      completed('a', 'b');
+      completedEnrolment();
+      const hidden: Curriculum = {
+        ...curriculum,
+        contentItems: curriculum.contentItems.map((item) =>
+          item.contentItemId === 'a' || item.contentItemId === 'b'
+            ? { ...item, visibility: 'hidden' as const }
+            : item,
+        ),
+      };
+      await recalculateStudent(coreTable, 'course-1', hidden, 'student-1', NOW);
+      expect(db.certificates.size).toBe(0);
+
+      completed('a', 'c');
+      await recalculateStudent(coreTable, 'course-1', hidden, 'student-1', NOW);
+      expect([...db.certificates.values()][0]).toMatchObject({
+        assessment: { itemCount: 1 },
+      });
+    });
+
     describe('when quiz pass is required', () => {
       beforeEach(() => {
         db.course = {
