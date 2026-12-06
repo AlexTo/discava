@@ -45,6 +45,25 @@ describe('parseWebVtt', () => {
     expect(cues[0].text).toBe('One two');
   });
 
+  it('accepts no whitespace around the arrow', () => {
+    const cues = parseWebVtt(
+      'WEBVTT\n\n00:00:01.000-->00:00:04.000\nnarwhalnospace hello world\n',
+    );
+    expect(cues).toEqual([
+      { start: 1, end: 4, text: 'narwhalnospace hello world' },
+    ]);
+  });
+
+  it('accepts whitespace on one side of the arrow and keeps settings', () => {
+    const cues = parseWebVtt(
+      'WEBVTT\n\n00:01.000 -->00:02.000 align:start\nA\n\n00:03.000--> 00:04.000\nB\n',
+    );
+    expect(cues).toEqual([
+      { start: 1, end: 2, text: 'A' },
+      { start: 3, end: 4, text: 'B' },
+    ]);
+  });
+
   it('ignores cue settings', () => {
     const cues = parseWebVtt(
       'WEBVTT\n\n00:01.000 --> 01:02:03.500 align:start line:0%\nHi\n',
