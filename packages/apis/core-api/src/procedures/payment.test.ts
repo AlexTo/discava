@@ -598,6 +598,7 @@ describe('refunds', () => {
       await expect(caller.myOrder({ courseId: 'c1' })).resolves.toEqual({
         status: 'paid',
         amount: 4900,
+        refundableAmount: 4900,
         currency: 'usd',
         paidAt: PAID,
         refundWindowDays: 14,
@@ -605,6 +606,13 @@ describe('refunds', () => {
         refundProgressLimitPercent: 50,
         canRequestRefund: true,
       });
+    });
+
+    it('returns the amount still refundable after a partial refund', async () => {
+      mocks.orders = [{ ...mocks.orders[0], refundedAmount: 1000 }];
+      const result = await caller.myOrder({ courseId: 'c1' });
+      expect(result).toMatchObject({ amount: 4900, refundableAmount: 3900 });
+      expect(result).not.toHaveProperty('refundedAmount');
     });
 
     it('offers no refund for a free order made by a code', async () => {
