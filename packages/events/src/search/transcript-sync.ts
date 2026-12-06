@@ -45,14 +45,46 @@ export interface TranscriptSyncResult {
   removed: number;
 }
 
+interface BulkItemResult {
+  index?: BulkItemOutcome;
+  delete?: BulkItemOutcome;
+}
+interface BulkItemOutcome {
+  _id?: string;
+  status?: number;
+  error?: unknown;
+}
+
+// Throws on a failed action the retry could fix (throttling, a server error, a
+// failed delete). An index action OpenSearch refuses as a bad document (4xx
+// other than 429) is logged and skipped: retrying it never succeeds, and
+// throwing would fail the item's other documents and the rest of the batch.
 const assertNoBulkErrors = (response: {
   errors: boolean;
   items: unknown[];
 }) => {
-  if (response.errors) {
+  if (!response.errors) {
+    return;
+  }
+  const failures = (response.items as BulkItemResult[]).filter((result) => {
+    const outcome = result.index ?? result.delete;
+    return outcome?.error !== undefined || (outcome?.status ?? 200) >= 300;
+  });
+  const retryable = failures.filter((result) => {
+    const status = result.index?.status ?? 0;
+    return !result.index || status === 429 || status >= 500 || status < 400;
+  });
+  if (retryable.length > 0 || failures.length === 0) {
     throw new Error(
       `_bulk reported failures: ${JSON.stringify(response.items)}`,
     );
+  }
+  for (const result of failures) {
+    logger.error('OpenSearch refused a transcript document; skipping it', {
+      id: result.index?._id,
+      status: result.index?.status,
+      error: result.index?.error,
+    });
   }
 };
 

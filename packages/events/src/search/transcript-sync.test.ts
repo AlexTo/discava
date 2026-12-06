@@ -366,10 +366,39 @@ describe('syncItemTranscripts', () => {
   it('throws when _bulk reports errors', async () => {
     const t = setup({}, FILES);
     t.client.bulk.mockResolvedValue({
-      body: { errors: true, items: [{ index: { status: 400 } }] },
+      body: { errors: true, items: [{ index: { status: 503 } }] },
     });
 
     await expect(t.sync()).rejects.toThrow('_bulk reported failures');
+  });
+
+  it('throws when a delete fails', async () => {
+    const t = setup({}, FILES);
+    t.client.bulk.mockResolvedValue({
+      body: { errors: true, items: [{ delete: { status: 400 } }] },
+    });
+
+    await expect(t.sync()).rejects.toThrow('_bulk reported failures');
+  });
+
+  it('skips a document OpenSearch refuses instead of failing the sync', async () => {
+    const t = setup({}, FILES);
+    t.client.bulk.mockResolvedValue({
+      body: {
+        errors: true,
+        items: [
+          {
+            index: {
+              _id: 'x',
+              status: 400,
+              error: { type: 'mapper_parsing_exception' },
+            },
+          },
+        ],
+      },
+    });
+
+    await expect(t.sync()).resolves.toBeDefined();
   });
 
   it('only reads the table', async () => {
