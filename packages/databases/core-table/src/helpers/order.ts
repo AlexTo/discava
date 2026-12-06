@@ -672,8 +672,13 @@ export const refundOrder = async ({
  * only gets `refundFailedAt`, so support can find the student who paid twice
  * and was never refunded. Both writes are conditioned on the order being
  * `refunded` (the second also on `refundFailedAt` being absent), so a repeated
- * or retried failure changes nothing. Returns `reversed` for the move,
- * `repurchased` for the mark, and `false` when nothing was written.
+ * or retried failure changes nothing. An order refunded automatically
+ * (`unavailable`, `duplicate` or `mismatch`: the student never had access)
+ * is not moved back and no enrolment is restored; it stays `refunded` and
+ * gets `refundFailedAt` (once), so the admin's refund-failures list shows it.
+ * Returns `reversed` for the move, `repurchased` for the mark of a requested
+ * refund, `automatic` for the mark of an automatic one, and `false` when
+ * nothing was written.
  */
 export const reverseRefund = async ({
   coreTable,
@@ -683,13 +688,28 @@ export const reverseRefund = async ({
   coreTable: CoreTable;
   order: Pick<OrderRecord, 'orderId'>;
   now: string;
-}): Promise<false | 'reversed' | 'repurchased'> => {
+}): Promise<false | 'reversed' | 'repurchased' | 'automatic'> => {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const order = await get(coreTable, named.orderId);
     if (!order) throw new NotFoundError();
-    if (order.status !== 'refunded' || order.refundReason !== 'requested') {
-      return false;
+    if (order.status !== 'refunded') return false;
+    if (order.refundReason && order.refundReason !== 'requested') {
+      try {
+        await coreTable.entities.order
+          .patch({ orderId: order.orderId })
+          .set({ refundFailedAt: now })
+          .where(
+            (attr, op) =>
+              `${op.eq(attr.status, 'refunded')} AND ${op.notExists(attr.refundFailedAt)}`,
+          )
+          .go();
+        return 'automatic';
+      } catch (error) {
+        if (!isConditionalFailure(error)) throw error;
+        return false;
+      }
     }
+    if (order.refundReason !== 'requested') return false;
     const { data: enrolment } = await coreTable.entities.enrolment
       .get({ courseId: order.courseId, userId: order.userId })
       .go();
