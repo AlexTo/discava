@@ -148,6 +148,8 @@ export interface Step<T> {
   notify?: () => ReturnType<typeof discussionNotificationWrites>;
 }
 
+type Notifications = Awaited<ReturnType<typeof discussionNotificationWrites>>;
+
 // Reads, decides and writes. A cancelled transaction is run again from the
 // reads, so the error is decided on fresh state. The retry policy (several
 // attempts, exponential backoff with full jitter, then CONFLICT) is
@@ -161,23 +163,32 @@ export const writeWithRetry = <T>(
     if (!op) {
       return { committed: true, value: await result() };
     }
+    const toBadRequest = (error: unknown) =>
+      error instanceof DiscussionInputError
+        ? new TRPCError({ code: 'BAD_REQUEST', message: error.message })
+        : error;
+    const transaction = (notifications: Notifications) =>
+      coreTable.transaction.write((entities) => {
+        const items = discussionWrites(entities, op);
+        return items ? [...items, ...notifications] : [];
+      });
+    // The post is validated before the notification items are built: they
+    // read the same body and refuse what the post would have refused. Items
+    // are built lazily, so this dry run does no I/O.
+    try {
+      transaction([]).params();
+    } catch (error) {
+      throw toBadRequest(error);
+    }
     // Built fresh on every attempt: they pin the user's notification state.
     // A cancellation from a notification that already exists (a retry)
     // runs the step again, which finds the post or answer already written.
     const notifications = (await notify?.()) ?? [];
     let canceled: boolean;
     try {
-      ({ canceled } = await coreTable.transaction
-        .write((entities) => {
-          const items = discussionWrites(entities, op);
-          return items ? [...items, ...notifications] : [];
-        })
-        .go());
+      ({ canceled } = await transaction(notifications).go());
     } catch (error) {
-      if (error instanceof DiscussionInputError) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: error.message });
-      }
-      throw error;
+      throw toBadRequest(error);
     }
     return canceled
       ? { committed: false }
