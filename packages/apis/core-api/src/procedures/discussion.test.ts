@@ -821,6 +821,23 @@ describe('reply', () => {
     });
   });
 
+  it("stamps the reply notification with the server's time, not the post id's", async () => {
+    write.mockImplementation(async () => (created(), { canceled: false }));
+    // A reply form opened 5 minutes before it is submitted.
+    const submitted = new Date(postIdTime(NEW_ID) + 5 * 60_000);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(submitted);
+    try {
+      await as(ME).reply(input);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(discussionNotificationWrites.mock.calls[0][1]).toMatchObject({
+      kind: 'reply',
+      reply: { createdAt: submitted.toISOString() },
+    });
+  });
+
   it('adds no notification items when the helper returns none (a self-reply)', async () => {
     discussionNotificationWrites.mockResolvedValue([]);
     write.mockImplementation(async () => (created(), { canceled: false }));
@@ -1051,6 +1068,20 @@ describe('accept', () => {
       question: { postId: 'q1' },
       reply: { postId: 'r1' },
     });
+  });
+
+  it('passes the accept time and the reply marker to the notifications', async () => {
+    await as(ME).accept(input);
+    put(replyPost('r1', { acceptNotified: true }));
+    await as(ME).accept({ ...input, postId: null });
+    put(question({ authorId: ME }));
+    await as(ME).accept(input);
+    const [first, second] = discussionNotificationWrites.mock.calls.map(
+      ([, event]) => event,
+    );
+    expect(first.reply.acceptNotified).toBeUndefined();
+    expect(second.reply.acceptNotified).toBe(true);
+    expect(typeof first.at).toBe('string');
   });
 
   it('notifies nobody when the answer is removed or repeated', async () => {

@@ -28,7 +28,7 @@ Returns the items the procedure adds to its `discussionWrites` transaction, from
 | `reply` | `discussion.reply` to the question's author, unless the replier is that author. `dedupeKey` = the reply's `postId`; `occurredAt` = the reply's `createdAt` |
 | `accepted` | `discussion.accepted` to the reply's author unless `acceptedBy` is that author; `discussion.answered` to the question's author unless `acceptedBy` is that author. `dedupeKey` = `<threadId>:<postId>`; `occurredAt` = `at` |
 
-Rules: nothing for a reply or question that is not `shown`; a duplicate (retry, or accepting the same reply again) cancels on the notification create and the caller treats it as already done; at most two notifications per event, so a transaction stays at most 11 items. The helper does not check that the recipient still has access: the lesson link is refused for someone who has dropped, as any course link is.
+Rules: nothing for a reply or question that is not `shown`; a duplicate retry cancels on the notification create and the caller treats it as already done; accepting a reply notifies once: `accept` sets `acceptNotified` on the reply in its transaction, and accepting a marked reply again (after an unaccept) adds no notification items, so the repeat neither notifies nor emails again while the first still dates at `at`; at most two notifications per event, so a transaction stays at most 11 items. The helper does not check that the recipient still has access: the lesson link is refused for someone who has dropped, as any course link is.
 
 ## Producer call sites
 

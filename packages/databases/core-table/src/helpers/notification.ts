@@ -38,7 +38,9 @@ export const transactionEntities = (service: CoreTable) =>
 //   every later one moves its unreadCount in the same transaction,
 //   conditioned on the state's `version`;
 // - a notification at or before the user's `readThrough` is created read and
-//   isn't counted.
+//   isn't counted, unless it is written after `readThroughAt`: then it is
+//   unread and moved to 1ms past `readThrough`, so it is never hidden by a mark-all
+//   that ran before it existed.
 
 const MAX_STATE_RETRIES = 3;
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -120,18 +122,39 @@ const validate = (input: {
 export const notificationWrites = async (
   service: CoreTable,
   input: NotificationInput,
+  now = new Date(),
 ): Promise<NotificationTransactionItems> => {
   const built = validate(input);
-  const { userId, type, occurredAt } = input;
+  const { userId, type } = input;
   const id = notificationId(type, input.dedupeKey);
   const { notification, notificationState } = transactionEntities(service);
 
   const { data: state } = await service.entities.notificationState
     .get({ userId })
     .go();
-  const alreadyRead =
+  let occurredAt = input.occurredAt;
+  let alreadyRead = false;
+  if (
     state?.readThrough !== undefined &&
-    notificationPosition(occurredAt, id) <= state.readThrough;
+    notificationPosition(occurredAt, id) <= state.readThrough
+  ) {
+    if (
+      state.readThroughAt !== undefined &&
+      now.toISOString() > state.readThroughAt
+    ) {
+      // Written after "Mark all read", so the recipient hasn't seen it, even
+      // though its own time (a client-minted id's, or an announcement's) is
+      // older. Sort it just past readThrough so it counts as unread. The new
+      // position depends only on readThrough, never on the write time, so a
+      // retry builds the same key and the create reports 'duplicate'.
+      const through = parseNotificationPosition(state.readThrough);
+      occurredAt = new Date(
+        through ? Date.parse(through.occurredAt) + 1 : Date.parse(occurredAt),
+      ).toISOString();
+    } else {
+      alreadyRead = true;
+    }
+  }
 
   const created = notification
     .create({
@@ -166,9 +189,10 @@ export const notificationWrites = async (
 export const publishNotification = async (
   service: CoreTable,
   input: NotificationInput,
+  now = new Date(),
 ): Promise<'created' | 'duplicate'> => {
   for (let attempt = 0; attempt <= MAX_STATE_RETRIES; attempt++) {
-    const items = await notificationWrites(service, input);
+    const items = await notificationWrites(service, input, now);
     const { canceled, data } = await service.transaction
       .write(() => items)
       .go();

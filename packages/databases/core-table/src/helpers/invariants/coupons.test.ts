@@ -315,5 +315,37 @@ describe('coupons', () => {
       addFreeOrder({ status: 'dropped' });
       expect(free()).toEqual([]);
     });
+
+    it('accepts a free order whose enrolment has since moved to a later order', () => {
+      addFreeOrder({ orderId: 'order-later' });
+      table.orders.push({
+        ...table.orders.find((o) => o.orderId === 'order-free')!,
+        orderId: 'order-later',
+        amount: 1999,
+        discountAmount: 0,
+        couponCode: undefined,
+        couponType: undefined,
+        couponValue: undefined,
+        paidAt: '2026-01-02T00:00:00.000Z',
+        createdAt: '2026-01-02T00:00:00.000Z',
+      });
+      expect(free()).toEqual([]);
+    });
+
+    it('accepts a free order whose enrolment has since moved to no order', () => {
+      addFreeOrder({ orderId: undefined });
+      expect(free()).toEqual([]);
+    });
+
+    it('reports a free order whose enrolment names an earlier order', () => {
+      addFreeOrder({ orderId: 'order-earlier' });
+      table.orders.push({
+        ...table.orders.find((o) => o.orderId === 'order-free')!,
+        orderId: 'order-earlier',
+        paidAt: '2025-01-01T00:00:00.000Z',
+        createdAt: '2025-01-01T00:00:00.000Z',
+      });
+      expect(free()).toHaveLength(1);
+    });
   });
 });

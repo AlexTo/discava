@@ -101,6 +101,12 @@ export const createDiscussionPostEntity = async () =>
         acceptedPostId: {
           type: 'string',
         },
+        // Replies only: set by `discussionWrites`' accept when the reply is
+        // accepted, and never removed. The reply's acceptance is notified once,
+        // so accepting it again after an unaccept tells nobody again.
+        acceptNotified: {
+          type: 'boolean',
+        },
         // At most 20 user ids; absent when there are no open reports.
         reportedBy: {
           type: 'set',

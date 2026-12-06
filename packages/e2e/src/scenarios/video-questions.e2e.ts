@@ -13,6 +13,7 @@ import {
   addVideoItem,
   createCourse,
 } from '../helpers/instructor-portal.js';
+import { expectPendingKeepsFocus, holdRequests } from '../helpers/pending.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import {
@@ -31,7 +32,6 @@ import {
   addQuestionHere,
   openVideoQuestion,
   openVideoQuestions,
-  saveVideoQuestions,
   seekTo,
   setVideoQuestionsViaApi,
 } from '../helpers/video-questions.js';
@@ -71,7 +71,19 @@ test('an instructor adds questions to a video', async ({ browser }) => {
       correct: 'Yes',
     });
     await screenshot(instructor, 'video questions editor');
-    await saveVideoQuestions(dialog);
+    const release = await holdRequests(
+      instructor,
+      '**/contentItem.updateVideoQuestions*',
+    );
+    await dialog.getByRole('button', { name: 'Save', exact: true }).focus();
+    await instructor.keyboard.press('Enter');
+    await expectPendingKeepsFocus(
+      instructor,
+      dialog.getByRole('button', { name: 'Saving…' }),
+      'video questions save pending',
+    );
+    await release();
+    await expect(dialog.getByText('Saved', { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
   });
