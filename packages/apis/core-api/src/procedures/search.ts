@@ -95,7 +95,10 @@ export const mapSearchError = (error: unknown): never => {
 };
 
 type Bucket = { key: string | number; doc_count: number };
-type Aggregations = Record<string, { values?: { buckets?: Bucket[] } }>;
+type Aggregations = Record<
+  string,
+  { values?: { buckets?: Bucket[] }; selected?: { buckets?: Bucket[] } }
+>;
 
 // A facet's values with counts: those with courses, plus every selected value
 // even at zero so the caller can still see and clear it.
@@ -120,6 +123,13 @@ const valueCounts = (
     : values;
 };
 
+// The top buckets plus the exact counts of the selected values, which may sit
+// outside the top buckets. A value in both has the same count in each.
+const withSelected = (facet?: Aggregations[string]) => [
+  ...(facet?.values?.buckets ?? []),
+  ...(facet?.selected?.buckets ?? []),
+];
+
 const facetsOf = (
   aggregations: Aggregations,
   input: ISearchCoursesInput,
@@ -143,10 +153,10 @@ const facetsOf = (
 
   return {
     categories: categoryCounts,
-    tags: valueCounts(aggregations.tags?.values?.buckets, input.tags),
+    tags: valueCounts(withSelected(aggregations.tags), input.tags),
     levels: valueCounts(aggregations.levels?.values?.buckets, input.levels),
     languages: valueCounts(
-      aggregations.languages?.values?.buckets,
+      withSelected(aggregations.languages),
       input.languages,
     ),
     durationBands: valueCounts(

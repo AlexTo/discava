@@ -117,6 +117,9 @@ const earlier = (over: Record<string, unknown> = {}) => ({
   userId: 'student-1',
   courseId: 'c1',
   status: 'pending',
+  listAmount: 4900,
+  amount: 4900,
+  currency: 'usd',
   checkoutSessionId: 'cs_old',
   checkoutUrl: 'https://pay/cs_old',
   expiresAt: '2099-01-01T00:00:00.000Z',
@@ -190,12 +193,31 @@ describe('payment.checkout with a code', () => {
   });
 
   it('returns the open order for a repeat with the same code', async () => {
-    mocks.orders = [earlier({ couponCode: 'SPRING-20' })];
+    mocks.orders = [earlier({ couponCode: 'SPRING-20', amount: 3920 })];
     mocks.open = mocks.orders[0];
     expect(await start()).toEqual({ checkoutUrl: 'https://pay/cs_old' });
     expect(mocks.startOrder).not.toHaveBeenCalled();
     expect(mocks.expireSession).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['raised', { listAmount: 2000, amount: 1600 }],
+    ['lowered', { listAmount: 9900, amount: 7920 }],
+    ['moved to another currency', { currency: 'eur', amount: 3920 }],
+  ])(
+    'replaces the open order for the same code when the price is %s',
+    async (_, old) => {
+      mocks.orders = [earlier({ couponCode: 'SPRING-20', ...old })];
+      mocks.open = mocks.orders[0];
+      expect(await start()).toEqual({ checkoutUrl: 'https://pay/cs_new' });
+      expect(mocks.expireSession).toHaveBeenCalledWith('cs_old');
+      expect(mocks.startOrder).toHaveBeenCalledTimes(1);
+      expect(mocks.expireWrites).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ orderId: 'old' }),
+      );
+    },
+  );
 
   it('expires the earlier session first, then replaces its order in the new transaction', async () => {
     mocks.orders = [earlier({ couponCode: 'OTHER' })];
@@ -408,6 +430,21 @@ describe('payment.checkout without a code after one with a code', () => {
       mocks.create.mock.calls[0]?.[0].line_items[0].price_data,
     ).toMatchObject({ unit_amount: created.amount });
   });
+
+  it.each([
+    ['raised', { listAmount: 2000, amount: 2000 }],
+    ['lowered', { listAmount: 9900, amount: 9900 }],
+    ['moved to another currency', { currency: 'eur' }],
+  ])(
+    'replaces an open checkout that has no code when the price is %s',
+    async (_, old) => {
+      mocks.orders = [earlier(old)];
+      mocks.open = mocks.orders[0];
+      expect(await plain()).toEqual({ checkoutUrl: 'https://pay/cs_new' });
+      expect(mocks.expireSession).toHaveBeenCalledWith('cs_old');
+      expect(mocks.startOrder).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('still reuses an open checkout that has no code', async () => {
     mocks.orders = [earlier()];

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { callerFor } from '@discava/common-server-utils/trpc-testing';
+import { VersionConflictError } from '@discava/core-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../init.js';
 import {
@@ -78,6 +79,14 @@ describe('withdrawCourseFromReview', () => {
       modules: [],
       review: { state: 'draft', required: false },
     });
+  });
+
+  it('throws CONFLICT when concurrent writers keep winning the course', async () => {
+    withdrawFromReview.mockRejectedValue(new VersionConflictError());
+
+    await expect(
+      callAs().withdrawCourseFromReview(input),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
   it('lets a co-instructor withdraw', async () => {

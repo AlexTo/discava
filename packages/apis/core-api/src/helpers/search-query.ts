@@ -134,9 +134,10 @@ const sortOf = (input: ISearchCoursesInput) => {
     case 'newest':
       return [{ publishedAt: 'desc' }, { courseId: 'asc' }];
     default:
-      // Without text there is no relevance: newest published first.
+      // Without text there is no relevance: newest published first. With
+      // text, ties on the score break by id, not the index's doc order.
       return input.q
-        ? undefined
+        ? [{ _score: 'desc' }, { courseId: 'asc' }]
         : [{ publishedAt: 'desc' }, { courseId: 'asc' }];
   }
 };
@@ -156,13 +157,26 @@ export const buildSearchRequest = (input: ISearchCoursesInput) => {
   const all = Object.values(clauses);
   const sort = sortOf(input);
 
-  const facet = (name: Facet, values: object) => ({
+  const facet = (name: Facet, values: object, selected: string[] = []) => ({
     filter: filterOf(
       Object.entries(clauses)
         .filter(([other]) => other !== name)
         .map(([, clause]) => clause),
     ),
-    aggs: { values },
+    aggs: {
+      values,
+      // The top buckets can miss a selected value that has courses, so count
+      // the selected values on their own.
+      ...(selected.length > 0 && {
+        selected: {
+          terms: {
+            field: FIELDS[name],
+            include: selected,
+            size: selected.length,
+          },
+        },
+      }),
+    },
   });
 
   return {
@@ -180,7 +194,7 @@ export const buildSearchRequest = (input: ISearchCoursesInput) => {
         ],
       },
     },
-    ...(sort && { sort }),
+    sort,
     ...(all.length > 0 && { post_filter: { bool: { filter: all } } }),
     aggs: {
       // The taxonomy is bounded at 500, so every category is listed, not the
@@ -188,11 +202,17 @@ export const buildSearchRequest = (input: ISearchCoursesInput) => {
       categories: facet('categories', {
         terms: { field: FIELDS.categories, size: 500 },
       }),
-      tags: facet('tags', { terms: { field: FIELDS.tags, size: 20 } }),
+      tags: facet(
+        'tags',
+        { terms: { field: FIELDS.tags, size: 20 } },
+        input.tags,
+      ),
       levels: facet('levels', { terms: { field: FIELDS.levels, size: 10 } }),
-      languages: facet('languages', {
-        terms: { field: FIELDS.languages, size: 20 },
-      }),
+      languages: facet(
+        'languages',
+        { terms: { field: FIELDS.languages, size: 20 } },
+        input.languages,
+      ),
       durationBands: facet('durationBands', {
         range: { field: FIELDS.durationBands, ranges: DURATION_RANGES },
       }),

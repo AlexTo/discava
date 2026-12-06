@@ -146,6 +146,38 @@ describe('courseCatalogueWrites', () => {
     expect(Object.values(check.ExpressionAttributeValues)).toContain('active');
   });
 
+  it('stores and checks the category id in lower case', async () => {
+    stubCourse({ courseId: 'c1', categoryId: 'old' });
+
+    await courseCatalogueWrites(service, {
+      courseId: 'c1',
+      categoryId: 'NEW-A',
+    });
+
+    expect(Object.values(patchOf().ExpressionAttributeValues)).toContain(
+      'new-a',
+    );
+    expect(Object.values(patchOf().ExpressionAttributeValues)).not.toContain(
+      'NEW-A',
+    );
+  });
+
+  it('treats the current category as kept whatever its letter case', async () => {
+    stubCourse({ courseId: 'c1', categoryId: 'cat-1' });
+    const goPatch = vi.fn(async () => ({ data: {} }));
+    vi.spyOn(service.entities.course, 'patch').mockReturnValue({
+      set: () => ({ remove: () => ({ go: goPatch }) }),
+    } as never);
+
+    await courseCatalogueWrites(service, {
+      courseId: 'c1',
+      categoryId: 'CAT-1',
+    });
+
+    expect(goPatch).toHaveBeenCalledOnce();
+    expect(written).toHaveLength(0);
+  });
+
   it('refuses an archived or missing category', async () => {
     stubCourse({ courseId: 'c1' });
     canceled = [{ code: 'None' }, { code: 'ConditionalCheckFailed' }];

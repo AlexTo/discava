@@ -6,6 +6,6 @@ or {
   `<Button $props />`
 } as $btn where {
   $props <: contains `disabled={$expr}`,
-  $expr <: r".*\b(?:isPending|isFetching|isFetchingNextPage|pending|busy|uploading|isRetrying|applying)\b.*",
+  $expr <: r".*\b(?:isPending|isFetching|isFetchingNextPage|pending|busy|uploading|isRetrying|applying|submitting|saving|isSubmitting|isSaving)\b.*",
   register_diagnostic(span=$btn, message="A button whose action is running is a `PendingButton`, never `disabled={isPending}`. Replace the `Button` with `PendingButton` and pass the pending flag as `pending`.", severity="error")
 }

@@ -15,6 +15,7 @@ import {
 } from '@discava/common-web-utils/quiz';
 import { cn } from 'cn';
 import { AlertTriangle, CircleCheck, RotateCcw } from 'lucide-react';
+import { PendingButton } from './pending-button';
 import { QuizMarkerBadge } from './quiz-marker-badge';
 import { QuestionScreen } from './quiz-question-screen';
 import { ResultQuestions } from './quiz-result-questions';
@@ -196,9 +197,13 @@ export function ReviewPhase({
         >
           Back
         </Button>
-        <Button disabled={submitting} onClick={onSubmit}>
-          {submitting ? 'Submitting…' : 'Submit answers'}
-        </Button>
+        <PendingButton
+          pending={submitting}
+          pendingLabel="Submitting…"
+          onClick={onSubmit}
+        >
+          Submit answers
+        </PendingButton>
       </div>
     </div>
   );
