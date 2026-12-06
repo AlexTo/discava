@@ -5,7 +5,7 @@ description: "Task list for the transcript panel and transcript search"
 
 # Tasks: Transcript Panel and Transcript Search
 
-**Input**: Design documents from `/specs/20261120-002950-transcript-search/`
+**Input**: Design documents from `/specs/_archive/20261120-002950-transcript-search/`
 
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 
@@ -228,7 +228,7 @@ Paths are relative to the repository root. Only the last PR closes #590. Earlier
 
 **Goal**: The design pages describe the panel and transcript search. Reviewers confirm what tests can't: timing, screen reader output, real Transcribe tracks and a deployed stage.
 
-- [x] T037 [P] Add a "Transcript" section to `docs/src/content/docs/en/design/video-player.mdx` after "Captions": what the panel shows and which track it follows, choosing a line, following and "Jump to current line", the keyboard keys (a table like the shortcuts one, noting the player's shortcuts don't apply inside the panel), that it's built in the browser from the caption file with no extra request (research R-10), the remembered open state, and opening a lesson at a moment with `?item=…&t=…` (R-12). Add a second "Spec" link to `specs/20261120-002950-transcript-search/` in the page's existing link style. Note in the PR that translations are pending.
+- [x] T037 [P] Add a "Transcript" section to `docs/src/content/docs/en/design/video-player.mdx` after "Captions": what the panel shows and which track it follows, choosing a line, following and "Jump to current line", the keyboard keys (a table like the shortcuts one, noting the player's shortcuts don't apply inside the panel), that it's built in the browser from the caption file with no extra request (research R-10), the remembered open state, and opening a lesson at a moment with `?item=…&t=…` (R-12). Add a second "Spec" link to `specs/_archive/20261120-002950-transcript-search/` in the page's existing link style. Note in the PR that translations are pending.
 - [x] T038 [P] Add a "Transcript search" section to `docs/src/content/docs/en/design/search.mdx` and update its "Scope" and "Packages" tables for the second index:
   - why a separate `transcripts` index (R-1), what a passage is and how a hit becomes a time (R-2);
   - the `transcript-indexing` feature, what it reacts to, the item sync and the known leftover case (R-3), and the rebuild command (R-6);

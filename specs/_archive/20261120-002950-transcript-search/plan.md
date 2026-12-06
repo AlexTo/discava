@@ -2,7 +2,7 @@
 
 **Branch**: `20261120-002950-transcript-search` | **Date**: 2026-11-20 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261120-002950-transcript-search/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261120-002950-transcript-search/spec.md`
 
 ## Summary
 
@@ -95,7 +95,7 @@ Each task names its change, and the PR repeats it.
 ### Documentation (this feature)
 
 ```text
-specs/20261120-002950-transcript-search/
+specs/_archive/20261120-002950-transcript-search/
 ├── plan.md              # This file
 ├── research.md          # Phase 0: decisions R-1 to R-13
 ├── data-model.md        # Phase 1: the transcripts index, the records read, access patterns
