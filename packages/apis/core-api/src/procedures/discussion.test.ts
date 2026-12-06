@@ -821,6 +821,23 @@ describe('reply', () => {
     });
   });
 
+  it("stamps the reply notification with the server's time, not the post id's", async () => {
+    write.mockImplementation(async () => (created(), { canceled: false }));
+    // A reply form opened 5 minutes before it is submitted.
+    const submitted = new Date(postIdTime(NEW_ID) + 5 * 60_000);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(submitted);
+    try {
+      await as(ME).reply(input);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(discussionNotificationWrites.mock.calls[0][1]).toMatchObject({
+      kind: 'reply',
+      reply: { createdAt: submitted.toISOString() },
+    });
+  });
+
   it('adds no notification items when the helper returns none (a self-reply)', async () => {
     discussionNotificationWrites.mockResolvedValue([]);
     write.mockImplementation(async () => (created(), { canceled: false }));

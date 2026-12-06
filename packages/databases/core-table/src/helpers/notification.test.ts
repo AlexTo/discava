@@ -194,6 +194,110 @@ describe('publishNotification', () => {
     expect(state).toMatchObject({ unreadCount: 0, version: 2 });
   });
 
+  it('creates a notification written after mark-all unread, past readThrough', async () => {
+    const { service, rows } = createFakeNotificationTable();
+    await publishNotification(service, input());
+    const state = rows.notificationState!.get('student-1')!;
+    state.readThrough = `2026-11-16T12:00:00.000Z#${'f'.repeat(16)}`;
+    state.readThroughAt = '2026-11-16T12:05:00.000Z';
+    state.unreadCount = 0;
+
+    // Its own occurredAt (a client-minted id's time) sorts below readThrough,
+    // but it is written after the mark.
+    const late = input({
+      dedupeKey: 'late',
+      occurredAt: '2026-11-16T11:00:00.000Z',
+    });
+    const now = new Date('2026-11-16T12:10:00.000Z');
+    expect(await publishNotification(service, late, now)).toBe('created');
+
+    const stored = rows.notification!.get(
+      `student-1|2026-11-16T12:00:00.001Z#${idOf({ dedupeKey: 'late' })}`,
+    )!;
+    expect(stored.readAt).toBeUndefined();
+    expect(state).toMatchObject({ unreadCount: 1, version: 2 });
+  });
+
+  it('answers duplicate when a late notification is published again', async () => {
+    const { service, rows } = createFakeNotificationTable();
+    await publishNotification(service, input());
+    const state = rows.notificationState!.get('student-1')!;
+    state.readThrough = `2026-11-16T12:00:00.000Z#${'f'.repeat(16)}`;
+    state.readThroughAt = '2026-11-16T12:05:00.000Z';
+    state.unreadCount = 0;
+    const late = input({
+      dedupeKey: 'late',
+      occurredAt: '2026-11-16T11:00:00.000Z',
+    });
+    const notifications = rows.notification!.size;
+
+    expect(
+      await publishNotification(
+        service,
+        late,
+        new Date('2026-11-16T12:10:00.000Z'),
+      ),
+    ).toBe('created');
+    expect(
+      await publishNotification(
+        service,
+        late,
+        new Date('2026-11-16T12:11:00.000Z'),
+      ),
+    ).toBe('duplicate');
+
+    expect(rows.notification!.size).toBe(notifications + 1);
+    expect(state.unreadCount).toBe(1);
+  });
+
+  it('sorts a late notification just past a future-dated readThrough', async () => {
+    const { service, rows } = createFakeNotificationTable();
+    await publishNotification(service, input());
+    const state = rows.notificationState!.get('student-1')!;
+    state.readThrough = `2026-11-16T12:30:00.000Z#${'f'.repeat(16)}`;
+    state.readThroughAt = '2026-11-16T12:05:00.000Z';
+    state.unreadCount = 0;
+
+    await publishNotification(
+      service,
+      input({ dedupeKey: 'late' }),
+      new Date('2026-11-16T12:10:00.000Z'),
+    );
+
+    expect(
+      rows.notification!.has(
+        `student-1|2026-11-16T12:30:00.001Z#${idOf({ dedupeKey: 'late' })}`,
+      ),
+    ).toBe(true);
+    expect(state.unreadCount).toBe(1);
+  });
+
+  it('creates a notification that existed before mark-all as read', async () => {
+    const { service, rows } = createFakeNotificationTable();
+    await publishNotification(service, input());
+    const state = rows.notificationState!.get('student-1')!;
+    state.readThrough = `2026-11-16T12:00:00.000Z#${'f'.repeat(16)}`;
+    state.readThroughAt = '2026-11-16T12:05:00.000Z';
+    state.unreadCount = 0;
+
+    // Written before readThrough was recorded, e.g. a replayed write.
+    const early = input({
+      dedupeKey: 'early',
+      occurredAt: '2026-11-16T11:00:00.000Z',
+    });
+    await publishNotification(
+      service,
+      early,
+      new Date('2026-11-16T12:04:00.000Z'),
+    );
+
+    const stored = rows.notification!.get(
+      `student-1|${early.occurredAt}#${idOf({ dedupeKey: 'early' })}`,
+    )!;
+    expect(stored.readAt).toBe(early.occurredAt);
+    expect(state.unreadCount).toBe(0);
+  });
+
   it('retries a version conflict, then throws after 3 retries', async () => {
     const { service, rows, hooks } = createFakeNotificationTable();
     await publishNotification(service, input());

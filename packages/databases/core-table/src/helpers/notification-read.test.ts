@@ -167,6 +167,16 @@ describe('markNotificationsRead', () => {
     });
   });
 
+  it('records when readThrough was set', async () => {
+    const fake = createFakeNotificationTable();
+    const positions = await seed(fake, 2);
+    const now = new Date('2026-11-16T12:00:00.000Z');
+
+    await markNotificationsRead(fake.service, 'u1', positions[1]!, now);
+
+    expect(state(fake).readThroughAt).toBe(now.toISOString());
+  });
+
   it('does not double-decrement what was marked one by one', async () => {
     const fake = createFakeNotificationTable();
     const positions = await seed(fake, 4);
