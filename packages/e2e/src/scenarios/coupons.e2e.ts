@@ -110,6 +110,7 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     await screenshot(instructor, 'coupons-edit-limits');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(instructor.getByText(/0 of 5 used/)).toBeVisible();
+    await screenshot(instructor, 'coupons-limit-saved');
 
     await instructor.getByRole('button', { name: `Disable ${code}` }).click();
     await expect(
