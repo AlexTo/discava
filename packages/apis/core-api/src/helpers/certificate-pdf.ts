@@ -97,16 +97,13 @@ const STATEMENT_MIN_STEP = 12;
 const STATEMENT_FLOOR = 123;
 const DATE_Y = 145;
 
-const titleBaselines = (size: number, count: number): number[] =>
-  Array.from(
-    { length: count },
-    (_, index) => TITLE_TOP - 0.75 * size - index * 1.15 * size,
-  );
+const titleBaseline = (size: number, index: number): number =>
+  TITLE_TOP - 0.75 * size - index * 1.15 * size;
 
 // The statement starts a little below the title's last line; one line of a
 // 26-point title puts it where it always was, at 224.
-const statementTop = (size: number, lastBaseline: number): number =>
-  lastBaseline - (0.25 * size + 19.5);
+const statementTop = (size: number, lineCount: number): number =>
+  titleBaseline(size, lineCount - 1) - (0.25 * size + 19.5);
 
 const statementStep = (top: number, lineCount: number): number =>
   Math.min(
@@ -177,20 +174,11 @@ export const drawCertificatePdf = async (
   // whichever is smaller: a long title may not squeeze it below that.
   const neededStep = Math.min(
     STATEMENT_MIN_STEP,
-    statementStep(
-      statementTop(TITLE_SIZE, titleBaselines(TITLE_SIZE, 1)[0] ?? TITLE_TOP),
-      lines.length,
-    ),
+    statementStep(statementTop(TITLE_SIZE, 1), lines.length),
   );
   const layTitle = (size: number) => {
     const titleLines = wrap(sanitise(input.courseTitle), bold, size, maxWidth);
-    const baselines = titleBaselines(size, titleLines.length);
-    return {
-      size,
-      titleLines,
-      baselines,
-      top: statementTop(size, baselines.at(-1) ?? TITLE_TOP),
-    };
+    return { size, titleLines, top: statementTop(size, titleLines.length) };
   };
   const fits = (title: ReturnType<typeof layTitle>) =>
     title.titleLines.length <= TITLE_MAX_LINES &&
@@ -208,17 +196,15 @@ export const drawCertificatePdf = async (
     // with an ellipsis.
     const kept = title.titleLines.slice(0, TITLE_MAX_LINES);
     kept[TITLE_MAX_LINES - 1] = `${kept[TITLE_MAX_LINES - 1]}...`;
-    const baselines = titleBaselines(title.size, TITLE_MAX_LINES);
     title = {
       size: title.size,
       titleLines: kept,
-      baselines,
-      top: statementTop(title.size, baselines.at(-1) ?? TITLE_TOP),
+      top: statementTop(title.size, TITLE_MAX_LINES),
     };
   }
   // A single word wider than the margins still shrinks or is cut in `centred`.
   title.titleLines.forEach((line, index) => {
-    centred(line, title.baselines[index] ?? TITLE_TOP, bold, title.size);
+    centred(line, titleBaseline(title.size, index), bold, title.size);
   });
   const step = statementStep(title.top, lines.length);
   lines.forEach((line, index) => {
