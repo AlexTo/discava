@@ -68,8 +68,9 @@ export interface ReviewPost extends ReviewWriteBase {
   text?: string;
   /**
    * The instructors' notifications, from reviewNotifications; added to the
-   * transaction after the tally. Edits, deletes, answers and removals notify
-   * nobody.
+   * transaction after the tally, and the enrolment is marked `reviewNotified`
+   * with them. Callers leave them out when the enrolment already is. Edits,
+   * deletes, answers and removals notify nobody.
    */
   notifications?: ReturnType<TransactionWrites>;
 }
@@ -278,8 +279,12 @@ export const reviewWrites = (
           createdAt: at,
         })
         .commit(),
-      enrolment
-        .check(key)
+      // With notifications the enrolment also records that the instructors
+      // were told, which a later post after a delete reads to stay quiet.
+      (write.notifications?.length
+        ? enrolment.patch(key).set({ reviewNotified: true })
+        : enrolment.check(key)
+      )
         .where(
           (attr, op) =>
             `${op.exists(attr.userId)} AND ${op.ne(attr.status, 'dropped')}`,
