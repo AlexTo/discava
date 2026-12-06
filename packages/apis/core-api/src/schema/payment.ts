@@ -57,6 +57,8 @@ export const MyOrderOutputSchema = z
   .object({
     status: z.enum(['paid', 'refunded']),
     amount: z.number(),
+    // What a refund request would return now: the amount less any refunded so far.
+    refundableAmount: z.number(),
     currency: z.string(),
     paidAt: z.string(),
     refundWindowDays: z.number(),
