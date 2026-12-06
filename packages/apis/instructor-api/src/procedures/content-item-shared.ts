@@ -9,10 +9,7 @@ import {
   isConditionalCheckFailed,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
-import {
-  writeInActiveCourse,
-  writeUnderActiveAncestors,
-} from '../helpers/ancestor-writes.js';
+import { writeUnderActiveAncestors } from '../helpers/ancestor-writes.js';
 import {
   asContentItemOutput,
   cleanUpDeletedContentItem,
@@ -28,7 +25,6 @@ import {
   isDraftCourse,
   requireActiveCourse,
   requireAncestorsNotArchived,
-  requireCourseNotArchived,
   requireNotArchived,
 } from '../helpers/curriculum-guards.js';
 import { writeAtEnd } from '../helpers/order.js';
@@ -109,17 +105,28 @@ export const deleteContentItem = courseInstructorProcedure(
       return asContentItemOutput<IDeleteContentItemOutput>(existing);
     }
 
-    // An archived course is read-only, so nothing in it is archived either.
-    requireCourseNotArchived(course);
+    // An archived course, module or lesson is read-only, so nothing under it
+    // is archived either: a restore of the parent would leave it behind.
+    await requireAncestorsNotArchived(coreTable, {
+      courseId,
+      moduleId,
+      lessonId,
+    });
 
     // Archiving keeps a video's S3 objects and any running transcode: the
-    // item can be restored.
-    await writeInActiveCourse(coreTable, courseId, (entities) => [
-      entities.contentItem
-        .patch(key)
-        .set({ archivedAt: new Date().toISOString() })
-        .commit(),
-    ]);
+    // item can be restored. Conditioned, in one transaction, on the module
+    // and lesson still being active.
+    await writeUnderActiveAncestors(
+      coreTable,
+      { courseId, moduleId, lessonId },
+      (entities) => [
+        entities.contentItem
+          .patch(key)
+          .set({ archivedAt: new Date().toISOString() })
+          .where((attr, op) => op.notExists(attr.archivedAt))
+          .commit(),
+      ],
+    );
 
     // Transactions don't return the written attributes.
     return asContentItemOutput<IDeleteContentItemOutput>(

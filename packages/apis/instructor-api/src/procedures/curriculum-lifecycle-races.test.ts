@@ -37,6 +37,7 @@ import {
   moduleKey,
   NOT_ARCHIVED,
   resolves,
+  setCourseStatus,
   TEXT_BODY,
   textItem,
   transactionGo,
@@ -410,6 +411,26 @@ describe('parent archived between the checks and the write', () => {
           ? claimed(moduleCheck)
           : moduleCheck,
       ]);
+    },
+  );
+
+  it.each([
+    ['deleteLesson', lessonKey],
+    ['deleteContentItem', itemKey('item-1')],
+  ] as const)(
+    '%s archive is refused when the module is archived in the meantime',
+    async (procedure, input) => {
+      setCourseStatus('published');
+      moduleGet
+        .mockReturnValueOnce(resolves(module))
+        .mockReturnValue(resolves(archivedModule));
+      // The course check is first, then the module's.
+      transactionGo.mockResolvedValue(refusedAt(1));
+
+      await expect((callAs() as any)[procedure](input)).rejects.toMatchObject({
+        code: 'PRECONDITION_FAILED',
+        message: 'Restore the module first',
+      });
     },
   );
 

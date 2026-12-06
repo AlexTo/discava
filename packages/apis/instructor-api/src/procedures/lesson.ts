@@ -10,7 +10,6 @@ import { v7 as uuidv7 } from 'uuid';
 import {
   MAX_TRANSACTION_ITEMS,
   unclaimedSince,
-  writeInActiveCourse,
   writeUnderActiveAncestors,
 } from '../helpers/ancestor-writes.js';
 import { getCourseOrThrow } from '../helpers/course-access.js';
@@ -270,17 +269,26 @@ export const deleteLesson = courseInstructorProcedure(DeleteLessonInputSchema)
       return existing;
     }
 
-    // An archived course is read-only, so nothing in it is archived either.
-    requireCourseNotArchived(course);
+    // An archived course or module is read-only, so nothing under it is
+    // archived either: a restore of the parent would leave it behind.
+    await requireAncestorsNotArchived(coreTable, { courseId, moduleId });
 
     // Only the lesson itself is marked archived; its content items are hidden
-    // from students because their lesson is archived.
-    await writeInActiveCourse(coreTable, courseId, (entities) => [
-      entities.lesson
-        .patch(key)
-        .set({ archivedAt: new Date().toISOString() })
-        .commit(),
-    ]);
+    // from students because their lesson is archived. Conditioned, in one
+    // transaction, on the module still being active, so a module archived
+    // after the check above can't end up with an archived lesson inside it.
+    await writeUnderActiveAncestors(
+      coreTable,
+      { courseId, moduleId },
+      (entities) => [
+        entities.lesson
+          .patch(key)
+          .set({ archivedAt: new Date().toISOString() })
+          .where((attr, op) => op.notExists(attr.archivedAt))
+          .commit(),
+      ],
+      () => throwForLessonState(coreTable, key, 'Restore the lesson first'),
+    );
 
     // Transactions don't return the written attributes.
     return getLessonOrThrow(coreTable, key);
