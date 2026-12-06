@@ -10,7 +10,7 @@
 
 **Parent issue**: #1272 (replaces #1130)
 
-**Design page**: [`design/progress-and-completion`](../../docs/src/content/docs/en/design/progress-and-completion.mdx) ("Reading progress" gains the outline and paging)
+**Design page**: [`design/progress-and-completion`](../../../docs/src/content/docs/en/design/progress-and-completion.mdx) ("Reading progress" gains the outline and paging)
 
 ## Clarifications
 
