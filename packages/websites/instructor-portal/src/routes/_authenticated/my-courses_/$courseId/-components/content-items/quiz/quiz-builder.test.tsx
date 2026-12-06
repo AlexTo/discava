@@ -254,6 +254,25 @@ describe('QuizBuilder', () => {
     });
   });
 
+  it('sends an emptied description as an empty string, so it is cleared', async () => {
+    const { user, calls } = renderExisting(
+      {
+        'contentItem.updateQuiz': () => ({
+          contentItemId: 'quiz-1',
+          quizVersion: 5,
+        }),
+      },
+      { quiz: { ...existing, description: 'Old note' } },
+    );
+
+    await user.clear(screen.getByRole('textbox', { name: /^Description/ }));
+    await user.click(save());
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved');
+
+    const sent = calls.find(({ path }) => path === 'contentItem.updateQuiz');
+    expect(sent?.input).toHaveProperty('description', '');
+  });
+
   it('keeps focus on the save button while the quiz saves', async () => {
     let finish: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
