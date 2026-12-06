@@ -445,6 +445,13 @@ describe('createContentItemQuiz', () => {
         questions: [questions[0], { ...questions[1], questionId: 'q1' }],
       });
       await rejects({
+        questions: [questions[0], { ...questions[1], questionId: 'Q1' }],
+        answerKey: {
+          q1: answerKey.q1,
+          Q1: answerKey.q2,
+        },
+      });
+      await rejects({
         questions: withQuestion(0, {
           options: [
             { optionId: 'a', text: 'EC2' },
