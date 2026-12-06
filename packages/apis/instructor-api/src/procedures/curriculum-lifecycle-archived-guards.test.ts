@@ -158,11 +158,13 @@ describe('delete in a published course', () => {
 
     expect(transactionWrites).toEqual([
       courseCheck(),
+      ancestorCheck('module', moduleKey),
       {
         entity: 'lesson',
         op: 'patch',
         key: lessonKey,
         set: { archivedAt: expect.any(String) },
+        condition: NOT_ARCHIVED,
       },
     ]);
     expect(result.archivedAt).toBe(ARCHIVED_AT);
@@ -182,11 +184,14 @@ describe('delete in a published course', () => {
 
     expect(transactionWrites).toEqual([
       courseCheck(),
+      ancestorCheck('module', moduleKey),
+      ancestorCheck('lesson', lessonKey),
       {
         entity: 'contentItem',
         op: 'patch',
         key: itemKey('item-1'),
         set: { archivedAt: expect.any(String) },
+        condition: NOT_ARCHIVED,
       },
     ]);
     expect(contentItemDelete).not.toHaveBeenCalled();
@@ -556,6 +561,33 @@ describe('under an archived module or lesson', () => {
         message: 'Restore the lesson first',
       });
       expect(contentItemPatch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses to archive a lesson inside an archived module, writing nothing', async () => {
+    setCourseStatus('published');
+    archivedModule();
+
+    await expect(callAs().deleteLesson(lessonKey)).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message: 'Restore the module first',
+    });
+    expect(transactionWrite).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['module', 'Restore the module first', archivedModule],
+    ['lesson', 'Restore the lesson first', archivedLesson],
+  ] as const)(
+    'refuses to archive a content item inside an archived %s, writing nothing',
+    async (_, message, arrange) => {
+      setCourseStatus('published');
+      arrange();
+
+      await expect(
+        callAs().deleteContentItem(itemKey('item-1')),
+      ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED', message });
+      expect(transactionWrite).not.toHaveBeenCalled();
     },
   );
 

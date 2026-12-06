@@ -81,10 +81,42 @@ const wrap = (
   return lines;
 };
 
+// The course title wraps to at most this many lines, at the largest size from
+// TITLE_SIZE down to TITLE_MIN_SIZE that also leaves the statement a line gap
+// of at least STATEMENT_MIN_STEP. The date, ID and verification URL sit under
+// the statement, no higher than DATE_Y and no lower than STATEMENT_FLOOR allows.
+const TITLE_SIZE = 26;
+const TITLE_MIN_SIZE = 14;
+const TITLE_MAX_LINES = 3;
+const TITLE_TOP = 270;
+const STATEMENT_SIZE = 10;
+const STATEMENT_STEP = 14;
+const STATEMENT_MIN_STEP = 12;
+// The lowest the statement's last line goes: the date is then at 100 and the
+// verification URL at 50, inside the border.
+const STATEMENT_FLOOR = 123;
+const DATE_Y = 145;
+
+const titleBaseline = (size: number, index: number): number =>
+  TITLE_TOP - 0.75 * size - index * 1.15 * size;
+
+// The statement starts a little below the title's last line; one line of a
+// 26-point title puts it where it always was, at 224.
+const statementTop = (size: number, lineCount: number): number =>
+  titleBaseline(size, lineCount - 1) - (0.25 * size + 19.5);
+
+const statementStep = (top: number, lineCount: number): number =>
+  Math.min(
+    STATEMENT_STEP,
+    (top - STATEMENT_FLOOR) / Math.max(1, lineCount - 1),
+  );
+
 /**
  * A certificate as one landscape A4 page: heading, learner, course, statement
- * of what was assessed, date, ID and verification URL. Text that wouldn't fit between the margins shrinks
- * (to a floor, below which it is cut with an ellipsis) so the page stays one.
+ * of what was assessed, date, ID and verification URL. The course title wraps
+ * onto up to three lines, getting smaller only as far as it must; other text
+ * that wouldn't fit between the margins shrinks (to a floor, below which it is
+ * cut with an ellipsis) so the page stays one.
  */
 export const drawCertificatePdf = async (
   input: ICertificatePdfInput,
@@ -132,21 +164,57 @@ export const drawCertificatePdf = async (
   centred('This certifies that', 390, regular, 16);
   centred(input.learnerName, 340, bold, 32);
   centred('has completed the course', 295, regular, 16);
-  centred(input.courseTitle, 250, bold, 26);
+
   // Under the course title, wrapped to the margins, shrinking the line gap
   // when there are many so the page stays one.
-  const statementSize = 10;
   const lines = input.statement.flatMap((line) =>
-    wrap(sanitise(line), regular, statementSize, maxWidth),
+    wrap(sanitise(line), regular, STATEMENT_SIZE, maxWidth),
   );
-  const step = Math.min(14, 60 / Math.max(1, lines.length - 1));
+  // The gap the statement gets under a one-line title, or the minimum,
+  // whichever is smaller: a long title may not squeeze it below that.
+  const neededStep = Math.min(
+    STATEMENT_MIN_STEP,
+    statementStep(statementTop(TITLE_SIZE, 1), lines.length),
+  );
+  const layTitle = (size: number) => {
+    const titleLines = wrap(sanitise(input.courseTitle), bold, size, maxWidth);
+    return { size, titleLines, top: statementTop(size, titleLines.length) };
+  };
+  const fits = (title: ReturnType<typeof layTitle>) =>
+    title.titleLines.length <= TITLE_MAX_LINES &&
+    statementStep(title.top, lines.length) >= neededStep - 0.01;
+  let title = layTitle(TITLE_SIZE);
+  for (
+    let size = TITLE_SIZE - 1;
+    !fits(title) && size >= TITLE_MIN_SIZE;
+    size--
+  ) {
+    title = layTitle(size);
+  }
+  if (title.titleLines.length > TITLE_MAX_LINES) {
+    // Still too long at the smallest size: keep three lines and end the last
+    // with an ellipsis.
+    const kept = title.titleLines.slice(0, TITLE_MAX_LINES);
+    kept[TITLE_MAX_LINES - 1] = `${kept[TITLE_MAX_LINES - 1]}...`;
+    title = {
+      size: title.size,
+      titleLines: kept,
+      top: statementTop(title.size, TITLE_MAX_LINES),
+    };
+  }
+  // A single word wider than the margins still shrinks or is cut in `centred`.
+  title.titleLines.forEach((line, index) => {
+    centred(line, titleBaseline(title.size, index), bold, title.size);
+  });
+  const step = statementStep(title.top, lines.length);
   lines.forEach((line, index) => {
-    centred(line, 224 - index * step, regular, statementSize);
+    centred(line, title.top - index * step, regular, STATEMENT_SIZE);
   });
 
-  centred(`Completed on ${formatDate(input.completedAt)}`, 145, regular, 16);
-  centred(`Certificate ID: ${input.certificateId}`, 120, regular, 13);
-  centred(`Verify at ${input.verifyUrl}`, 95, regular, 11);
+  const dateY = Math.min(DATE_Y, title.top - (lines.length - 1) * step - 23);
+  centred(`Completed on ${formatDate(input.completedAt)}`, dateY, regular, 16);
+  centred(`Certificate ID: ${input.certificateId}`, dateY - 25, regular, 13);
+  centred(`Verify at ${input.verifyUrl}`, dateY - 50, regular, 11);
 
   return pdf.save();
 };

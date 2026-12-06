@@ -71,13 +71,13 @@ const PREFIX_ONLY_SCORE = 1e-9;
 // The text query, or every course. Under the default sort a text query's
 // score is multiplied by the course's rating boost (1 when it has none), so
 // a well-rated course ranks above an equally relevant poorly rated one.
-const textQueryOf = (input: ISearchCoursesInput) => {
-  if (!input.q) {
+const textQueryOf = (input: ISearchCoursesInput, q?: string) => {
+  if (!q) {
     return { match_all: {} };
   }
   const wholeWords = {
     multi_match: {
-      query: input.q,
+      query: q,
       fields: ['title', 'description'],
       // Any word may match (in title or description); more
       // matching words rank higher.
@@ -96,7 +96,7 @@ const textQueryOf = (input: ISearchCoursesInput) => {
         bool: {
           must: {
             multi_match: {
-              query: input.q,
+              query: q,
               fields: ['title', 'description'],
               type: 'bool_prefix',
             },
@@ -108,8 +108,26 @@ const textQueryOf = (input: ISearchCoursesInput) => {
       boost_mode: 'replace',
     },
   };
+  // A query of only stop words ("IT", "the") analyses to no terms under
+  // `english`, so neither clause above matches. `title.plain` keeps them: it
+  // matches every word as typed, scored like a prefix-only hit, and only for
+  // courses the whole-word clause misses.
+  const plain = {
+    function_score: {
+      query: {
+        bool: {
+          must: {
+            match: { 'title.plain': { query: q, operator: 'and' } },
+          },
+          must_not: wholeWords,
+        },
+      },
+      functions: [{ weight: PREFIX_ONLY_SCORE }],
+      boost_mode: 'replace',
+    },
+  };
   const text = {
-    bool: { should: [wholeWords, prefix], minimum_should_match: 1 },
+    bool: { should: [wholeWords, prefix, plain], minimum_should_match: 1 },
   };
   return input.sort !== 'rating' && input.sort !== 'newest'
     ? {
@@ -123,7 +141,7 @@ const textQueryOf = (input: ISearchCoursesInput) => {
 };
 
 // With the id as the last key so a page boundary is stable.
-const sortOf = (input: ISearchCoursesInput) => {
+const sortOf = (input: ISearchCoursesInput, q?: string) => {
   switch (input.sort) {
     case 'rating':
       return [
@@ -136,7 +154,7 @@ const sortOf = (input: ISearchCoursesInput) => {
     default:
       // Without text there is no relevance: newest published first. With
       // text, ties on the score break by id, not the index's doc order.
-      return input.q
+      return q
         ? [{ _score: 'desc' }, { courseId: 'asc' }]
         : [{ publishedAt: 'desc' }, { courseId: 'asc' }];
   }
@@ -153,9 +171,11 @@ const filterOf = (clauses: object[]) =>
  * instead would give. See research R-3 of the catalogue spec.
  */
 export const buildSearchRequest = (input: ISearchCoursesInput) => {
+  // A blank query is browse, like no query.
+  const q = input.q?.trim() || undefined;
   const clauses = clausesOf(input);
   const all = Object.values(clauses);
-  const sort = sortOf(input);
+  const sort = sortOf(input, q);
 
   const facet = (name: Facet, values: object, selected: string[] = []) => ({
     filter: filterOf(
@@ -184,7 +204,7 @@ export const buildSearchRequest = (input: ISearchCoursesInput) => {
     size: input.limit,
     query: {
       bool: {
-        must: textQueryOf(input),
+        must: textQueryOf(input, q),
         filter: [
           { term: { status: 'published' } },
           // In the query, not post_filter, so every facet count respects it.

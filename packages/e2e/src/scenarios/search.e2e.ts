@@ -44,6 +44,26 @@ test('a published course is searchable, and gone once archived', async ({
   });
 });
 
+// A query of only stop words analyses to no terms under the `english`
+// analyzer, so "IT" found nothing (#1539): the unstemmed title sub-field
+// matches it.
+test('a search for a stop word finds a course titled with it', async ({
+  page,
+}) => {
+  const word = uniqueName('Sweep').replaceAll(/\W/g, '');
+  const title = `IT Support Fundamentals ${word}`;
+  const instructor = await apiUser('Ivy', ['instructor']);
+  await createPublishedCourseViaApi(instructor, title);
+
+  await page.goto(PORTALS.student);
+  await searchWithSiteSearch(page, 'IT');
+  await expectAfterReloads(page, async () => {
+    await expect(page.getByRole('link', { name: title })).toBeVisible({
+      timeout: 2_000,
+    });
+  });
+});
+
 // While the search collection wakes from zero, the API answers TIMEOUT for
 // minutes (#1280). The page keeps its spinner with a "starting up" note and
 // asks again by itself, rather than showing an error.

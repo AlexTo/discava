@@ -34,6 +34,37 @@ describe('buildSearchRequest', () => {
     expect(body.sort).toEqual([{ _score: 'desc' }, { courseId: 'asc' }]);
   });
 
+  it('matches a stop-word-only query on the unstemmed title sub-field', () => {
+    const body = build({ q: 'IT' });
+    const [wholeWords, , plain] =
+      body.query.bool.must.function_score.query.bool.should;
+
+    const { query, functions, boost_mode } = plain.function_score;
+    expect(query.bool.must.match['title.plain']).toEqual({
+      query: 'IT',
+      operator: 'and',
+    });
+    expect(query.bool.must_not).toEqual(wholeWords);
+    expect(boost_mode).toBe('replace');
+    expect(functions[0].weight).toBeLessThan(1e-6);
+  });
+
+  it.each(['', ' ', '  \t '])('treats the blank query %j as browse', (q) => {
+    const body = build({ q });
+
+    expect(body.query.bool.must).toEqual({ match_all: {} });
+    expect(body.sort).toEqual([{ publishedAt: 'desc' }, { courseId: 'asc' }]);
+  });
+
+  it('trims the query', () => {
+    const body = build({ q: '  it  ' });
+
+    expect(
+      body.query.bool.must.function_score.query.bool.should[0].multi_match
+        .query,
+    ).toBe('it');
+  });
+
   it('also matches the last word as a prefix, ranked below whole words', () => {
     const body = build({ q: 'linea' });
     const [wholeWords, prefix] =
@@ -57,7 +88,7 @@ describe('buildSearchRequest', () => {
   it('keeps prefix matching with the rating and newest sorts', () => {
     for (const sort of ['rating', 'newest']) {
       const body = build({ q: 'linea', sort });
-      expect(body.query.bool.must.bool.should).toHaveLength(2);
+      expect(body.query.bool.must.bool.should).toHaveLength(3);
     }
   });
 

@@ -776,6 +776,7 @@ export const myOrder = courseProcedure
     return {
       status: order.status as 'paid' | 'refunded',
       amount: order.amount,
+      refundableAmount: Math.max(0, order.amount - (order.refundedAmount ?? 0)),
       currency: order.currency,
       paidAt: order.paidAt,
       refundWindowDays: REFUND_WINDOW_DAYS,

@@ -33,7 +33,7 @@ Decisions made while planning, each with what was rejected. File and function na
 | Field | Meaning | Shown publicly |
 |-------|---------|----------------|
 | `criteriaVersion`, `requireQuizPass`, `minUploadScorePercent?` | the criteria in force | the two settings, in words |
-| `itemCount` | effectively visible items in the course at issue | yes |
+| `itemCount` | effectively visible items the learner completed, at issue | yes |
 | `assessedItemCount` | assessed items that a criterion required | yes |
 | `passMarkLowest?`, `passMarkHighest?` | lowest and highest pass mark among assessed quizzes | yes (one figure when equal) |
 | `scoreBand?` | lower bound of the ten-point band (0, 10 … 90; 90 means 90 to 100) | yes |

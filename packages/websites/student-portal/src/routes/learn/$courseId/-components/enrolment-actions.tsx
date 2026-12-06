@@ -734,7 +734,7 @@ export function EnrolmentActions({
             <DialogTitle>Request a refund</DialogTitle>
             <DialogDescription className="[overflow-wrap:anywhere]">
               {order
-                ? `You will be refunded ${formatPrice(order.amount, order.currency)}. `
+                ? `You will be refunded ${formatPrice(order.refundableAmount, order.currency)}. `
                 : ''}
               Your access to {courseTitle} ends when the refund is confirmed.
               Your progress is kept. A course can be refunded only once: if you

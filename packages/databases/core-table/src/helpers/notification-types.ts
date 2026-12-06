@@ -339,6 +339,20 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
       link: { portal: 'student', path: `/learn/${p.courseId}` },
     }),
   }),
+  'order.refund_failed_automatic': defineType({
+    id: 'order.refund_failed_automatic',
+    name: 'Refunds',
+    description:
+      'The automatic refund of a payment for a course you could not get has failed.',
+    params: ['courseTitle', 'courseId'],
+    emailPolicy: 'required',
+    emailPreferenceType: 'order.refund_failed',
+    build: (p) => ({
+      title: `Your refund for ${inTitle(p.courseTitle)} failed`,
+      body: `Your payment for ${p.courseTitle} could not be delivered and its refund failed, so you have not been refunded. Contact support to get your money back.`,
+      link: { portal: 'student', path: `/learn/${p.courseId}` },
+    }),
+  }),
   'review.received': defineType({
     id: 'review.received',
     name: 'Course reviews',

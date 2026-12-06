@@ -92,7 +92,10 @@ export function EditLimitsDialog({
       await update.mutateAsync({
         courseId,
         code: coupon.code,
-        expiresOn: expiresOn === '' ? null : expiresOn,
+        // Left out when untouched, so an expired code's limit can change.
+        ...(expiresOn !== initialExpiresOn && {
+          expiresOn: expiresOn === '' ? null : expiresOn,
+        }),
         maxRedemptions,
       });
     } catch {
@@ -140,7 +143,7 @@ export function EditLimitsDialog({
             <Input
               id={`edit-expires-${coupon.code}`}
               type="date"
-              min={todayUtc()}
+              min={expiresOn === initialExpiresOn ? undefined : todayUtc()}
               value={expiresOn}
               aria-describedby={`edit-expires-help-${coupon.code}`}
               onChange={(event) => setExpiresOn(event.target.value)}

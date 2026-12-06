@@ -570,6 +570,7 @@ describe('EnrolmentActions: refunds', () => {
   const order = (overrides: Record<string, unknown> = {}) => ({
     status: 'paid',
     amount: 2000,
+    refundableAmount: 2000,
     currency: 'USD',
     paidAt: '2026-11-06T10:00:00.000Z',
     refundWindowDays: 14,
@@ -614,6 +615,20 @@ describe('EnrolmentActions: refunds', () => {
 
     await enrolButton();
     expect(screen.queryByText(/refund/i)).toBeNull();
+  });
+
+  it('promises only what is left to refund after a partial refund', async () => {
+    const { user } = renderRefund({
+      'payment.myOrder': () => order({ refundableAmount: 1500 }),
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Request a refund' }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('You will be refunded $15.00.');
+    expect(dialog).not.toHaveTextContent('$20.00');
   });
 
   it('still offers the refund to a paying student once the course is free', async () => {

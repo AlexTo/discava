@@ -23,7 +23,11 @@ import type { WebhookDeps } from '../webhook-deps.js';
  * enrolment is restored, and the student is told (the notification's key is
  * the order, so a repeat is a duplicate). If the student bought the course
  * again, the order stays `refunded` and only gets `refundFailedAt`; the
- * student is told the money didn't come back and to contact support. An unknown order is logged and
+ * student is told the money didn't come back and to contact support. An order
+ * refunded automatically (`unavailable`, `duplicate`, `mismatch`) stays
+ * `refunded` and gets `refundFailedAt`; no enrolment is restored (the student
+ * never had one) and they are told the refund failed and to contact support.
+ * An unknown order is logged and
  * answered 200; a failure is thrown, so the answer is 500 and Stripe retries.
  */
 export const handleRefundFailed = async (
@@ -91,10 +95,11 @@ export const handleRefundFailed = async (
   if (outcome !== 'marked') {
     // A publish error is not caught: the delivery fails and Stripe redelivers.
     await publishNotification(coreTable, {
-      type:
-        outcome === 'repurchased'
-          ? 'order.refund_failed_repurchased'
-          : 'order.refund_failed',
+      type: {
+        reversed: 'order.refund_failed',
+        repurchased: 'order.refund_failed_repurchased',
+        automatic: 'order.refund_failed_automatic',
+      }[outcome],
       userId: order.userId,
       params: { courseTitle: order.courseTitle, courseId: order.courseId },
       dedupeKey: orderId,

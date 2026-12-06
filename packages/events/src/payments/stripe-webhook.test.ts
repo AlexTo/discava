@@ -78,9 +78,13 @@ vi.mock('@discava/core-table', () => ({
   }),
   reverseRefund: vi.fn(async ({ order, now }: any) => {
     const current = state.orders.get(order.orderId);
-    if (current.status !== 'refunded' || current.refundReason !== 'requested') {
-      return false;
+    if (current.status !== 'refunded') return false;
+    if (current.refundReason && current.refundReason !== 'requested') {
+      if (current.refundFailedAt) return false;
+      current.refundFailedAt = now;
+      return 'automatic';
     }
+    if (current.refundReason !== 'requested') return false;
     if (
       state.enrolment?.orderId &&
       state.enrolment.orderId !== current.orderId
@@ -790,6 +794,34 @@ describe('a failed refund', () => {
       dedupeKey: 'o1',
     });
   });
+
+  it.each(['unavailable', 'duplicate', 'mismatch'] as const)(
+    'records a failed automatic refund (%s), tells the student once, and restores no enrolment',
+    async (reason) => {
+      Object.assign(state.orders.get('o1'), {
+        status: 'refunded',
+        refundReason: reason,
+        refundRequestedAt: undefined,
+        refundedAt: '2026-11-19T08:00:01.000Z',
+        refundedAmount: 1000,
+      });
+      state.enrolment = undefined as any;
+      await send(failedEvent('refund.failed'));
+      await send(failedEvent('charge.refund.updated'));
+      expect(state.orders.get('o1')).toMatchObject({
+        status: 'refunded',
+        refundReason: reason,
+        refundedAmount: 1000,
+        refundFailedAt: '2026-11-19T09:00:00.000Z',
+      });
+      expect(state.enrolment).toBeUndefined();
+      expect(state.notifications.size).toBe(1);
+      expect([...state.notifications.values()][0]).toMatchObject({
+        type: 'order.refund_failed_automatic',
+        dedupeKey: 'o1',
+      });
+    },
+  );
 
   it('ignores a refund update that is not a failure', async () => {
     await send(failedEvent('charge.refund.updated', 'succeeded'));

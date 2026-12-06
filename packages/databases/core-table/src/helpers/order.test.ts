@@ -1993,13 +1993,25 @@ describe('reverseRefund', () => {
   });
 
   it.each(['duplicate', 'unavailable', 'mismatch'] as const)(
-    'leaves an order refunded as %s alone',
+    'marks an order refunded as %s with refundFailedAt, once, and restores nothing',
     async (reason) => {
       const { fake } = setup();
       fake.put('order', refunded({ refundReason: reason }));
-      await expect(reverse(fake)).resolves.toBe(false);
-      expect(fake.row('order', { orderId: 'order-1' })?.status).toBe(
-        'refunded',
+      await expect(reverse(fake)).resolves.toBe('automatic');
+      expect(fake.row('order', { orderId: 'order-1' })).toMatchObject({
+        status: 'refunded',
+        refundReason: reason,
+        refundFailedAt: LATER,
+      });
+      await expect(
+        reverseRefund({
+          coreTable: fake.coreTable,
+          order: { orderId: 'order-1' },
+          now: '2027-01-01T00:00:00.000Z',
+        }),
+      ).resolves.toBe(false);
+      expect(fake.row('order', { orderId: 'order-1' })?.refundFailedAt).toBe(
+        LATER,
       );
     },
   );

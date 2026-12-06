@@ -58,7 +58,16 @@ export default createIndex({
       // `english` stems and drops stop words, so a search for "design" finds
       // "designing" and "table" finds "tables". The query side analyses its
       // terms with the same analyzer.
-      title: { type: 'text', analyzer: 'english' },
+      //
+      // `title.plain` keeps the stop words `english` drops, so a query made
+      // only of them ("IT") still finds "IT Support Fundamentals". A sub-field
+      // added to an existing property is only filled for documents indexed
+      // after it: run reindex-search on each stage.
+      title: {
+        type: 'text',
+        analyzer: 'english',
+        fields: { plain: { type: 'text', analyzer: 'standard' } },
+      },
       description: { type: 'text', analyzer: 'english' },
       imageKey: { type: 'keyword', index: false },
       status: { type: 'keyword' },
