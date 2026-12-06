@@ -46,6 +46,10 @@ const LANGUAGES = [
 const normaliseTag = (tag: string) =>
   tag.trim().replace(/\s+/g, ' ').toLowerCase();
 
+// The number a duration field saves: "05" is 5, and empty is none.
+const durationValue = (text: string) =>
+  text === '' ? undefined : Number(text);
+
 /**
  * Where the course sits in the catalogue: category, tags, level, language and
  * duration. Saving replaces all five, so clearing a field clears it on the
@@ -91,7 +95,7 @@ export function CourseCatalogueForm({
         tagInput.trim() !== '' ||
         levelValue !== (level ?? '') ||
         languageValue !== (language ?? '') ||
-        duration !== (durationHours?.toString() ?? '')),
+        durationValue(duration) !== durationHours),
   );
 
   const options = categories.data ?? [];
@@ -155,12 +159,14 @@ export function CourseCatalogueForm({
         tags: finalTags,
         level: (levelValue || undefined) as never,
         language: (languageValue || undefined) as never,
-        durationHours: duration === '' ? undefined : Number(duration),
+        durationHours: durationValue(duration),
       });
     } catch {
       // Shown below from the mutation's error.
       return;
     }
+    // The form now shows what was stored.
+    setDuration(durationValue(duration)?.toString() ?? '');
     setSaved(true);
     await queryClient.invalidateQueries({
       queryKey: trpc.course.view.queryKey({ courseId }),
