@@ -4,7 +4,7 @@
  */
 
 import type { Page } from '@playwright/test';
-import { connectLocalStripe } from '../helpers/api.js';
+import { apiUser, connectLocalStripe } from '../helpers/api.js';
 import {
   addLesson,
   addModule,
@@ -12,6 +12,7 @@ import {
   createCourse,
   publishCourse,
 } from '../helpers/instructor-portal.js';
+import { createPricedCourseViaApi } from '../helpers/payment.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import {
@@ -672,5 +673,43 @@ test('a student who paid can still ask for a refund once the course is free', as
       student.getByRole('button', { name: 'Request a refund' }),
     ).toBeVisible();
     await screenshot(student, 'refund-offered-after-the-course-became-free');
+  });
+});
+
+// An archived course's landing page is gone, so its course home is where a
+// student who paid can still ask for their money back.
+test('a student who paid can ask for a refund in an archived course', async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E refund after archive course');
+  await connectLocalStripe();
+  const instructor = await apiUser('Ines', ['instructor']);
+  const course = await createPricedCourseViaApi(instructor, title);
+  const student = await browser.newPage();
+
+  await test.step('a student buys the course', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Sign in to buy' }).click();
+    await student
+      .getByRole('dialog', { name: 'Sign in to buy' })
+      .getByRole('link', { name: 'Continue to sign in' })
+      .click();
+    await signIn(student, newUser('Ona', ['student']));
+    await buy(student);
+  });
+
+  await test.step('the instructor archives the course', async () => {
+    await instructor.instructor.course.archive.mutate({
+      courseId: course.courseId,
+    });
+  });
+
+  await test.step('the course home still offers the student a refund', async () => {
+    await student.goto(`${PORTALS.student}/learn/${course.courseId}/home`);
+    await expect(student.getByText('This course is archived')).toBeVisible();
+    await expect(
+      student.getByRole('button', { name: 'Request a refund' }),
+    ).toBeVisible();
+    await screenshot(student, 'refund-offered-in-an-archived-course');
   });
 });
