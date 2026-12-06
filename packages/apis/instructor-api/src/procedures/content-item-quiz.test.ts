@@ -526,6 +526,14 @@ describe('updateContentItemQuiz', () => {
     expect(lessonCheck).not.toHaveBeenCalled();
   });
 
+  it('clears the description when sent empty', async () => {
+    await callAs().updateContentItemQuiz({ ...input, description: '' });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith(
+      expect.objectContaining({ description: '' }),
+    );
+  });
+
   it("doesn't patch the lesson when the title is the one it already has", async () => {
     lessonGet.mockReturnValue({
       go: vi.fn().mockResolvedValue({

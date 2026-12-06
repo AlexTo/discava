@@ -180,6 +180,38 @@ describe('AttachLessonFileDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('sends an emptied description as an empty string when editing, so it is cleared', async () => {
+    const { calls, user } = renderWithInstructorApi(
+      <AttachLessonFileDialog
+        {...lesson}
+        contentItemId="item-1"
+        title="Worksheet"
+        description="Print this"
+        fileName="worksheet.pdf"
+        fileSize={4}
+        trigger={<Button type="button">File</Button>}
+      />,
+      { handlers: { 'contentItem.updateFile': () => ({}) } },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'File' }));
+    await user.clear(screen.getByLabelText('Description'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(calls).toContainEqual({
+      path: 'contentItem.updateFile',
+      input: {
+        ...lesson,
+        contentItemId: 'item-1',
+        title: 'Worksheet',
+        description: '',
+      },
+    });
+  });
+
   it('closes at once on Escape when nothing was typed or uploaded', async () => {
     const { user } = openDialog();
 
