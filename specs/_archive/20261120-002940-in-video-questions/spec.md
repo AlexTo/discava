@@ -10,7 +10,7 @@
 
 **Parent issue**: #591
 
-**Design pages**: [`design/quizzes`](../../docs/src/content/docs/en/design/quizzes.mdx) (gains a "Questions in videos" section) and [`design/video-player`](../../docs/src/content/docs/en/design/video-player.mdx) (gains a "Questions" section)
+**Design pages**: [`design/quizzes`](../../../docs/src/content/docs/en/design/quizzes.mdx) (gains a "Questions in videos" section) and [`design/video-player`](../../../docs/src/content/docs/en/design/video-player.mdx) (gains a "Questions" section)
 
 ## Clarifications
 
