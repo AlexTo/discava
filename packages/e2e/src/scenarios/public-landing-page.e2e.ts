@@ -61,7 +61,7 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
       .click();
     await instructor
       .getByLabel(`${outcomes} item 1`, { exact: true })
-      .fill('Build a landing page');
+      .fill('Build a landing page ');
     await instructor
       .getByRole('button', { name: `Add ${outcomes} item` })
       .click();
@@ -89,6 +89,21 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     await screenshot(instructor, 'landing page card and checklist', {
       fullPage: true,
     });
+
+    // The trailing space was trimmed on save, so the form shows what is stored
+    // and is not left "unsaved".
+    await expect(
+      instructor.getByLabel(`${outcomes} item 2`, { exact: true }),
+    ).toHaveValue('Build a landing page');
+    await instructor.getByRole('link', { name: 'My Courses' }).first().click();
+    await expect(
+      instructor.getByRole('heading', { level: 1, name: 'My Courses' }),
+    ).toBeVisible();
+    await screenshot(instructor, 'left the landing page without a prompt');
+    await instructor.goBack();
+    await expect(
+      instructor.getByRole('button', { name: 'Save landing page' }),
+    ).toBeVisible();
   });
 
   await test.step('signed out, the sections show in the order the instructor set', async () => {
