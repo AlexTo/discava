@@ -167,6 +167,14 @@ describe('UpdateVideoQuestionsInputSchema', () => {
     );
   });
 
+  it('refuses question ids that differ only in letter case', () => {
+    const questions = [
+      { ...videoQuestion(1), questionId: 'q1' },
+      { ...videoQuestion(2), questionId: 'Q1' },
+    ];
+    expect(parse(questions).success).toBe(false);
+  });
+
   it('refuses an option id naming an Object.prototype member', () => {
     const question = videoQuestion(1);
     question.options[0] = { optionId: 'constructor', text: 'Yes' };
