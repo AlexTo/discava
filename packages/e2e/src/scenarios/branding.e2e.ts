@@ -145,6 +145,29 @@ test('an administrator uploads a logo and an icon, and visitors see them', async
     await screenshot(page, 'scripted logo refused');
   });
 
+  await test.step('a refusal quoting the word "name" is shown beside the logo, not the name', async () => {
+    await page.getByLabel('Upload logo').setInputFiles({
+      name: 'linked.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><image href="https://example.com/brand name.png" width="10" height="10"/></svg>',
+      ),
+    });
+    await page.getByRole('button', { name: 'Save' }).click();
+    const refusal = page.getByText(
+      /link to https:\/\/example\.com\/brand name/,
+    );
+    await expect(refusal).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Logo' })).toContainText(
+      'brand name.png',
+    );
+    await expect(page.getByLabel('Name', { exact: true })).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await screenshot(page, 'logo refusal naming a file beside the logo');
+  });
+
   await test.step('the stored brand still has the earlier logo', async () => {
     const saved = await currentBrand(admin);
     expect(saved.brand.logoKey).toMatch(/^brand\/logo\/.*\.svg$/);
