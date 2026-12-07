@@ -6,7 +6,10 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
@@ -447,7 +450,7 @@ export function CertificatesScreen() {
   const navigate = useNavigate({ from: '/certificates' });
   const address = useRouterState({ select: (state) => state.location.search });
   const [input, setInput] = useState(lookedUp ?? '');
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, announce] = useStatusMessage();
   const [problem, setProblem] = useState<string>();
   const idField = useRef<HTMLInputElement>(null);
 
@@ -514,12 +517,12 @@ export function CertificatesScreen() {
           </p>
         )}
       </form>
-      <StatusMessage message={announcement} visuallyHidden />
+      <StatusMessage {...announcement} visuallyHidden />
       {lookedUp && (
         <Certificate
           key={lookedUp}
           certificateId={lookedUp}
-          onAnnounce={setAnnouncement}
+          onAnnounce={announce}
         />
       )}
     </div>

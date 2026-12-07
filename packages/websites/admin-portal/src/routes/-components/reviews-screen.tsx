@@ -6,7 +6,10 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
@@ -373,7 +376,7 @@ export function ReviewsScreen() {
       void navigate({ search: { course: undefined }, replace: true });
     }
   }, [address, navigate]);
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, announce] = useStatusMessage();
   const picker = useRef<HTMLSelectElement>(null);
   const courses = useInfiniteQuery(
     trpc.review.courses.infiniteQueryOptions(
@@ -400,7 +403,7 @@ export function ReviewsScreen() {
         </p>
       </header>
 
-      <StatusMessage message={announcement} visuallyHidden />
+      <StatusMessage {...announcement} visuallyHidden />
 
       {courses.isPending && <LoadingState label="Loading the courses…" />}
       {courses.isError && (
@@ -462,7 +465,7 @@ export function ReviewsScreen() {
         <CourseReviews
           key={courseId}
           courseId={courseId}
-          onAnnounce={setAnnouncement}
+          onAnnounce={announce}
         />
       )}
     </div>
