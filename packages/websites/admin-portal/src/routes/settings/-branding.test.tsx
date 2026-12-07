@@ -552,6 +552,45 @@ describe('the Branding page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('moves to a newer revision, without the notice, when nothing was typed', async () => {
+    let revision = 1;
+    const { user, calls } = open({
+      'branding.get': () => ({
+        ...none,
+        brand: { ...none.brand, name: revision === 1 ? 'Discava' : 'Theirs' },
+        revision,
+      }),
+    });
+    expect(await screen.findByLabelText('Name')).toHaveValue('Discava');
+
+    // Another admin saves, then this window regains focus.
+    revision = 2;
+    const before = calls.filter((c) => c.path === 'branding.get').length;
+    window.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === 'branding.get').length).toBe(
+        before + 1,
+      ),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).toHaveValue('Theirs'),
+    );
+    expect(
+      screen.queryByText('The branding was changed elsewhere'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Reload')).not.toBeInTheDocument();
+
+    // The form is a clean start from the new revision: a save sends it.
+    await user.type(screen.getByLabelText('Name'), '!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === 'branding.save')?.input).toEqual(
+        expect.objectContaining({ expectedRevision: 2 }),
+      ),
+    );
+  });
+
   it('shows the server’s message for an image beside that image', async () => {
     const { user } = open({
       'branding.save': () => {
