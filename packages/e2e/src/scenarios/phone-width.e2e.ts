@@ -1290,6 +1290,15 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
     await expect(dialog).toContainText('5,000 / 5,000 characters');
     await expectDialogFits(dialog);
     await expectOnScreen(dialog.getByRole('button', { name: 'Send feedback' }));
+    // With 5,000 characters typed, the field scrolls inside itself rather than
+    // pushing Send below the screen.
+    await expect
+      .poll(() =>
+        dialog
+          .getByRole('button', { name: 'Send feedback' })
+          .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+      )
+      .toBe(true);
     await screenshot(page, 'admin request changes dialog at phone width');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
