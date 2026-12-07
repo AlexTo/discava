@@ -26,6 +26,8 @@ import {
   listCourses,
   queueSummary,
   requestChanges as requestCourseChanges,
+  restore as restoreCourse,
+  takeDown as takeDownCourse,
 } from './procedures/course.js';
 import {
   connectPayment,
@@ -64,6 +66,8 @@ export const appRouter = router({
     queueSummary,
     approve: approveCourse,
     requestChanges: requestCourseChanges,
+    takeDown: takeDownCourse,
+    restore: restoreCourse,
   }),
   payment: router({
     status: paymentStatus,

@@ -80,6 +80,10 @@ export const RequestCourseChangesInputSchema = CourseIdInputSchema.extend({
   feedback: MessageSchema,
 });
 
+export const TakeDownCourseInputSchema = CourseIdInputSchema.extend({
+  reason: MessageSchema,
+});
+
 export const GetAdminCourseOutputSchema = AdminCourseSummarySchema.extend({
   description: z.string(),
   // Effectively visible only, as learners see.

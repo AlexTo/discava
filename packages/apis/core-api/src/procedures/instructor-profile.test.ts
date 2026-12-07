@@ -6,6 +6,7 @@ import type { APIGatewayProxyEvent } from 'aws-lambda';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../init.js';
 import { instructorProfilePublicView } from './instructor-profile.js';
+import { takenDown } from './taken-down-course.fixtures.js';
 
 const { claimGet, profileGet, membershipsQuery, courseGet, ratingGet } =
   vi.hoisted(() => ({
@@ -114,6 +115,7 @@ describe('instructorProfile.publicView', () => {
       go({
         data: [
           course('c1', 'archived', '2026-01-01T00:00:00.000Z'),
+          takenDown(course('c2', 'published')),
           null,
           course('c3', 'published', '2026-02-01T00:00:00.000Z'),
         ],

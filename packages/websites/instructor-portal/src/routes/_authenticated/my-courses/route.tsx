@@ -45,6 +45,7 @@ const statuses = [
   'published',
   'draft',
   'in_review',
+  'taken_down',
   'archived',
 ] as const;
 type StatusFilter = (typeof statuses)[number];
@@ -85,6 +86,7 @@ const filterLabels: Record<StatusFilter, string> = {
   published: 'Published',
   draft: 'Draft',
   in_review: 'Waiting for review',
+  taken_down: 'Taken down',
   archived: 'Archived',
 };
 

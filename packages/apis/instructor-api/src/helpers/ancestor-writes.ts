@@ -58,7 +58,8 @@ export const unclaimedSince = <Attribute>(
     ? op.notExists(attribute)
     : op.eq(attribute, lastChildOrder);
 
-// Lets a transaction land only while the course exists and isn't archived: an
+// Lets a transaction land only while the course exists and isn't archived
+// (unless an administrator took it down): an
 // archived course is read-only (see requireCourseNotArchived), and a check made
 // from an earlier read could be overtaken by the course being archived. With a
 // claim, it also hands its order to the new or restored module.
@@ -72,7 +73,7 @@ export const activeCourseCheck = (
   >[0] = (attr, op) =>
     [
       op.exists(attr.courseId),
-      op.ne(attr.status, 'archived'),
+      `(${op.ne(attr.status, 'archived')} OR ${op.exists(attr.takedown)})`,
       ...(claim ? [unclaimedSince(op, attr.lastChildOrder, claim)] : []),
     ].join(' AND ');
   return claim

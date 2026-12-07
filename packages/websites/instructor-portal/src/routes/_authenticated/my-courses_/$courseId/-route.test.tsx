@@ -96,6 +96,56 @@ describe('course editor', () => {
     expect(screen.getAllByText(label).length).toBeGreaterThan(0);
   });
 
+  it('keeps a course an administrator took down editable, unlike a plain archived one', async () => {
+    render({
+      'course.view': () =>
+        course({
+          status: 'archived',
+          review: { state: 'taken_down', required: true, takenDown: true },
+        }),
+    });
+
+    await screen.findByRole('heading', { name: 'Course content' });
+    expect(
+      screen.queryByText(/This course is archived, so it can't be edited/),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText('Landing page').length).toBeGreaterThan(0);
+  });
+
+  it('keeps a plain archived course read-only', async () => {
+    render({
+      'course.view': () =>
+        course({
+          status: 'archived',
+          review: { state: 'archived', required: false },
+        }),
+    });
+
+    expect(
+      await screen.findByText(/This course is archived, so it can't be edited/),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a resubmitted taken-down course editable while it waits', async () => {
+    render({
+      'course.view': () =>
+        course({
+          status: 'archived',
+          review: {
+            state: 'in_review',
+            required: true,
+            takenDown: true,
+            submittedAt: '2026-11-20T10:00:00.000Z',
+          },
+        }),
+    });
+
+    await screen.findByRole('heading', { name: 'Course content' });
+    expect(
+      screen.queryByText(/This course is archived, so it can't be edited/),
+    ).not.toBeInTheDocument();
+  });
+
   it('puts the course content first, then the settings, announcements and archived', async () => {
     render({
       'course.view': () =>

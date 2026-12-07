@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../init.js';
 import { course, installDefaults, visible } from './course.fixtures.js';
 import { publicViewCourse } from './course.js';
+import { takenDown } from './taken-down-course.fixtures.js';
 
 const {
   categoryGet,
@@ -92,6 +93,23 @@ describe('publicViewCourse', () => {
     curriculumCollection.mockReturnValue({
       go: vi.fn().mockResolvedValue({
         data: { course: [course], module: [], lesson: [], contentItem: [] },
+      }),
+    });
+
+    await expect(
+      callAnonymously().publicViewCourse({ courseId: course.courseId }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('throws NOT_FOUND for a course an administrator took down', async () => {
+    curriculumCollection.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: {
+          course: [takenDown(course)],
+          module: [],
+          lesson: [],
+          contentItem: [],
+        },
       }),
     });
 

@@ -95,6 +95,7 @@ const courseView = ({
   durationSeconds?: number;
 } = {}) => ({
   status,
+  review: { state: status, required: false },
   modules: [
     {
       moduleId: 'module-1',
