@@ -404,7 +404,7 @@ describe('attachCaption', () => {
     expect(contentItemPatch).not.toHaveBeenCalled();
   });
 
-  it('sets a failed or pending status to ready with the track', async () => {
+  it('sets a failed status to ready with the track', async () => {
     setItem(
       video({
         captionsStatus: 'failed',
@@ -413,11 +413,9 @@ describe('attachCaption', () => {
     await callAs().attachCaption(attachInput());
     expect(patchSet.mock.calls[0][0].captionsStatus).toBe('ready');
     expect(patchRemove).toHaveBeenCalledWith(['captionsPendingSince']);
+  });
 
-    vi.clearAllMocks();
-    wirePatch();
-    headLessonFileUpload.mockResolvedValue({ contentLength: 40 });
-    readCaptionUpload.mockResolvedValue(VALID_VTT);
+  it('keeps a pending status, so the automatic captions still arrive', async () => {
     setItem(
       video({
         captionsStatus: 'pending',
@@ -425,7 +423,8 @@ describe('attachCaption', () => {
       }),
     );
     await callAs().attachCaption(attachInput());
-    expect(patchSet.mock.calls[0][0].captionsStatus).toBe('ready');
+    expect(patchSet.mock.calls[0][0]).not.toHaveProperty('captionsStatus');
+    expect(patchRemove).not.toHaveBeenCalledWith(['captionsPendingSince']);
   });
 
   it('leaves a ready status as it is', async () => {

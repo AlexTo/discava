@@ -57,7 +57,7 @@ When a video has caption tracks, the player shows a captions menu: **Off**, then
 
 ### Caption status
 
-A video's `captionsStatus` is `pending` while Transcribe runs, then `ready` or `failed`. A job still pending after 2 hours is reported as `failed`. A failure only affects captions; the video itself stays playable. The instructor's lesson row shows the status and the track count.
+A video's `captionsStatus` is `pending` while Transcribe runs, then `ready` or `failed`. A job still pending after 2 hours is reported as `failed`. A failure only affects captions; the video itself stays playable. The instructor's lesson row shows the status and the track count. Uploading a track while the job runs does not cancel it: the status stays `pending` and the result is added beside the uploaded track (an upload in the same language is kept).
 
 ## Translated captions
 
