@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithInstructorApi } from '../../../../../../../../test/render-with-instructor-api';
 import { FilePreview } from './file-preview';
@@ -17,7 +18,7 @@ vi.mock('./pdf-preview', () => ({
   },
 }));
 
-const ref = { courseId: 'c1', contentItemId: 'i1', userId: 'u1' };
+const ref = { courseId: 'c1', contentItemId: 'i1', userId: 'u1', version: 1 };
 const file = (over = {}) => ({
   fileName: 'essay.pdf',
   fileSize: 2048,
@@ -85,6 +86,45 @@ describe('FilePreview', () => {
     expect(screen.getByRole('button', { name: 'Download' })).toBeVisible();
     await waitFor(() =>
       expect(screen.queryByTestId('pdf')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('fetches a new URL when the version changes under the same file name', async () => {
+    let n = 0;
+    const Resubmitted = () => {
+      const [version, setVersion] = useState(1);
+      return (
+        <>
+          <button type="button" onClick={() => setVersion(2)}>
+            Resubmit
+          </button>
+          <FilePreview
+            {...ref}
+            version={version}
+            file={file({ fileName: 'a.png', previewable: 'image' })}
+          />
+        </>
+      );
+    };
+    const { user } = renderWithInstructorApi(<Resubmitted />, {
+      handlers: {
+        'assignmentSubmission.fileUrl': () => ({
+          url: `https://files.test/v${++n}`,
+        }),
+      },
+    });
+    expect(await screen.findByRole('img')).toHaveAttribute(
+      'src',
+      'https://files.test/v1',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Resubmit' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        'https://files.test/v2',
+      ),
     );
   });
 
