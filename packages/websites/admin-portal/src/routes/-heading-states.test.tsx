@@ -59,7 +59,10 @@ const CASES: Case[] = [
   {
     path: '/',
     title: 'Home',
-    loaded: { 'category.list': () => [] },
+    loaded: {
+      'category.list': () => [],
+      'course.queueSummary': () => ({ waiting: 0, oldestSubmittedAt: null }),
+    },
   },
   { path: '/certificates', title: 'Certificates', loaded: {} },
   {

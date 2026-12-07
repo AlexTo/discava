@@ -1192,6 +1192,24 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
     await screenshot(page, 'admin category rename at phone width');
   });
 
+  await test.step('the home card for waiting courses fits, with its link on screen', async () => {
+    const instructorApi = await apiUserFor(newUser('Ivy', ['instructor']));
+    const { courseId: waiting } = await createDraftCourseViaApi(
+      instructorApi,
+      uniqueName('E2E phone waiting course'),
+      undefined,
+      { long: true },
+    );
+    await instructorApi.instructor.course.submitForReview.mutate({
+      courseId: waiting,
+    });
+    await page.goto(`${PORTALS.admin}/`);
+    await expect(page.getByText(/courses? waiting for review\./)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expectOnScreen(page.getByRole('link', { name: 'Review courses' }));
+    await screenshot(page, 'admin home course review card at phone width');
+  });
+
   await test.step('reviews wrap, with every Remove on screen', async () => {
     await page.goto(`${PORTALS.admin}/reviews?course=${courseId}`);
     await expect(page.getByLabel('Course')).toHaveValue(courseId);

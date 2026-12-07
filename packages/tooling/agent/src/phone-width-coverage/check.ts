@@ -92,11 +92,6 @@ export const ALLOW_LIST: AllowedRoute[] = [
   },
   {
     portal: 'admin',
-    route: '/',
-    reason: 'no phone-width step yet',
-  },
-  {
-    portal: 'admin',
     route: '/settings/notifications',
     reason: 'no phone-width step yet',
   },
