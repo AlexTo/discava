@@ -676,9 +676,14 @@ export const refundOrder = async ({
  * (`unavailable`, `duplicate` or `mismatch`: the student never had access)
  * is not moved back and no enrolment is restored; it stays `refunded` and
  * gets `refundFailedAt` (once), so the admin's refund-failures list shows it.
- * Returns `reversed` for the move, `repurchased` for the mark of a requested
- * refund, `automatic` for the mark of an automatic one, and `false` when
- * nothing was written.
+ * A refund the student never asked for (an operator's, in the Stripe
+ * dashboard: no `refundRequestedAt`) is moved back the same way but gets no
+ * `refundFailedAt`, which `order-shape` allows only after a request; it gets
+ * `refundCorrectedAt` instead, so the earnings ledger takes the refund back,
+ * and the student may ask for a refund like any other `paid` order.
+ * Returns `reversed` for the move, `operator` for the move of an operator's
+ * refund, `repurchased` for the mark of a refund made on request, `automatic`
+ * for the mark of an automatic one, and `false` when nothing was written.
  */
 export const reverseRefund = async ({
   coreTable,
@@ -688,7 +693,7 @@ export const reverseRefund = async ({
   coreTable: CoreTable;
   order: Pick<OrderRecord, 'orderId'>;
   now: string;
-}): Promise<false | 'reversed' | 'repurchased' | 'automatic'> => {
+}): Promise<false | 'reversed' | 'operator' | 'repurchased' | 'automatic'> => {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const order = await get(coreTable, named.orderId);
     if (!order) throw new NotFoundError();
@@ -742,7 +747,11 @@ export const reverseRefund = async ({
       .write(({ order: orders, enrolment: enrolments }) => [
         orders
           .patch({ orderId: order.orderId })
-          .set({ status: 'paid', refundFailedAt: now })
+          .set(
+            order.refundRequestedAt === undefined
+              ? { status: 'paid', refundCorrectedAt: now }
+              : { status: 'paid', refundFailedAt: now },
+          )
           .remove(['refundedAt', 'refundedAmount'])
           .where(
             (attr, op) =>
@@ -766,7 +775,8 @@ export const reverseRefund = async ({
           : []),
       ])
       .go();
-    if (!canceled) return 'reversed';
+    if (!canceled)
+      return order.refundRequestedAt === undefined ? 'operator' : 'reversed';
   }
   throw new Error('Could not reverse the refund; try again');
 };

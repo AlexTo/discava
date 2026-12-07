@@ -1920,6 +1920,20 @@ describe('reverseRefund', () => {
     });
   });
 
+  it('restores an operator refund (no refundRequestedAt) to paid without refundFailedAt', async () => {
+    const { fake } = setup();
+    fake.put('order', refunded({ refundRequestedAt: undefined }));
+    fake.put('enrolment', enrolment());
+    await expect(reverse(fake)).resolves.toBe('operator');
+    const stored = fake.row('order', { orderId: 'order-1' });
+    expect(stored).toMatchObject({ status: 'paid', refundCorrectedAt: LATER });
+    expect(stored?.refundFailedAt).toBeUndefined();
+    expect(stored?.refundRequestedAt).toBeUndefined();
+    expect(stored?.refundedAt).toBeUndefined();
+    expect(fake.row('enrolment', key)).toMatchObject({ status: 'active' });
+    await expect(reverse(fake)).resolves.toBe(false);
+  });
+
   it('restores a completed enrolment to completed', async () => {
     const { fake } = setup();
     fake.put('order', refunded());

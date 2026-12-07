@@ -93,13 +93,18 @@ vi.mock('@discava/core-table', () => ({
       current.refundFailedAt = now;
       return 'repurchased';
     }
-    Object.assign(current, { status: 'paid', refundFailedAt: now });
+    Object.assign(
+      current,
+      current.refundRequestedAt
+        ? { status: 'paid', refundFailedAt: now }
+        : { status: 'paid', refundCorrectedAt: now },
+    );
     current.refundedAt = undefined;
     current.refundedAmount = undefined;
     if (state.enrolment?.orderId === current.orderId) {
       state.enrolment.status = 'active';
     }
-    return 'reversed';
+    return current.refundRequestedAt ? 'reversed' : 'operator';
   }),
   publishNotification: vi.fn(async (_: unknown, input: any) => {
     if (state.publishError) {
@@ -769,6 +774,30 @@ describe('a failed refund', () => {
       type: 'order.refund_failed',
       dedupeKey: 'o1',
     });
+  });
+
+  it('restores an order refunded in the Stripe dashboard without a refundFailedAt or a notification', async () => {
+    Object.assign(state.orders.get('o1'), {
+      status: 'refunded',
+      refundReason: 'requested',
+      refundRequestedAt: undefined,
+      refundedAt: '2026-11-19T08:00:01.000Z',
+      refundedAmount: 1000,
+    });
+    await send(failedEvent('refund.failed'));
+    await send(failedEvent('refund.failed'));
+    const stored = state.orders.get('o1');
+    expect(stored).toMatchObject({
+      status: 'paid',
+      refundCorrectedAt: '2026-11-19T09:00:00.000Z',
+    });
+    expect(stored.refundFailedAt).toBeUndefined();
+    expect(stored.refundRequestedAt).toBeUndefined();
+    expect(state.notifications.size).toBe(0);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'A refund made outside Discava failed; order restored',
+      expect.objectContaining({ orderId: 'o1' }),
+    );
   });
 
   it('marks an order bought again, tells the student once, and leaves the new order alone', async () => {
