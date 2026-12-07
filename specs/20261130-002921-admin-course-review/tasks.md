@@ -238,7 +238,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 - [x] T040 [US5] Document the setting in `packages/common/infra-config/CLAUDE.md` and in the design page's "Stage setting" section (T043): what it changes, its default, and that switching it on leaves published courses published (FR-024).
 
 - [x] T041 [US5] Check the changed instructor portal screens (Publish with review off, "Ask for it to be restored") against `packages/websites/CLAUDE.md`, as T021, using the component tests' rendered states.
-- [ ] T042 [US5] **(human)** Run `pnpm dev` with `DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED=false` and check User Story 5 by hand: publish a draft directly, take it down as Carol, and see "Ask for it to be restored" as Alice. Save screenshots at 375px and 1440px to `tmp/screenshots/pr-<number>/`, standing in for the e2e screenshots this phase can't take.
+- [x] T042 [US5] **(human)** Run `pnpm dev` with `DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED=false` and check User Story 5 by hand: publish a draft directly, take it down as Carol, and see "Ask for it to be restored" as Alice. Save screenshots at 375px and 1440px to `tmp/screenshots/pr-<number>/`, standing in for the e2e screenshots this phase can't take. *(Checked on 2026-12-08 in #1666, on `a9184c2`; the results are in the PR.)*
 
 ---
 
