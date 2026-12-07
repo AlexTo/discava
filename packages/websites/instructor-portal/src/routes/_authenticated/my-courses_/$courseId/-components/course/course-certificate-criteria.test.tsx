@@ -266,6 +266,38 @@ describe('CourseCertificateCriteria', () => {
       },
     );
 
+    it('keeps a quiz change that is still saving when the assignment box is clicked', async () => {
+      let finishFirst: () => void = () => {};
+      let first = true;
+      const { calls, user } = renderCriteria(
+        { minUploadScorePercent: 60, requireQuizPass: false },
+        {
+          'course.setCertificateCriteria': () => {
+            if (!first) return {};
+            first = false;
+            return new Promise((resolve) => {
+              finishFirst = () => resolve({});
+            });
+          },
+        },
+      );
+
+      await user.click(checkbox());
+      await user.click(uploadBox());
+      finishFirst();
+
+      await waitFor(() => expect(calls).toHaveLength(2));
+      expect(calls[0].input).toEqual({
+        courseId: COURSE_ID,
+        requireQuizPass: true,
+      });
+      expect(calls[1].input).toEqual({
+        courseId: COURSE_ID,
+        requireQuizPass: true,
+        minUploadScorePercent: null,
+      });
+    });
+
     it('is disabled while certificates are off', () => {
       renderCriteria({ certificatesEnabled: false, minUploadScorePercent: 60 });
 

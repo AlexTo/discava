@@ -40,6 +40,13 @@ export function CourseCertificateCriteria({
   );
   const checked = pending ?? requireQuizPass;
   const queued = useRef<(() => Promise<void>) | null>(null);
+  // The quiz requirement as last saved. A click queued behind a quiz save
+  // keeps the props of the render it was made in, so it reads this instead of
+  // sending the old value back.
+  const quizSaved = useRef(requireQuizPass);
+  if (pending === undefined) {
+    quizSaved.current = requireQuizPass;
+  }
 
   // The graded-assignments criterion: on while a percentage is stored. The
   // field holds what is typed; it is saved when it loses focus.
@@ -71,7 +78,7 @@ export function CourseCertificateCriteria({
     try {
       await mutateAsync({
         courseId,
-        requireQuizPass,
+        requireQuizPass: quizSaved.current,
         minUploadScorePercent: value,
       });
       await queryClient.invalidateQueries({
@@ -129,6 +136,7 @@ export function CourseCertificateCriteria({
       await queryClient.invalidateQueries({
         queryKey: course.view.queryKey({ courseId }),
       });
+      quizSaved.current = !checked;
       setSaved('Saved the certificate criteria');
     } catch {
       // Surfaced via the error below; the checkbox goes back to what's saved.
