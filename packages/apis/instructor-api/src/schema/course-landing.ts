@@ -2,11 +2,12 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+
+import { entityId } from '@discava/common-server-utils/entity-id';
 import {
   LANDING_ITEM_MAX_LENGTH,
   LANDING_LIST_MAX_ITEMS,
 } from '@discava/core-table';
-import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 import { CourseSchema } from './course.js';
 

@@ -18,6 +18,7 @@ import {
   publicViewCourse,
   viewCourse,
 } from './course.js';
+import { takenDown } from './taken-down-course.fixtures.js';
 
 const {
   categoryGet,
@@ -523,6 +524,7 @@ describe('previewVideoUrl', () => {
     ],
     ['the course is a draft', course, readyPreview],
     ['the course is archived', { ...course, status: 'archived' }, readyPreview],
+    ['the course was taken down', takenDown(course), readyPreview],
     ['the course does not exist', null, readyPreview],
   ])('is NOT_FOUND when %s', async (_name, courseRecord, preview) => {
     given(courseRecord, preview);

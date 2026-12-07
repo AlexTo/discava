@@ -165,7 +165,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 - [x] T025 [P] [US2] Test first, then add "Request changes" to the admin course screen: a dialog with a required feedback field, a 5,000-character counter tied by `aria-describedby`, `useDiscardGuard`, and errors shown in the dialog. Component tests: submitting empty focuses the field with its error; Escape with typed text asks before discarding; `CONFLICT` shows in the dialog.
 - [x] T026 [US2] Extend `course-review.e2e.ts` for User Story 2, with `screenshot()`s: the administrator requests changes; the instructor sees the feedback in the editor and a notification; edits and resubmits; the administrator sees both submissions and the earlier feedback in the history; the instructor withdraws a second course from review.
 - [x] T027 [US2] Add to `packages/e2e/src/concurrency/course-review.e2e.ts`: an administrator's approval and the instructor's withdrawal at the same moment. Exactly one takes effect, and the invariants hold.
-- [ ] T028 [US2] Check the changed screens against `packages/websites/CLAUDE.md`, as T021, including feedback of 5,000 characters and a 70-character word with no spaces.
+- [x] T028 [US2] Check the changed screens against `packages/websites/CLAUDE.md`, as T021, including feedback of 5,000 characters and a 70-character word with no spaces.
 
 ---
 
@@ -175,28 +175,28 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Independent Test**: spec User Story 3.
 
-- [ ] T029 [US3] Test first, then add `course.takeDown` and `course.restore` to the admin-api `course` router per [contracts/admin-api-course.md](./contracts/admin-api-course.md). Tests:
+- [x] T029 [US3] Test first, then add `course.takeDown` and `course.restore` to the admin-api `course` router per [contracts/admin-api-course.md](./contracts/admin-api-course.md). Tests:
   - take down from published and from an archived course with `publishedAt`, with a reason required; an archived course never published is refused;
   - the course becomes archived with `takedown`, and instructors are notified with the reason;
   - restore from taken down and from taken down and resubmitted, keeping `publishedAt`; restore to published of a course with no visible content left is refused with publish's message;
   - a course archived by its instructor, then taken down, restores to `archived`, not `published`; the instructor's `course.restore` then brings it back to `published` as for any archived course, and the invariants hold;
   - `FORBIDDEN` and `CONFLICT` as for approve.
-- [ ] T030 [US3] Test first, then in instructor-api per [contracts/instructor-api-course-review.md](./contracts/instructor-api-course-review.md):
+- [x] T030 [US3] Test first, then in instructor-api per [contracts/instructor-api-course-review.md](./contracts/instructor-api-course-review.md):
   - `course.restore` refuses a taken-down course;
   - `course.archive` refuses one;
   - `course.submitForReview` accepts one;
   - curriculum writes are allowed on a taken-down course but not on a plain archived one (`helpers/curriculum-guards.ts:64` `requireCourseNotArchived`, `helpers/ancestor-writes.ts:75` `activeCourseCheck`);
   - `course.archive`'s and `course.restore`'s conditions gain `notExists(takedown)`, so a takedown that lands between the instructor's read and write wins.
   Tests: archive-then-restore can't bring a taken-down course back (spec Edge Cases); editing a lesson of a taken-down course works; editing a plain archived course is still refused.
-- [ ] T031 [US3] Test first, then check every learner-facing path treats a taken-down course as archived: catalogue, search, suggestions, category pages, public course page, instructor profile, sitemap, checkout, free enrolment, free preview and coupons, and My Learning for an enrolled learner (read-only). Add a core-api test for each that takes a course down through the core-table helper and calls the procedure. Add one test that an instructor's edit to a taken-down course (hiding a lesson) recalculates enrolled learners' progress and keeps the progress invariants, as for a published course (data-model.md impact check). No production change is expected (research R-1). If one is needed, it goes in this task and the PR says why.
-- [ ] T032 [P] [US3] Test first, then in the instructor portal:
+- [x] T031 [US3] Test first, then check every learner-facing path treats a taken-down course as archived: catalogue, search, suggestions, category pages, public course page, instructor profile, sitemap, checkout, free enrolment, free preview and coupons, and My Learning for an enrolled learner (read-only). Add a core-api test for each that takes a course down through the core-table helper and calls the procedure. Add one test that an instructor's edit to a taken-down course (hiding a lesson) recalculates enrolled learners' progress and keeps the progress invariants, as for a published course (data-model.md impact check). No production change is expected (research R-1). If one is needed, it goes in this task and the PR says why.
+- [x] T032 [P] [US3] Test first, then in the instructor portal:
   - the "Taken down" badge and My Courses tab;
   - the decision banner for `taken_down` while it is taken down;
   - an editable editor for a taken-down course: `readOnly = archived && !takedown` in `route.tsx:173-177`, and the same in the other editing gates, `quiz-builder-dialog.tsx:65`, `video-questions-dialog.tsx:77` and `questions/-components/lessons.ts:47`;
   - "Submit for review" with no Archive or Restore, and the visible text "An administrator took this course down".
   Component tests for each.
-- [ ] T033 [P] [US3] Test first, then add "Take down" (a dialog with a required reason, the counter, `useDiscardGuard` and the consequence text) and "Restore" (a confirm dialog) to the admin course screen, and the `taken_down` state to the list. Component tests as T025.
-- [ ] T034 [US3] Extend `course-review.e2e.ts` for User Story 3, with `screenshot()`s:
+- [x] T033 [P] [US3] Test first, then add "Take down" (a dialog with a required reason, the counter, `useDiscardGuard` and the consequence text) and "Restore" (a confirm dialog) to the admin course screen, and the `taken_down` state to the list. Component tests as T025.
+- [x] T034 [US3] Extend `course-review.e2e.ts` for User Story 3, with `screenshot()`s:
   - a learner enrols;
   - the administrator takes the course down;
   - it is gone from search, the public page and the instructor profile;
@@ -205,11 +205,11 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the instructor sees the reason, edits a lesson and resubmits;
   - the administrator approves, and it is back in search.
   Then take it down again and restore it directly: it is back in search. Then the instructor archives it, the administrator takes it down and restores it: it stays archived and out of search.
-- [ ] T035 [US3] Add to `packages/e2e/src/concurrency/course-review.e2e.ts`:
+- [x] T035 [US3] Add to `packages/e2e/src/concurrency/course-review.e2e.ts`:
   - an administrator's takedown and the instructor's archive of a published course at the same moment: the course ends taken down, never restorable by the instructor;
   - an administrator's takedown and the instructor's restore of an archived course at the same moment: the course never ends `published` with `takedown` set.
   The invariants hold after each.
-- [ ] T036 [US3] Check the changed screens against `packages/websites/CLAUDE.md`, as T021.
+- [x] T036 [US3] Check the changed screens against `packages/websites/CLAUDE.md`, as T021.
 
 ---
 
@@ -219,8 +219,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Independent Test**: spec User Story 4.
 
-- [ ] T037 [US4] Test first, then add the "Course review" card to `packages/websites/admin-portal/src/routes/index.tsx` from `course.queueSummary` per [contracts/portals-ui.md](./contracts/portals-ui.md): the count, the oldest's age in words, and a link to `/courses`; "No courses are waiting for review." when empty; a failed load with "Try again". Component tests for each state. Extend `course-review.e2e.ts`: the count before and after an approval.
-- [ ] T038 [US4] Check the admin home against `packages/websites/CLAUDE.md`, as T021.
+- [x] T037 [US4] Test first, then add the "Course review" card to `packages/websites/admin-portal/src/routes/index.tsx` from `course.queueSummary` per [contracts/portals-ui.md](./contracts/portals-ui.md): the count, the oldest's age in words, and a link to `/courses`; "No courses are waiting for review." when empty; a failed load with "Try again". Component tests for each state. Extend `course-review.e2e.ts`: the count before and after an approval.
+- [x] T038 [US4] Check the admin home against `packages/websites/CLAUDE.md`, as T021.
 
 ---
 

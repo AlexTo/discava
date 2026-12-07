@@ -3,10 +3,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { createCoreTableService } from '@discava/core-table';
-import { createDraftCourseViaApi } from '../helpers/api.js';
+import {
+  accessTokenFor,
+  anonymousCoreClient,
+  apiUser,
+  createDraftCourseViaApi,
+  createPublishedCourseViaApi,
+} from '../helpers/api.js';
 import { apiUserFor } from '../helpers/assignment.js';
-import { submitCourseForReview } from '../helpers/instructor-portal.js';
+import {
+  hideItem,
+  submitCourseForReview,
+} from '../helpers/instructor-portal.js';
 import { localSubFor } from '../helpers/notification.js';
+import { startCheckout } from '../helpers/payment.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { enrol, lessonItem, openCourse } from '../helpers/student-portal.js';
@@ -31,6 +41,10 @@ test('an administrator reviews a submitted course as a learner, then approves it
   const student = await browser.newPage();
   const admin = await browser.newPage();
   const reviewer = await browser.newPage();
+  // The administrator home at the desktop width the UI rules name (1440px).
+  const home = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+  });
 
   await test.step('the instructor submits the course for review', async () => {
     await instructor.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
@@ -62,9 +76,17 @@ test('an administrator reviews a submitted course as a learner, then approves it
     await screenshot(student, 'search without the unreviewed course');
   });
 
+  await test.step('the administrator home counts it as waiting', async () => {
+    await admin.goto(`${PORTALS.admin}/`);
+    await signIn(admin, hana);
+    await expect(
+      admin.getByText(/courses? waiting for review\./),
+    ).toBeVisible();
+    await screenshot(admin, 'admin home with a course waiting for review');
+  });
+
   await test.step('the administrator opens it from the queue', async () => {
     await admin.goto(`${PORTALS.admin}/courses`);
-    await signIn(admin, hana);
     await expect(admin.getByRole('link', { name: title })).toBeVisible();
     await screenshot(admin, 'review queue with the submitted course');
     await admin.getByRole('link', { name: title }).click();
@@ -122,7 +144,23 @@ test('an administrator reviews a submitted course as a learner, then approves it
     }
   });
 
+  // Other scenarios share the queue, so the card is read right before and right
+  // after the approval, on a page of its own, rather than compared with a figure.
+  const waitingOnHome = async () => {
+    const text = await home
+      .getByText(/courses? waiting for review\.|No courses are waiting/)
+      .innerText();
+    return Number(text.match(/^(\d+) /)?.[1] ?? 0);
+  };
+  let waitingBefore = 0;
+
   await test.step('the administrator approves it', async () => {
+    await home.goto(`${PORTALS.admin}/`);
+    await signIn(home, hana);
+    await expect(home.getByText(/courses? waiting for review\./)).toBeVisible();
+    waitingBefore = await waitingOnHome();
+    await screenshot(home, 'admin home at 1440px before the approval');
+    expect(waitingBefore).toBeGreaterThanOrEqual(1);
     await admin.getByRole('button', { name: 'Approve' }).click();
     await screenshot(admin, 'approve confirmation');
     await admin
@@ -134,6 +172,26 @@ test('an administrator reviews a submitted course as a learner, then approves it
       admin.getByText('Published', { exact: true }).first(),
     ).toBeVisible();
     await screenshot(admin, 'course approved and published');
+  });
+
+  await test.step('the administrator home counts one fewer', async () => {
+    // Another scenario may submit a course meanwhile, so wait for the fall
+    // rather than for an exact figure; a card that kept its count never falls.
+    await expect
+      .poll(
+        async () => {
+          await home.reload();
+          await expect(
+            home.getByText(
+              /courses? waiting for review\.|No courses are waiting/,
+            ),
+          ).toBeVisible();
+          return waitingOnHome();
+        },
+        { timeout: 30_000 },
+      )
+      .toBeLessThan(waitingBefore);
+    await screenshot(home, 'admin home after the approval');
   });
 
   await test.step('the student finds and enrols in it', async () => {
@@ -260,5 +318,161 @@ test('an administrator requests changes, the instructor resubmits, and another c
       'withdrawn',
       'submitted',
     ]);
+  });
+});
+
+// An administrator takes a published course down: it leaves search and the
+// public pages, checkout is refused, the enrolled learner reads it read-only,
+// and the instructor sees the reason, edits a lesson and resubmits. Approval
+// brings it back. A direct restore also brings it back, and a course the
+// instructor had archived stays archived when it is restored.
+test('an administrator takes a course down and restores it', async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E takedown course');
+  const reason = 'Copied from another course.\nPlease write your own.';
+  const ivy = newUser('Ivy', ['instructor']);
+  const hana = newUser('Hana', ['admin']);
+  const sam = newUser('Sam', ['student']);
+  const instructorApi = await apiUserFor(ivy);
+  const { courseId } = await createPublishedCourseViaApi(instructorApi, title);
+  const suffix = title.split(' ').at(-1) ?? title;
+  const searchGone = async (page: typeof student) =>
+    expect(async () => {
+      await page.goto(
+        `${PORTALS.student}/search?query=${encodeURIComponent(suffix)}`,
+      );
+      await expect(page.getByText(/No courses match your search/)).toBeVisible({
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 60_000 });
+
+  const student = await browser.newPage();
+  const instructor = await browser.newPage();
+  const admin = await browser.newPage();
+
+  await test.step('a learner enrols', async () => {
+    await openCourse(student, title);
+    await enrol(student, sam);
+    await screenshot(student, 'learner enrolled before the takedown');
+  });
+
+  await test.step('the administrator takes the course down', async () => {
+    await admin.goto(`${PORTALS.admin}/courses/${courseId}`);
+    await signIn(admin, hana);
+    await admin.getByRole('button', { name: 'Take down' }).click();
+    const dialog = admin.getByRole('dialog', { name: 'Take down this course' });
+    await dialog.getByRole('button', { name: 'Take down course' }).click();
+    await expect(dialog.getByLabel('Reason')).toBeFocused();
+    await screenshot(admin, 'take down without a reason');
+    await dialog.getByLabel('Reason').fill(reason);
+    await screenshot(admin, 'take down dialog with a reason');
+    await dialog.getByRole('button', { name: 'Take down course' }).click();
+    await expect(admin.getByText('Course taken down.')).toBeAttached();
+    await expect(
+      admin.getByText('Taken down', { exact: true }).first(),
+    ).toBeVisible();
+    await screenshot(admin, 'course taken down');
+  });
+
+  await test.step('it is gone from search and the public page, and checkout is refused', async () => {
+    const visitor = await browser.newPage();
+    await searchGone(visitor);
+    await screenshot(visitor, 'search without the taken-down course');
+    await expect(
+      anonymousCoreClient().course.publicView.query({ courseId }),
+    ).rejects.toMatchObject({ data: { code: 'NOT_FOUND' } });
+    // Checkout reads the request's origin, which startCheckout sends.
+    await expect(
+      startCheckout(await accessTokenFor(['student'], 'Nia'), courseId),
+    ).rejects.toMatchObject({ data: { code: 'NOT_FOUND' } });
+    const newcomer = await apiUser('Nia', ['student']);
+    await expect(
+      newcomer.core.course.enrol.mutate({ courseId }),
+    ).rejects.toMatchObject({ data: { code: 'NOT_FOUND' } });
+  });
+
+  await test.step('the enrolled learner reads it read-only', async () => {
+    await student.goto(`${PORTALS.student}/learn/${courseId}/home`);
+    await expect(student.getByText('This course is archived')).toBeVisible();
+    await screenshot(student, 'enrolled learner reads the taken-down course');
+  });
+
+  await test.step('the instructor sees the reason, edits a lesson and resubmits', async () => {
+    await instructor.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
+    await signIn(instructor, ivy);
+    const banner = instructor.getByTestId('course-review-banner');
+    await expect(banner).toContainText('This course was taken down by');
+    await expect(banner).toContainText('Copied from another course.');
+    await expect(
+      instructor.getByText(/An administrator took this course down/),
+    ).toBeVisible();
+    await expect(
+      instructor.getByRole('button', { name: /Archive|Restore/ }),
+    ).toHaveCount(0);
+    await screenshot(instructor, 'taken-down course with the reason');
+    await hideItem(instructor, 'text', 'Reading 2');
+    await screenshot(instructor, 'lesson edited in the taken-down course');
+    await submitCourseForReview(instructor);
+    await expect(
+      instructor.getByText(/Waiting for review since/),
+    ).toBeVisible();
+    await screenshot(instructor, 'taken-down course resubmitted');
+  });
+
+  await test.step('the administrator approves it, and it is back in search', async () => {
+    await admin.reload();
+    await admin.getByRole('button', { name: 'Approve' }).click();
+    await admin
+      .getByRole('dialog', { name: /Approve/ })
+      .getByRole('button', { name: 'Approve course' })
+      .click();
+    await expect(
+      admin.getByText('Published', { exact: true }).first(),
+    ).toBeVisible();
+    await openCourse(student, title);
+    await screenshot(student, 'approved course back in search');
+  });
+
+  await test.step('taken down again and restored directly, it is back in search', async () => {
+    await admin.getByRole('button', { name: 'Take down' }).click();
+    const dialog = admin.getByRole('dialog', { name: 'Take down this course' });
+    await dialog.getByLabel('Reason').fill('Second look.');
+    await dialog.getByRole('button', { name: 'Take down course' }).click();
+    await expect(admin.getByText('Course taken down.')).toBeAttached();
+
+    await admin.getByRole('button', { name: 'Restore' }).click();
+    await screenshot(admin, 'restore confirmation');
+    await admin
+      .getByRole('dialog', { name: 'Restore this course' })
+      .getByRole('button', { name: 'Restore course' })
+      .click();
+    await expect(admin.getByText('Course restored.')).toBeAttached();
+    await expect(
+      admin.getByText('Published', { exact: true }).first(),
+    ).toBeVisible();
+    await screenshot(admin, 'course restored to published');
+    await openCourse(student, title);
+  });
+
+  await test.step('a course the instructor archived stays archived when restored', async () => {
+    await instructorApi.instructor.course.archive.mutate({ courseId });
+    await admin.reload();
+    await admin.getByRole('button', { name: 'Take down' }).click();
+    const dialog = admin.getByRole('dialog', { name: 'Take down this course' });
+    await dialog.getByLabel('Reason').fill('Archived and still wrong.');
+    await dialog.getByRole('button', { name: 'Take down course' }).click();
+    await expect(admin.getByText('Course taken down.')).toBeAttached();
+    await admin.getByRole('button', { name: 'Restore' }).click();
+    await admin
+      .getByRole('dialog', { name: 'Restore this course' })
+      .getByRole('button', { name: 'Restore course' })
+      .click();
+    await expect(admin.getByText('Course restored.')).toBeAttached();
+    await expect(
+      admin.getByText('Archived', { exact: true }).first(),
+    ).toBeVisible();
+    await screenshot(admin, 'restored course stays archived');
+    await searchGone(student);
   });
 });

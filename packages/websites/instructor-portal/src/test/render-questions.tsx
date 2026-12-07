@@ -21,6 +21,7 @@ export const lessonsView = (
   status = 'published',
 ) => ({
   status,
+  review: { state: status, required: false },
   modules: [
     {
       moduleId: 'm1',

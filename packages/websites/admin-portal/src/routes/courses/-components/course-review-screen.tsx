@@ -30,6 +30,7 @@ import { useRef, useState } from 'react';
 import { useAdminApi } from '../../../api';
 import { date, price, STATE_LABELS } from './courses-screen';
 import { RequestChangesDialog } from './request-changes-dialog';
+import { TakeDownDialog } from './take-down-dialog';
 
 const EVENT_LABELS = {
   submitted: 'Submitted for review',
@@ -121,6 +122,87 @@ function ApproveDialog({
   );
 }
 
+// Asks before restoring. A failed restore, a CONFLICT included, stays in the
+// dialog and the course is read again.
+function RestoreDialog({
+  courseId,
+  open,
+  onClose,
+  onCloseAutoFocus,
+  onRestored,
+}: {
+  courseId: string;
+  open: boolean;
+  onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
+  onRestored: () => void;
+}) {
+  const trpc = useAdminApi();
+  const queryClient = useQueryClient();
+  const restore = useMutation(trpc.course.restore.mutationOptions());
+
+  const close = () => {
+    restore.reset();
+    onClose();
+  };
+  const submit = async () => {
+    if (restore.isPending) {
+      return;
+    }
+    try {
+      const updated = await restore.mutateAsync({ courseId });
+      queryClient.setQueryData(trpc.course.get.queryKey({ courseId }), updated);
+    } catch {
+      // Shown in the dialog.
+      void queryClient.invalidateQueries(
+        trpc.course.get.queryFilter({ courseId }),
+      );
+      return;
+    } finally {
+      void queryClient.invalidateQueries(trpc.course.list.pathFilter());
+      void queryClient.invalidateQueries(trpc.course.queueSummary.pathFilter());
+    }
+    onRestored();
+    close();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
+      <DialogContent
+        className="sm:max-w-lg"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <DialogHeader>
+          <DialogTitle>Restore this course</DialogTitle>
+          <DialogDescription>
+            The course returns to the status it had before it was taken down. If
+            that was published, learners can find and buy it again. Its
+            instructors are told.
+          </DialogDescription>
+        </DialogHeader>
+        {restore.isError && (
+          <ErrorAlert type="error" header="Couldn't restore the course">
+            {apiErrorMessage(restore.error)}
+          </ErrorAlert>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={close}>
+            Cancel
+          </Button>
+          <PendingButton
+            type="button"
+            pending={restore.isPending}
+            pendingLabel="Restoring…"
+            onClick={() => void submit()}
+          >
+            Restore course
+          </PendingButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** One course for an administrator to check, and decide on. */
 export function CourseReviewScreen() {
   const { courseId } = useParams({ strict: false }) as { courseId: string };
@@ -130,6 +212,10 @@ export function CourseReviewScreen() {
   const course = query.data;
   const [approving, setApproving] = useState(false);
   const [requesting, setRequesting] = useState(false);
+  const [takingDown, setTakingDown] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const takeDownButton = useRef<HTMLButtonElement>(null);
+  const restoreButton = useRef<HTMLButtonElement>(null);
   const approveButton = useRef<HTMLButtonElement>(null);
   const requestChangesButton = useRef<HTMLButtonElement>(null);
   const [announcement, announce] = useStatusMessage();
@@ -237,28 +323,59 @@ export function CourseReviewScreen() {
               <p className="text-sm text-muted-foreground">
                 You teach this course, so another administrator must review it.
               </p>
-            ) : course.state === 'in_review' ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  ref={approveButton}
-                  type="button"
-                  onClick={() => setApproving(true)}
-                >
-                  Approve
-                </Button>
-                <Button
-                  ref={requestChangesButton}
-                  type="button"
-                  variant="outline"
-                  onClick={() => setRequesting(true)}
-                >
-                  Request changes
-                </Button>
-              </div>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                This course isn't waiting for review.
-              </p>
+              <>
+                {course.state === 'in_review' && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      ref={approveButton}
+                      type="button"
+                      onClick={() => setApproving(true)}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      ref={requestChangesButton}
+                      type="button"
+                      variant="outline"
+                      onClick={() => setRequesting(true)}
+                    >
+                      Request changes
+                    </Button>
+                  </div>
+                )}
+                {(course.state === 'published' ||
+                  course.state === 'archived') && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      ref={takeDownButton}
+                      type="button"
+                      variant="outline"
+                      onClick={() => setTakingDown(true)}
+                    >
+                      Take down
+                    </Button>
+                  </div>
+                )}
+                {(course.state === 'taken_down' ||
+                  (course.state === 'in_review' && course.takenDown)) && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      ref={restoreButton}
+                      type="button"
+                      variant="outline"
+                      onClick={() => setRestoring(true)}
+                    >
+                      Restore
+                    </Button>
+                  </div>
+                )}
+                {course.state === 'draft' && (
+                  <p className="text-sm text-muted-foreground">
+                    This course isn't waiting for review.
+                  </p>
+                )}
+              </>
             )}
           </section>
 
@@ -306,6 +423,38 @@ export function CourseReviewScreen() {
         onApproved={() => {
           announce('Course approved.');
           // The Approve button is gone, so focus goes to the page's heading.
+          requestAnimationFrame(() => heading.current?.focus());
+        }}
+      />
+      <TakeDownDialog
+        courseId={courseId}
+        open={takingDown}
+        onClose={() => setTakingDown(false)}
+        onCloseAutoFocus={(event) => {
+          // Cancel and Escape leave the button in place; after a takedown it
+          // is gone and the heading takes focus instead.
+          if (takeDownButton.current) {
+            event.preventDefault();
+            takeDownButton.current.focus();
+          }
+        }}
+        onTakenDown={() => {
+          setAnnouncement('Course taken down.');
+          requestAnimationFrame(() => heading.current?.focus());
+        }}
+      />
+      <RestoreDialog
+        courseId={courseId}
+        open={restoring}
+        onClose={() => setRestoring(false)}
+        onCloseAutoFocus={(event) => {
+          if (restoreButton.current) {
+            event.preventDefault();
+            restoreButton.current.focus();
+          }
+        }}
+        onRestored={() => {
+          setAnnouncement('Course restored.');
           requestAnimationFrame(() => heading.current?.focus());
         }}
       />

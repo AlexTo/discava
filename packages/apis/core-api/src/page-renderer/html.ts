@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { brandPalette } from '@discava/common-branding/colour';
+import { textPrefix } from '@discava/common-web-utils/text-prefix';
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -41,7 +42,7 @@ export const metaDescription = (text: string): string => {
   const lastSpace = cut.lastIndexOf(' ');
   // A single long word has no boundary to cut at.
   return (
-    lastSpace > 0 ? cut.slice(0, lastSpace) : flat.slice(0, DESCRIPTION_MAX)
+    lastSpace > 0 ? cut.slice(0, lastSpace) : textPrefix(flat, DESCRIPTION_MAX)
   ).trimEnd();
 };
 

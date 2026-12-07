@@ -51,7 +51,12 @@ export function CourseReviewBanner({
       </AlertTitle>
       {latestDecision.message && (
         <AlertDescription>
-          <p className="whitespace-pre-line [overflow-wrap:anywhere]">
+          {/* Up to 5,000 characters: scrolls inside the banner, reachable by keyboard. */}
+          <p
+            tabIndex={0}
+            aria-label={changes ? 'Feedback' : 'Reason'}
+            className="max-h-60 overflow-y-auto whitespace-pre-line [overflow-wrap:anywhere]"
+          >
             {latestDecision.message}
           </p>
         </AlertDescription>

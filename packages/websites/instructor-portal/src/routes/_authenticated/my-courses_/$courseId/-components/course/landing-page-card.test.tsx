@@ -183,6 +183,37 @@ describe('LandingPageCard', () => {
     expect(outcomeInputs()[0]).toHaveValue('Build an app');
   });
 
+  it('keeps focus on the input after Enter saves', async () => {
+    const { user } = renderCard({ learningOutcomes: ['Build'] });
+
+    await user.type(outcomeInputs()[0], ' an app{Enter}');
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(outcomeInputs()[0]).toHaveValue('Build an app');
+    expect(outcomeInputs()[0]).toHaveFocus();
+  });
+
+  it('keeps text typed while a save is pending', async () => {
+    let finish: () => void = () => {};
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { user } = renderCard(
+      { learningOutcomes: ['Build'] },
+      { 'course.updateLanding': () => pending },
+    );
+
+    await user.type(outcomeInputs()[0], '{Enter}');
+    await screen.findByText('Saving…');
+    await user.type(outcomeInputs()[0], ' more');
+    finish();
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(outcomeInputs()[0]).toHaveValue('Build more');
+    expect(outcomeInputs()[0]).toHaveFocus();
+    await waitFor(() => expect(reported.dirty).toBe(true));
+  });
+
   it('shows a server error inline and keeps the edits', async () => {
     const { user } = renderCard(
       { learningOutcomes: ['Build'] },

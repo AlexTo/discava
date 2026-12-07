@@ -35,6 +35,18 @@ const toSaved = (items: Item[]) =>
     .map((text) => text.trim())
     .filter(Boolean);
 
+// Normalises the rows in place after a save so their ids, and so their inputs
+// and focus, survive: rows untouched since `submitted` take their trimmed text
+// (or go, if blank); rows edited or added during the save are left alone.
+const settle = (current: Item[], submitted: Item[]) => {
+  const texts = new Map(submitted.map((item) => [item.id, item.text]));
+  return current.flatMap((item) => {
+    if (texts.get(item.id) !== item.text) return [item];
+    const text = item.text.trim();
+    return text ? [{ ...item, text }] : [];
+  });
+};
+
 function ItemList({
   label,
   noun,
@@ -235,6 +247,8 @@ export function LandingPageCard({
 
   const handleSave = async () => {
     setSaved(false);
+    const submittedOutcomes = outcomes;
+    const submittedNeeds = needs;
     const savedOutcomes = toSaved(outcomes);
     const savedNeeds = toSaved(needs);
     try {
@@ -247,9 +261,9 @@ export function LandingPageCard({
       // Shown below from the mutation's error.
       return;
     }
-    // The form now shows what was stored.
-    setOutcomes(toItems(savedOutcomes));
-    setNeeds(toItems(savedNeeds));
+    // The form now shows what was stored, except what was edited meanwhile.
+    setOutcomes((current) => settle(current, submittedOutcomes));
+    setNeeds((current) => settle(current, submittedNeeds));
     setSaved(true);
     await queryClient.invalidateQueries({
       queryKey: trpc.course.view.queryKey({ courseId }),

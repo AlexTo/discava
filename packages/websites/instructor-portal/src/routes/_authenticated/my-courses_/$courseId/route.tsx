@@ -167,8 +167,9 @@ function RouteComponent() {
   const status = reviewStateLabels[course.review.state];
   // Outside a draft course, delete archives instead of destroying anything.
   const archiveOnDelete = course.status !== 'draft';
-  // An archived course is read-only until it's restored.
-  const readOnly = course.status === 'archived';
+  // An archived course is read-only until it's restored. One an
+  // administrator took down stays editable, so it can be fixed and resubmitted.
+  const readOnly = course.status === 'archived' && !course.review.takenDown;
   // A draft isn't open to students yet, which changes what Publish/Hide mean.
   const draft = course.status === 'draft';
   const hasArchived = archivedEntries(fullCourse.modules).length > 0;

@@ -44,7 +44,7 @@ export function useCourseLessons(courseId: string): CourseLessonsQuery {
   return useQuery({
     ...trpc.course.view.queryOptions({ courseId }),
     select: (course): CourseLessons => ({
-      courseArchived: course.status === 'archived',
+      courseArchived: course.status === 'archived' && !course.review.takenDown,
       lessons: course.modules.flatMap((module): CourseLesson[] =>
         module.lessons.map((lesson) => ({
           moduleId: module.moduleId,

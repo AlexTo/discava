@@ -55,6 +55,12 @@ describe('metaDescription', () => {
   it('cuts a single long word at 155', () => {
     expect(metaDescription('x'.repeat(300))).toHaveLength(155);
   });
+
+  it('never ends a single long word in half an emoji', () => {
+    const out = metaDescription('😀'.repeat(100));
+    expect(out).toBe('😀'.repeat(77));
+    expect(out).not.toMatch(/[\ud800-\udbff]$/);
+  });
 });
 
 describe('injectIntoTemplate', () => {

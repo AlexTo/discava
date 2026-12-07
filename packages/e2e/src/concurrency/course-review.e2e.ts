@@ -6,6 +6,7 @@ import {
   type ApiUser,
   apiUser,
   createDraftCourseViaApi,
+  createPublishedCourseViaApi,
 } from '../helpers/api.js';
 import { expect, test } from '../helpers/table-invariants.js';
 import { uniqueName } from '../helpers/users.js';
@@ -93,4 +94,81 @@ test('an approval and a withdrawal at once: exactly one takes effect', async () 
   expect(
     items.filter((item) => item.type === 'course_review.approved'),
   ).toHaveLength(approved ? 1 : 0);
+});
+
+const codeOf = (result: PromiseSettledResult<unknown>) =>
+  result.status === 'rejected'
+    ? (result.reason as { data?: { code?: string } }).data?.code
+    : undefined;
+
+// An administrator's takedown and the instructor's archive of a published
+// course at the same moment (FR-017): the archive either lands first, and the
+// takedown still applies to the archived course, or loses to the takedown. The
+// course ends taken down, and the instructor can't restore it.
+test('a takedown and an archive at once: the course ends taken down, never restorable by the instructor', async () => {
+  const published = await createPublishedCourseViaApi(
+    instructor,
+    uniqueName('Takedown archive race'),
+  );
+  const admin = await apiUser('Dee', ['admin']);
+
+  const results = await Promise.allSettled([
+    admin.admin.course.takeDown.mutate({
+      courseId: published.courseId,
+      reason: 'Copied content',
+    }),
+    instructor.instructor.course.archive.mutate({
+      courseId: published.courseId,
+    }),
+  ]);
+
+  expect(results[0]?.status).toBe('fulfilled');
+  if (results[1]?.status === 'rejected') {
+    expect(codeOf(results[1])).toBe('PRECONDITION_FAILED');
+  }
+  const course = await admin.admin.course.get.query({
+    courseId: published.courseId,
+  });
+  expect(course.state).toBe('taken_down');
+  expect(course.takedown?.reason).toBe('Copied content');
+  await expect(
+    instructor.instructor.course.restore.mutate({
+      courseId: published.courseId,
+    }),
+  ).rejects.toMatchObject({ data: { code: 'PRECONDITION_FAILED' } });
+});
+
+// An administrator's takedown and the instructor's restore of an archived
+// course at the same moment: the restore either lands first and the takedown
+// then takes the published course down, or is refused. The course never ends
+// published with `takedown` set.
+test('a takedown and a restore of an archived course at once: never published with a takedown', async () => {
+  const published = await createPublishedCourseViaApi(
+    instructor,
+    uniqueName('Takedown restore race'),
+  );
+  await instructor.instructor.course.archive.mutate({
+    courseId: published.courseId,
+  });
+  const admin = await apiUser('Eli', ['admin']);
+
+  const results = await Promise.allSettled([
+    admin.admin.course.takeDown.mutate({
+      courseId: published.courseId,
+      reason: 'Copied content',
+    }),
+    instructor.instructor.course.restore.mutate({
+      courseId: published.courseId,
+    }),
+  ]);
+
+  expect(results[0]?.status).toBe('fulfilled');
+  if (results[1]?.status === 'rejected') {
+    expect(codeOf(results[1])).toBe('PRECONDITION_FAILED');
+  }
+  const course = await admin.admin.course.get.query({
+    courseId: published.courseId,
+  });
+  expect(course.state).toBe('taken_down');
+  expect(course.takedown).toBeDefined();
 });

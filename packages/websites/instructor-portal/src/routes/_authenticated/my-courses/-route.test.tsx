@@ -295,6 +295,28 @@ describe('My courses', () => {
     ).toBeChecked();
   });
 
+  it('has a Taken down tab that shows only courses an administrator took down, with their badge', async () => {
+    search = { status: 'taken_down', q: '' };
+    renderPage({
+      'course.listByInstructor': () => ({
+        items: [
+          course('c1', 'Intro to DynamoDB', 'published'),
+          course('c2', 'Advanced Queries', 'taken_down'),
+        ],
+        cursor: null,
+      }),
+    });
+
+    const card = (await screen.findByText('Advanced Queries')).closest(
+      '[data-slot="card"]',
+    );
+    expect(card).toHaveTextContent('Taken down');
+    expect(screen.queryByText('Intro to DynamoDB')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('radio', { name: 'Show taken down courses' }),
+    ).toBeChecked();
+  });
+
   it('pushes the status filter to the address', async () => {
     const { user } = renderPage({
       'course.listByInstructor': () => ({ items: [], cursor: null }),
