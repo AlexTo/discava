@@ -80,6 +80,16 @@ describe('the course review screen', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
+  it('marks a course changed after its submission', async () => {
+    await render({
+      'course.get': () => ({ ...course, changedAfterSubmission: true }),
+    });
+
+    expect(
+      await screen.findByText('Changed after submission'),
+    ).toBeInTheDocument();
+  });
+
   it('approves after a confirmation', async () => {
     const rendered = await render({
       'course.approve': () => ({ ...course, state: 'published' }),

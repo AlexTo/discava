@@ -86,10 +86,32 @@ const readInstructors = async (coreTable: CoreTable, courseIds: string[]) => {
 
 type Instructors = Awaited<ReturnType<typeof readInstructors>>;
 
+type Curriculum = { updatedAt?: string }[];
+
+// Content writes in instructor-api never touch the course record, so the
+// course's last change is the latest of its own and every curriculum record's.
+const lastChange = (
+  course: NonNullable<StoredCourse>,
+  curriculum: Curriculum,
+) =>
+  curriculum.reduce(
+    (latest, { updatedAt }) =>
+      updatedAt !== undefined && updatedAt > latest ? updatedAt : latest,
+    course.updatedAt,
+  );
+
+const readCurriculum = async (coreTable: CoreTable, courseId: string) => {
+  const {
+    data: { module: modules, lesson: lessons, contentItem: contentItems },
+  } = await coreTable.collections.curriculum({ courseId }).go({ pages: 'all' });
+  return { modules, lessons, contentItems };
+};
+
 const toSummary = (
   course: NonNullable<StoredCourse>,
   state: CourseReviewState,
   instructors: Instructors,
+  curriculum: Curriculum = [],
 ): IAdminCourseSummary => ({
   courseId: course.courseId,
   title: course.title,
@@ -102,7 +124,12 @@ const toSummary = (
     course.submittedForReviewAt !== undefined && {
       submittedAt: course.submittedForReviewAt,
     }),
-  updatedAt: course.updatedAt,
+  updatedAt: lastChange(course, curriculum),
+  ...(state === 'in_review' &&
+    course.submittedForReviewAt !== undefined && {
+      changedAfterSubmission:
+        lastChange(course, curriculum) > course.submittedForReviewAt,
+    }),
 });
 
 // The courses behind a page of queue entries, in the entries' order. An entry
@@ -188,9 +215,22 @@ const listCourses = adminProcedure
       ctx.coreTable,
       page.courses.map(({ courseId }) => courseId),
     );
+    // Only the queue shows content changes, and it is short.
+    const curricula = new Map<string, Curriculum>();
+    if (state === 'in_review') {
+      await Promise.all(
+        page.courses.map(async ({ courseId }) => {
+          const { modules, lessons, contentItems } = await readCurriculum(
+            ctx.coreTable,
+            courseId,
+          );
+          curricula.set(courseId, [...modules, ...lessons, ...contentItems]);
+        }),
+      );
+    }
     return {
       items: page.courses.map((course) =>
-        toSummary(course, state, instructors),
+        toSummary(course, state, instructors, curricula.get(course.courseId)),
       ),
       cursor: page.cursor ?? null,
     };
@@ -221,23 +261,22 @@ const loadCourse = async (
   if (!course) {
     throw new TRPCError({ code: 'NOT_FOUND' });
   }
-  const [
-    instructors,
-    {
-      data: { module: modules, lesson: lessons, contentItem: contentItems },
-    },
-    { data: events },
-  ] = await Promise.all([
-    readInstructors(coreTable, [courseId]),
-    coreTable.collections.curriculum({ courseId }).go({ pages: 'all' }),
-    coreTable.entities.courseReviewEvent.query
-      .primary({ courseId })
-      .go({ pages: 'all', order: 'desc' }),
-  ]);
+  const [instructors, { modules, lessons, contentItems }, { data: events }] =
+    await Promise.all([
+      readInstructors(coreTable, [courseId]),
+      readCurriculum(coreTable, courseId),
+      coreTable.entities.courseReviewEvent.query
+        .primary({ courseId })
+        .go({ pages: 'all', order: 'desc' }),
+    ]);
   const visible = filterEffectivelyVisible({ modules, lessons, contentItems });
   const state = courseReviewState(course);
   return {
-    ...toSummary(course, state, instructors),
+    ...toSummary(course, state, instructors, [
+      ...modules,
+      ...lessons,
+      ...contentItems,
+    ]),
     description: course.description ?? '',
     moduleCount: visible.modules.length,
     lessonCount: visible.lessons.length,

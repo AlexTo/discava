@@ -247,6 +247,11 @@ export function CoursesScreen() {
                   <td className={cell}>
                     <span className={label}>Last change: </span>
                     {date(course.updatedAt)}
+                    {course.changedAfterSubmission && (
+                      <Badge variant="outline" className="ml-1">
+                        Changed after submission
+                      </Badge>
+                    )}
                   </td>
                 </tr>
               ))}

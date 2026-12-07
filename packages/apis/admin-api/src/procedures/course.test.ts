@@ -191,8 +191,48 @@ describe('course.list', () => {
       currency: 'usd',
       submittedAt: '2026-11-10T00:00:00.000Z',
       updatedAt: '2026-11-02T00:00:00.000Z',
+      changedAfterSubmission: false,
     });
     expect(result.items[1]?.takenDown).toBe(false);
+  });
+
+  it.each([
+    ['module', { module: [{ updatedAt: '2026-11-15T00:00:00.000Z' }] }],
+    ['lesson', { lesson: [{ updatedAt: '2026-11-15T00:00:00.000Z' }] }],
+    [
+      'content item',
+      { contentItem: [{ updatedAt: '2026-11-15T00:00:00.000Z' }] },
+    ],
+  ])(
+    'reports a %s edited after submission as the last change',
+    async (_kind, curriculum) => {
+      queueQueryPrimary.mockReturnValue(
+        resolves([{ courseId: ID_1, submittedAt: '2026-11-10T00:00:00.000Z' }]),
+      );
+      courseGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: [
+            aStoredCourse({ submittedForReviewAt: '2026-11-10T00:00:00.000Z' }),
+          ],
+          unprocessed: [],
+        }),
+      });
+      curriculumGo.mockResolvedValue({
+        data: { module: [], lesson: [], contentItem: [], ...curriculum },
+      });
+
+      const { items } = await callAs().list({ state: 'in_review' });
+
+      expect(items[0]?.updatedAt).toBe('2026-11-15T00:00:00.000Z');
+      expect(items[0]?.changedAfterSubmission).toBe(true);
+    },
+  );
+
+  it('does not read the curriculum of courses outside the queue', async () => {
+    byStatusPage([aStoredCourse({ status: 'published' })]);
+    const { items } = await callAs().list({ state: 'published' });
+    expect(curriculumGo).not.toHaveBeenCalled();
+    expect(items[0]?.changedAfterSubmission).toBeUndefined();
   });
 
   it('returns a null cursor on the last page', async () => {
@@ -512,6 +552,41 @@ describe('course.get', () => {
     expect(result.state).toBe('in_review');
     expect(result.submittedAt).toBe('2026-11-10T00:00:00.000Z');
     expect(result.takenDown).toBe(false);
+  });
+
+  it('shows a content edit after submission as the last change', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({ submittedForReviewAt: '2026-11-10T00:00:00.000Z' }),
+      ),
+    );
+    curriculumGo.mockResolvedValue({
+      data: {
+        module: [{ updatedAt: '2026-11-09T00:00:00.000Z' }],
+        lesson: [{ updatedAt: '2026-11-12T00:00:00.000Z' }],
+        contentItem: [{ updatedAt: '2026-11-11T00:00:00.000Z' }],
+      },
+    });
+    const result = await callAs().get({ courseId: ID_1 });
+    expect(result.updatedAt).toBe('2026-11-12T00:00:00.000Z');
+    expect(result.changedAfterSubmission).toBe(true);
+  });
+
+  it('does not mark a waiting course whose content is unchanged', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({ submittedForReviewAt: '2026-11-10T00:00:00.000Z' }),
+      ),
+    );
+    curriculumGo.mockResolvedValue({
+      data: {
+        module: [{ updatedAt: '2026-11-09T00:00:00.000Z' }],
+        lesson: [],
+        contentItem: [],
+      },
+    });
+    const result = await callAs().get({ courseId: ID_1 });
+    expect(result.changedAfterSubmission).toBe(false);
   });
 
   it('is NOT_FOUND for an unknown course and BAD_REQUEST for a bad ID', async () => {
