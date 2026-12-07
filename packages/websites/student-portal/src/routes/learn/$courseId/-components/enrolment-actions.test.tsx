@@ -631,6 +631,36 @@ describe('EnrolmentActions: refunds', () => {
     expect(dialog).not.toHaveTextContent('$20.00');
   });
 
+  it('still offers the refund to a paying student once the course is free', async () => {
+    renderRefund({ 'course.publicView': () => course });
+
+    expect(
+      await screen.findByRole('button', { name: 'Request a refund' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(`You can request a refund until ${date(UNTIL)}.`),
+    ).toBeVisible();
+    expect(screen.queryByText(TERMS)).toBeNull();
+  });
+
+  it('still says when a refunded student was refunded once the course is free', async () => {
+    renderRefund({
+      'course.publicView': () => course,
+      'course.myEnrolment': () =>
+        enrolment({ status: 'dropped', paidFor: true }),
+      'payment.myOrder': () =>
+        order({
+          status: 'refunded',
+          canRequestRefund: false,
+          refundedAt: '2026-11-12T10:00:00.000Z',
+        }),
+    });
+
+    expect(
+      await screen.findByText(/Refunded on/, { exact: false }),
+    ).toHaveTextContent(`Refunded on ${date('2026-11-12T10:00:00.000Z')}.`);
+  });
+
   it('offers a refund until the date, and asks before requesting it', async () => {
     const { user, calls } = renderRefund({
       'payment.requestRefund': () => ({

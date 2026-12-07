@@ -194,6 +194,17 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     await screenshot(visitor, 'course page after choosing Modules');
   });
 
+  await test.step('the first module can be closed, and stays closed', async () => {
+    const module = visitor
+      .getByRole('region', { name: /modules? in this course/ })
+      .locator('button[aria-expanded]')
+      .first();
+    await expect(module).toHaveAttribute('aria-expanded', 'true');
+    await module.click();
+    await expect(module).toHaveAttribute('aria-expanded', 'false');
+    await screenshot(visitor, 'course page with the first module closed');
+  });
+
   // Last, so the steps above can still read the course id from the page. A
   // saved form is clean, so leaving it does not ask "Leave without saving?".
   await test.step('leaving the landing page after a save does not ask to discard', async () => {

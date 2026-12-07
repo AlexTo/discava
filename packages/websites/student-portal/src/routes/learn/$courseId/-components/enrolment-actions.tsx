@@ -75,6 +75,7 @@ export function EnrolmentActions({
   refundWindowDays,
   refundProgressLimitPercent,
   continueTo,
+  refundOnly = false,
 }: {
   courseId: string;
   courseTitle: string;
@@ -88,6 +89,9 @@ export function EnrolmentActions({
   // looking at, such as a free preview. Without it they are sent to their
   // next lesson.
   continueTo?: { lessonId: string };
+  // Only what a student who paid can still do about a refund, for a course
+  // that is closed to enrolment (an archived one, whose landing page is gone).
+  refundOnly?: boolean;
 }) {
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
@@ -173,16 +177,16 @@ export function EnrolmentActions({
     onEnrolled: onEnrolledAfterCheckout,
   });
 
-  // A priced course's purchase: whether, and until when, it can be refunded.
+  // The student's purchase: whether, and until when, it can be refunded. It
+  // is read whatever the course costs now, since the instructor may have made
+  // a course free that the student paid for.
   const pricedCourse = priceAmount > 0;
   const orderQuery = useQuery(
     trpc.payment.myOrder.queryOptions(
       { courseId },
       {
         enabled:
-          isAuthenticated &&
-          pricedCourse &&
-          (enrolled || enrolment?.status === 'dropped'),
+          isAuthenticated && (enrolled || enrolment?.status === 'dropped'),
       },
     ),
   );
@@ -471,7 +475,21 @@ export function EnrolmentActions({
   );
 
   let action: React.ReactNode;
-  if (!isAuthenticated) {
+  if (refundOnly) {
+    action =
+      enrolment?.status === 'dropped' ? (
+        <div ref={endedRef} tabIndex={-1} className="outline-none">
+          <ErrorAlert header="You're no longer enrolled">
+            Your enrolment has ended.
+            {order?.status === 'refunded' && order.refundedAt
+              ? ` Refunded on ${formatDate(order.refundedAt)}.`
+              : ''}
+          </ErrorAlert>
+        </div>
+      ) : enrolled ? (
+        refundSection
+      ) : null;
+  } else if (!isAuthenticated) {
     action = (
       <>
         {priceLine}

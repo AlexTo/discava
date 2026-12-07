@@ -86,7 +86,10 @@ export function CoursePage({ courseId }: { courseId: string }) {
       : trpc.course.publicView
     ).queryOptions({ courseId }, { enabled: viewerKnown }),
   );
-  const [expandedModuleId, setExpandedModuleId] = useState<string>();
+  // undefined: nothing chosen yet, so the first module is open; null: all closed.
+  const [expandedModuleId, setExpandedModuleId] = useState<
+    string | null | undefined
+  >();
   usePageTitle(courseQuery.data?.title ?? 'Course');
 
   // Opened at a section's address (a new tab, a copied link): the sections
@@ -387,16 +390,17 @@ export function CoursePage({ courseId }: { courseId: string }) {
             </h2>
             <div className="space-y-3">
               {modules.map((module, moduleIndex) => {
-                const isExpanded = expandedModuleId
-                  ? expandedModuleId === module.moduleId
-                  : moduleIndex === 0;
+                const isExpanded =
+                  expandedModuleId === undefined
+                    ? moduleIndex === 0
+                    : expandedModuleId === module.moduleId;
                 return (
                   <Collapsible
                     key={module.moduleId}
                     asChild
                     open={isExpanded}
                     onOpenChange={(open) =>
-                      setExpandedModuleId(open ? module.moduleId : undefined)
+                      setExpandedModuleId(open ? module.moduleId : null)
                     }
                   >
                     <Card className="gap-0 overflow-hidden py-0">

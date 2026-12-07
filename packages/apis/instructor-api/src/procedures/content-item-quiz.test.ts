@@ -445,6 +445,13 @@ describe('createContentItemQuiz', () => {
         questions: [questions[0], { ...questions[1], questionId: 'q1' }],
       });
       await rejects({
+        questions: [questions[0], { ...questions[1], questionId: 'Q1' }],
+        answerKey: {
+          q1: answerKey.q1,
+          Q1: answerKey.q2,
+        },
+      });
+      await rejects({
         questions: withQuestion(0, {
           options: [
             { optionId: 'a', text: 'EC2' },
@@ -524,6 +531,14 @@ describe('updateContentItemQuiz', () => {
     // DynamoDB refuses a transaction with two operations on one item, so the
     // lesson's active check can't sit beside its patch.
     expect(lessonCheck).not.toHaveBeenCalled();
+  });
+
+  it('clears the description when sent empty', async () => {
+    await callAs().updateContentItemQuiz({ ...input, description: '' });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith(
+      expect.objectContaining({ description: '' }),
+    );
   });
 
   it("doesn't patch the lesson when the title is the one it already has", async () => {

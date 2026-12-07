@@ -126,11 +126,19 @@ export const refineQuizDefinition = (
     ctx.addIssue({ code: 'custom', message, path });
 
   const questionIds = new Set<string>();
+  const foldedQuestionIds = new Set<string>();
   questions.forEach((question, questionIndex) => {
     const questionPath = ['questions', questionIndex];
-    if (questionIds.has(question.questionId)) {
-      issue('questionId must be unique', [...questionPath, 'questionId']);
+    // Case-insensitive: the quizQuestionStats sort key is lowercased by
+    // ElectroDB, so 'q1' and 'Q1' would share one stats item.
+    const foldedId = question.questionId.toLowerCase();
+    if (foldedQuestionIds.has(foldedId)) {
+      issue('questionId must be unique, ignoring letter case', [
+        ...questionPath,
+        'questionId',
+      ]);
     }
+    foldedQuestionIds.add(foldedId);
     questionIds.add(question.questionId);
 
     const optionIds = new Set<string>();

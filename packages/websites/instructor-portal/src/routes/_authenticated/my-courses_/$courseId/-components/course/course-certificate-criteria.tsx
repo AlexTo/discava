@@ -8,14 +8,16 @@ import { StatusMessage } from '@discava/common-shadcn/components/status-message'
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 
 /**
  * What a student needs besides completing the course to get a certificate:
  * passing every quiz that has a pass mark, and having every graded assignment
  * returned with at least a set percentage of its points. It shows the saved
- * values; a failed save puts the checkbox back.
+ * values; a failed save puts the checkbox back. A click that lands while a
+ * save is in flight (a checkbox pressed right after the percentage field lost
+ * focus) is applied once that save succeeds, not dropped.
  */
 export function CourseCertificateCriteria({
   courseId,
@@ -37,6 +39,14 @@ export function CourseCertificateCriteria({
     course.setCertificateCriteria.mutationOptions(),
   );
   const checked = pending ?? requireQuizPass;
+  const queued = useRef<(() => Promise<void>) | null>(null);
+  // The quiz requirement as last saved. A click queued behind a quiz save
+  // keeps the props of the render it was made in, so it reads this instead of
+  // sending the old value back.
+  const quizSaved = useRef(requireQuizPass);
+  if (pending === undefined) {
+    quizSaved.current = requireQuizPass;
+  }
 
   // The graded-assignments criterion: on while a percentage is stored. The
   // field holds what is typed; it is saved when it loses focus.
@@ -54,8 +64,13 @@ export function CourseCertificateCriteria({
       ? n
       : undefined;
   };
+  // Runs what was clicked during the save that just succeeded.
+  const runQueued = async () => {
+    const next = queued.current;
+    queued.current = null;
+    await next?.();
+  };
   const saveUpload = async (value: number | null) => {
-    if (busy) return;
     reset();
     setSaved(null);
     setPercentError(undefined);
@@ -63,7 +78,7 @@ export function CourseCertificateCriteria({
     try {
       await mutateAsync({
         courseId,
-        requireQuizPass,
+        requireQuizPass: quizSaved.current,
         minUploadScorePercent: value,
       });
       await queryClient.invalidateQueries({
@@ -72,21 +87,29 @@ export function CourseCertificateCriteria({
     } catch {
       // Surfaced via the error below; the control goes back to what's saved,
       // and what was typed in the score field stays.
+      queued.current = null;
       setUploadPending(undefined);
       return;
     }
     setUploadPending(undefined);
     setPercentText(undefined);
     setSaved('Saved the certificate criteria');
+    await runQueued();
   };
-  const toggleUpload = async () => {
-    if (busy) return;
+  const applyToggleUpload = async () => {
     const value = uploadChecked ? null : parsePercent(percentValue);
     if (!uploadChecked && value === undefined) {
       setPercentError('Enter a whole number from 1 to 100.');
       return;
     }
     await saveUpload(value ?? null);
+  };
+  const toggleUpload = async () => {
+    if (busy) {
+      queued.current = applyToggleUpload;
+      return;
+    }
+    await applyToggleUpload();
   };
   const commitPercent = async () => {
     if (busy || !uploadChecked || percentText === undefined) {
@@ -104,8 +127,7 @@ export function CourseCertificateCriteria({
   };
   const busy = pending !== undefined || uploadPending !== undefined;
 
-  const change = async () => {
-    if (busy) return;
+  const applyChange = async () => {
     reset();
     setSaved(null);
     setPending(!checked);
@@ -114,12 +136,22 @@ export function CourseCertificateCriteria({
       await queryClient.invalidateQueries({
         queryKey: course.view.queryKey({ courseId }),
       });
+      quizSaved.current = !checked;
       setSaved('Saved the certificate criteria');
     } catch {
       // Surfaced via the error below; the checkbox goes back to what's saved.
+      queued.current = null;
     } finally {
       setPending(undefined);
     }
+    await runQueued();
+  };
+  const change = async () => {
+    if (busy) {
+      queued.current = applyChange;
+      return;
+    }
+    await applyChange();
   };
 
   return (
