@@ -44,6 +44,47 @@ const search = (
   });
 
 describe('/search', () => {
+  it.each(['[1]', '{"a":1}'])(
+    'ignores a non-text ?query=%s instead of crashing',
+    async (raw) => {
+      renderWithCoreApi(null, {
+        routeTree,
+        path: `/search?query=${encodeURIComponent(raw)}`,
+        signedIn: false,
+        handlers: {
+          'course.publicSearch': () => ({ items: [], cursor: null, facets }),
+          'category.list': () => [],
+        },
+      });
+
+      await waitFor(() =>
+        expect(screen.queryByText('Something went wrong!')).toBeNull(),
+      );
+      expect(
+        await screen.findByRole('heading', { name: /Search|Results/ }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['2024', '2024'],
+    ['true', 'true'],
+  ])('reads an unquoted ?query=%s as text, not a crash', async (raw, text) => {
+    renderWithCoreApi(null, {
+      routeTree,
+      path: `/search?query=${raw}`,
+      signedIn: false,
+      handlers: {
+        'course.publicSearch': () => ({ items: [], cursor: null, facets }),
+        'category.list': () => [],
+      },
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: `Results for “${text}”` }),
+    ).toBeInTheDocument();
+  });
+
   it('lists the matching courses, linking to each', async () => {
     search('linear');
 

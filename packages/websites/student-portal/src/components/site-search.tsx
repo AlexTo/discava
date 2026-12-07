@@ -10,6 +10,7 @@ import { Search } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useCoreApi } from '../api';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
+import { searchText } from '../lib/search-text';
 import {
   SiteSearchSuggestions,
   suggestionOptionId,
@@ -32,7 +33,7 @@ export const SiteSearch = () => {
     select: (state) => {
       const { pathname, search } = state.location;
       const query = (search as { query?: unknown }).query;
-      return pathname === '/search' && typeof query === 'string' ? query : '';
+      return pathname === '/search' ? (searchText(query) ?? '') : '';
     },
   });
   const [value, setValue] = useState(currentQuery);

@@ -44,6 +44,19 @@ const open = (
   });
 
 describe('/category/$slug', () => {
+  it.each(['2024', '[1]'])('does not crash on ?query=%s', async (raw) => {
+    open(`/category/science?query=${encodeURIComponent(raw)}`);
+
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Science' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Something went wrong!')).toBeNull();
+  });
+
   it('shows the category name as the heading', async () => {
     open('/category/science');
     // The first render in the file loads the route tree, which can take longer

@@ -15,14 +15,18 @@ import {
   hasCatalogueFilters,
   parseCatalogueFilters,
 } from '../../lib/catalogue-filters';
+import { searchText } from '../../lib/search-text';
 
 // A long query is cut so the title stays readable.
 const shortQuery = (query: string) =>
   query.length > 60 ? `${query.slice(0, 60)}…` : query;
 
 export const Route = createFileRoute('/search/')({
-  validateSearch: (search: Record<string, unknown>) => ({
-    ...(typeof search.query === 'string' && { query: search.query }),
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): ReturnType<typeof catalogueFiltersToSearch> & { query?: string } => ({
+    // Always set, so a value that is not text replaces the router's raw one.
+    query: searchText(search.query),
     ...catalogueFiltersToSearch(parseCatalogueFilters(search)),
   }),
   component: RouteComponent,
