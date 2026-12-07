@@ -438,6 +438,29 @@ test.describe('submitting to an upload assignment', () => {
       await dialog.getByRole('button', { name: 'Cancel' }).click();
     });
 
+    await test.step('the instructor renames it, then puts the title back', async () => {
+      const renamed = `${ASSIGNMENT} revised`;
+      const rename = async (from: string, to: string) => {
+        await instructor
+          .getByRole('button', { name: `Edit assignment ${from}` })
+          .click();
+        const dialog = instructor.getByRole('dialog', {
+          name: 'Edit assignment',
+        });
+        await dialog.getByLabel('Assignment title').fill(to);
+        if (to === renamed) {
+          await screenshot(instructor, 'renaming the assignment');
+        }
+        await dialog.getByRole('button', { name: 'Save' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(
+          instructor.getByRole('button', { name: `Edit assignment ${to}` }),
+        ).toBeVisible();
+      };
+      await rename(ASSIGNMENT, renamed);
+      await rename(renamed, ASSIGNMENT);
+    });
+
     await test.step('the instructor hides and publishes it again', async () => {
       await hideItem(instructor, 'assignment', ASSIGNMENT);
       await expect(
