@@ -94,6 +94,17 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     await expect(
       instructor.getByLabel(`${outcomes} item 2`, { exact: true }),
     ).toHaveValue('Build a landing page');
+
+    // Enter in an item saves, and the input keeps focus through the save.
+    const item = instructor.getByLabel(`${outcomes} item 2`, { exact: true });
+    await item.focus();
+    await item.press('End');
+    await item.pressSequentially(' fast');
+    await item.press('Enter');
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(item).toHaveValue('Build a landing page fast');
+    await expect(item).toBeFocused();
+    await screenshot(instructor, 'focus stays on the item after saving');
   });
 
   await test.step('signed out, the sections show in the order the instructor set', async () => {
@@ -105,7 +116,7 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     const learn = visitor.getByRole('region', { name: "What you'll learn" });
     await expect(learn.getByRole('listitem')).toHaveText([
       'Read a curriculum',
-      'Build a landing page',
+      'Build a landing page fast',
     ]);
     await expect(
       visitor
