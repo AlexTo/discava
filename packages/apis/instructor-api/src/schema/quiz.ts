@@ -116,14 +116,29 @@ export const refineQuizDefinition = (
   {
     questions,
     answerKey,
+    settings,
   }: {
     questions: IQuizQuestion[] | IVideoQuestionInput[];
     answerKey: IQuizAnswerKey;
+    // Absent for a video's questions, which have no settings.
+    settings?: IQuizSettings;
   },
   ctx: z.RefinementCtx,
 ) => {
   const issue = (message: string, path: (string | number)[]) =>
     ctx.addIssue({ code: 'custom', message, path });
+
+  // With unlimited attempts there is no last attempt, so the answers would
+  // never be shown.
+  if (
+    settings?.attemptsAllowed === null &&
+    settings.revealAnswers === 'after_final_attempt'
+  ) {
+    issue(
+      'unlimited attempts never reach a last attempt; show the answers after each attempt or limit the attempts',
+      ['settings', 'revealAnswers'],
+    );
+  }
 
   const questionIds = new Set<string>();
   questions.forEach((question, questionIndex) => {

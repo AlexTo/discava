@@ -246,6 +246,37 @@ describe('CreateContentItemQuizInputSchema reveal setting', () => {
     );
     expect(parsed.settings.revealAnswers).toBe('never');
   });
+
+  it('refuses unlimited attempts with after_final_attempt', () => {
+    const result = CreateContentItemQuizInputSchema.safeParse(
+      quizInput({
+        ...plain,
+        attemptsAllowed: null,
+        revealAnswers: 'after_final_attempt',
+      }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([
+      'settings',
+      'revealAnswers',
+    ]);
+  });
+
+  it('allows after_final_attempt with a limited number of attempts', () => {
+    expect(
+      CreateContentItemQuizInputSchema.safeParse(
+        quizInput({ ...plain, revealAnswers: 'after_final_attempt' }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('allows unlimited attempts with after_each_attempt', () => {
+    expect(
+      CreateContentItemQuizInputSchema.safeParse(
+        quizInput({ ...plain, attemptsAllowed: null }),
+      ).success,
+    ).toBe(true);
+  });
 });
 
 describe('file item file names', () => {

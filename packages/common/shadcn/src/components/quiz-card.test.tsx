@@ -185,6 +185,44 @@ describe('QuizCard', () => {
     ).toBeInTheDocument();
   });
 
+  it('only promises the answers after the last attempt when there is one', async () => {
+    const lastAttempt = {
+      ...quiz().settings,
+      revealAnswers: 'after_final_attempt' as const,
+    };
+    const submit = (settings: typeof lastAttempt) =>
+      show({
+        quiz: quiz({ settings }),
+        onSubmit: vi.fn(async () => ({
+          status: 'submitted' as const,
+          attempt: attempt({ scorePercent: 50 }),
+          summary: summary({ attemptsUsed: 1 }),
+          reveal: null,
+        })),
+      });
+
+    const limited = submit(lastAttempt);
+    await answerAll(limited.user);
+    await limited.user.click(button('Submit answers'));
+    expect(
+      await screen.findByText(
+        "The correct answers are shown once you've used all your attempts.",
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+    localStorage.clear();
+
+    const unlimited = submit({ ...lastAttempt, attemptsAllowed: null });
+    await answerAll(unlimited.user);
+    await unlimited.user.click(button('Submit answers'));
+    expect(
+      await screen.findByText(
+        'This quiz has unlimited attempts, so the correct answers are not shown.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/once you've used all your attempts/)).toBeNull();
+  });
+
   it('can’t be started with no attempts left, or when closed', () => {
     show({ summary: summary({ attemptsUsed: 3 }) });
     expect(button('No attempts remaining')).toBeDisabled();

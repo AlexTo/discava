@@ -218,7 +218,7 @@ export const validateQuiz = (quiz: QuizState): QuizErrors => {
   } else if (title.length > MAX_TITLE) {
     errors.quiz.push(`The title can be at most ${MAX_TITLE} characters.`);
   }
-  const { passMarkPercent, attemptsAllowed } = quiz.settings;
+  const { passMarkPercent, attemptsAllowed, revealAnswers } = quiz.settings;
   if (
     !Number.isInteger(passMarkPercent) ||
     passMarkPercent < 0 ||
@@ -231,6 +231,11 @@ export const validateQuiz = (quiz: QuizState): QuizErrors => {
     (!Number.isInteger(attemptsAllowed) || attemptsAllowed < 1)
   ) {
     errors.quiz.push('Allow at least 1 attempt, or unlimited attempts.');
+  }
+  if (attemptsAllowed === null && revealAnswers === 'after_final_attempt') {
+    errors.quiz.push(
+      'Unlimited attempts never reach a last attempt. Show the answers after each attempt, or limit the attempts.',
+    );
   }
   if (quiz.questions.length === 0) {
     errors.quiz.push('Add at least one question.');
