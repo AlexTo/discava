@@ -2,7 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { apiUser } from './api.js';
 import { PORTALS } from './portals.js';
 import { screenshot } from './screenshots.js';
@@ -201,11 +201,14 @@ export const addQuiz = async (
     options,
     correct,
     settingsScreenshot,
+    whileUnlimited,
   }: {
     title: string;
     attempts: number;
     // Names a screenshot of the new quiz's settings, taken before they change.
     settingsScreenshot?: string;
+    // Runs on the new quiz's editor while attempts are still unlimited.
+    whileUnlimited?: (page: Page, dialog: Locator) => Promise<void>;
     question: string;
     options: [string, string];
     correct: string;
@@ -217,6 +220,7 @@ export const addQuiz = async (
   if (settingsScreenshot) {
     await screenshot(page, settingsScreenshot);
   }
+  await whileUnlimited?.(page, dialog);
   await dialog.getByRole('checkbox', { name: 'Unlimited' }).uncheck();
   await dialog.getByLabel('Number of attempts').fill(String(attempts));
   await dialog.getByLabel('Question 1', { exact: true }).fill(question);
