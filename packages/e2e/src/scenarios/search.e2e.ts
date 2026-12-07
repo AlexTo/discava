@@ -84,6 +84,18 @@ test('a link to a search for a number shows its results', async ({ page }) => {
   await screenshot(page, 'results for a numeric query');
 });
 
+// The router also parsed ?query=3.10 as 3.1 and ?query=null as no query (#1645).
+test('a link to a search keeps the text exactly as typed', async ({ page }) => {
+  for (const text of ['3.10', '1e3', 'null']) {
+    await page.goto(`${PORTALS.student}/search?query=${text}`);
+    await expect(
+      page.getByRole('heading', { name: `Results for “${text}”` }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`query=${text}$`));
+  }
+  await screenshot(page, 'results for a query that reads as null');
+});
+
 // The tab title cut a long query at 60 UTF-16 units, leaving half an emoji
 // before the ellipsis (#1637).
 test('a long emoji query is cut in the tab title between whole characters', async ({
