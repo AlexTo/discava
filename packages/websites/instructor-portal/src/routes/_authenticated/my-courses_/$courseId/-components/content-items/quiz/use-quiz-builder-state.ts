@@ -185,6 +185,8 @@ export function useQuizBuilderState({
               contentItemId: savedId,
               quizVersion: version,
               ...input,
+              // Sent even when empty: absent means keep the old one.
+              description: quiz.description.trim(),
             });
       // Once created, later saves update it.
       if (savedId === undefined) {
