@@ -12,7 +12,7 @@ import {
   type Portal,
   routesOf,
   routeTreePath,
-  SCENARIO_PATH,
+  SCENARIO_PATHS,
 } from './check.js';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../../..');
@@ -25,7 +25,7 @@ const read = (file: string) =>
 const routes = Object.fromEntries(
   PORTALS.map((portal) => [portal, routesOf(read(routeTreePath(portal)))]),
 ) as Record<Portal, string[]>;
-const scenario = read(SCENARIO_PATH);
+const scenario = SCENARIO_PATHS.map(read).join('\n');
 
 const missing = findMissing(routes, scenario);
 const stale = findStale(routes, scenario);

@@ -3,21 +3,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Holds a pull request that adds a portal route without a step in
-// packages/e2e/src/scenarios/phone-width.e2e.ts, which the portals' rules
-// (packages/websites/CLAUDE.md) require. A route is covered when a
-// `page.goto` in that file opens it; a route that can't or needn't be opened
-// there is in ALLOW_LIST, with its reason.
+// Holds a pull request that adds a portal route without a step in the
+// phone-width scenarios (packages/e2e/src/scenarios/phone-width-<portal>.e2e.ts),
+// which the portals' rules (packages/websites/CLAUDE.md) require. A route is
+// covered when a `page.goto` in any of those files opens it; a route that
+// can't or needn't be opened there is in ALLOW_LIST, with its reason.
 
 export const PORTALS = ['admin', 'instructor', 'student'] as const;
 export type Portal = (typeof PORTALS)[number];
 
-export const SCENARIO_PATH = 'packages/e2e/src/scenarios/phone-width.e2e.ts';
+// One scenario per portal, to keep each file short enough for an e2e shard.
+export const scenarioPath = (portal: Portal) =>
+  `packages/e2e/src/scenarios/phone-width-${portal}.e2e.ts`;
+export const SCENARIO_PATHS = PORTALS.map(scenarioPath);
 export const routeTreePath = (portal: Portal) =>
   `packages/websites/${portal}-portal/src/routeTree.gen.ts`;
 // What the pull request must touch for the check to run.
 export const WATCHED_PATHS = [
-  SCENARIO_PATH,
+  ...SCENARIO_PATHS,
   ...PORTALS.map(routeTreePath),
   'packages/tooling/agent/src/phone-width-coverage',
 ];
@@ -30,7 +33,7 @@ export interface AllowedRoute {
   reason: string;
 }
 
-/** Routes with no step in phone-width.e2e.ts, each with its reason. */
+/** Routes with no step in the phone-width scenarios, each with its reason. */
 export const ALLOW_LIST: AllowedRoute[] = [
   {
     portal: 'instructor',
@@ -203,7 +206,7 @@ export const failureMessage = (missing: Missing[], stale: string[]) =>
   [
     ...missing.map(
       ({ portal, route }) =>
-        `The ${portal} portal's ${route} has no step in ${SCENARIO_PATH}. Add a \`page.goto(\`\${PORTALS.${portal}}${route}\`)\` followed by \`expectNoSidewaysScroll(page)\` (and \`expectOnScreen\` / \`expectDialogFits\` for rows of controls or a dialog), or add the route to ALLOW_LIST in packages/tooling/agent/src/phone-width-coverage/check.ts with the reason it has none.`,
+        `The ${portal} portal's ${route} has no step in ${scenarioPath(portal)}. Add a \`page.goto(\`\${PORTALS.${portal}}${route}\`)\` followed by \`expectNoSidewaysScroll(page)\` (and \`expectOnScreen\` / \`expectDialogFits\` for rows of controls or a dialog), or add the route to ALLOW_LIST in packages/tooling/agent/src/phone-width-coverage/check.ts with the reason it has none.`,
     ),
     ...stale.map(
       (entry) =>
