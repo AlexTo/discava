@@ -137,7 +137,8 @@ export const paymentStatus = adminProcedure
     ),
   );
 
-// Refunded orders whose refund failed, so support can refund the student.
+// Orders whose refund failed, so support can refund the student or check an
+// operator's refund again.
 export const refundFailures = adminProcedure
   .output(RefundFailuresOutputSchema)
   .query(async ({ ctx }) => {
@@ -159,7 +160,9 @@ export const refundFailures = adminProcedure
           ...(order.paymentIntentId && {
             paymentIntentId: order.paymentIntentId,
           }),
-          refundFailedAt: order.refundFailedAt as string,
+          refundFailedAt: (order.refundFailedAt ??
+            order.refundCorrectedAt) as string,
+          operatorRefund: order.status === 'paid',
         };
       }),
     );

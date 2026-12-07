@@ -791,7 +791,9 @@ export const reverseRefund = async ({
  * The orders a student paid for, was refunded on request, and whose refund
  * then failed after they bought the course again: `refunded` with
  * `refundFailedAt`. The student is out of pocket until support refunds them,
- * so an admin sees these. Oldest failure first.
+ * so an admin sees these. Also the `paid` orders an operator refunded in the
+ * Stripe dashboard whose refund failed (`refundCorrectedAt`, no request), the
+ * student having been told their access is back. Oldest failure first.
  */
 export const listFailedRefunds = async (
   coreTable: CoreTable,
@@ -799,11 +801,13 @@ export const listFailedRefunds = async (
   const { data } = await coreTable.entities.order.scan
     .where(
       (attr, op) =>
-        `${op.eq(attr.status, 'refunded')} AND ${op.exists(attr.refundFailedAt)}`,
+        `(${op.eq(attr.status, 'refunded')} AND ${op.exists(attr.refundFailedAt)}) OR (${op.eq(attr.status, 'paid')} AND ${op.exists(attr.refundCorrectedAt)} AND ${op.notExists(attr.refundRequestedAt)})`,
     )
     .go({ pages: 'all' });
+  const failedAt = (o: OrderRecord) =>
+    o.refundFailedAt ?? o.refundCorrectedAt ?? '';
   return (data as OrderRecord[]).sort((a, b) =>
-    (a.refundFailedAt ?? '').localeCompare(b.refundFailedAt ?? ''),
+    failedAt(a).localeCompare(failedAt(b)),
   );
 };
 

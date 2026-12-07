@@ -9,7 +9,10 @@ import { formatWhen } from './format';
 
 // Students who bought a course again after a refund and whose first refund
 // then failed. Some paid twice; some re-enrolled in a course that has since
-// become free and paid once. Support settles each by hand.
+// become free and paid once. Support settles each by hand. A refund an
+// operator made in the Stripe dashboard that failed is listed too: the student
+// has their access back and was told, and support decides whether to refund
+// again.
 export function RefundFailures({
   failures,
 }: {
@@ -21,10 +24,12 @@ export function RefundFailures({
   return (
     <section className="space-y-2">
       <ErrorAlert header="Refunds that failed">
-        Stripe failed a refund for these students, who bought the course again
-        afterwards. Some have paid twice; others re-enrolled in a course that is
-        now free and paid once. Check each payment in Stripe, then refund what
-        they are owed another way.
+        Stripe failed a refund for these students. Some bought the course again
+        afterwards: they have paid twice, or re-enrolled in a course that is now
+        free and paid once. Check each payment in Stripe, then refund what they
+        are owed another way. A refund marked as made in the Stripe dashboard
+        failed after an operator made it: the student has their access back and
+        has been told, so refund them again if it was meant to stand.
       </ErrorAlert>
       <h2 id="refund-failures" className="text-lg font-semibold">
         Failed refunds
@@ -51,7 +56,14 @@ export function RefundFailures({
                 <td className="break-words px-2 py-2 first:pl-0">
                   {failure.studentName}
                 </td>
-                <td className="break-words px-2 py-2">{failure.courseTitle}</td>
+                <td className="break-words px-2 py-2">
+                  {failure.courseTitle}
+                  {failure.operatorRefund && (
+                    <span className="block text-muted-foreground">
+                      Refunded in the Stripe dashboard
+                    </span>
+                  )}
+                </td>
                 <td className="whitespace-nowrap px-2 py-2 tabular-nums">
                   {formatPrice(failure.amount, failure.currency)}
                 </td>
