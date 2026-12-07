@@ -435,4 +435,30 @@ describe('CoreApi gateway responses', () => {
       });
     }
   });
+
+  const build = () => {
+    const stack = new Stack(new App(), 'Stack', {
+      env: { account: '111122223333', region: 'ap-southeast-2' },
+    });
+    const api = new CoreApi(stack, 'CoreApi', {
+      integrations: { $router: mock() } as never,
+      identity: { userPool: new UserPool(stack, 'Pool') },
+      enableWaf: false,
+    });
+    return { stack, api };
+  };
+
+  it('keeps the first origin when restricted again', () => {
+    const { stack, api } = build();
+    api.restrictCorsTo('https://one.example.com');
+    api.restrictCorsTo('https://two.example.com');
+    const template = Template.fromStack(stack);
+    template.resourceCountIs('AWS::ApiGateway::GatewayResponse', 2);
+    template.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
+      ResponseParameters: {
+        'gatewayresponse.header.Access-Control-Allow-Origin':
+          "'https://one.example.com'",
+      },
+    });
+  });
 });
