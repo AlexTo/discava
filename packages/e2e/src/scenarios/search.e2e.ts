@@ -84,6 +84,23 @@ test('a link to a search for a number shows its results', async ({ page }) => {
   await screenshot(page, 'results for a numeric query');
 });
 
+// The tab title cut a long query at 60 UTF-16 units, leaving half an emoji
+// before the ellipsis (#1637).
+test('a long emoji query is cut in the tab title between whole characters', async ({
+  page,
+}) => {
+  const query = `a${'😀'.repeat(30)}`;
+
+  await page.goto(
+    `${PORTALS.student}/search?query=${encodeURIComponent(query)}`,
+  );
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Results for',
+  );
+  await expect(page).toHaveTitle(new RegExp(`Search: a${'😀'.repeat(29)}…`));
+  await screenshot(page, 'results for a long emoji query');
+});
+
 // While the search collection wakes from zero, the API answers TIMEOUT for
 // minutes (#1280). The page keeps its spinner with a "starting up" note and
 // asks again by itself, rather than showing an error.
