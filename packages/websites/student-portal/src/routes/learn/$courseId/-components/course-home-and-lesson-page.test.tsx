@@ -565,6 +565,21 @@ describe('CourseHome', () => {
       );
       expect(screen.queryByText(/Up next/)).not.toBeInTheDocument();
     });
+
+    it('leaves it out of the module’s lesson count', async () => {
+      renderWithCoreApi(<CourseHome courseId="course-1" />, {
+        handlers: handlers({
+          'course.view': () => withEmptyLesson(),
+          'course.myItemCompletions': () => ({
+            items: [completion('text-1'), completion('text-3', 'lesson-3')],
+          }),
+        }),
+      });
+
+      expect(
+        await within(await outline()).findByText('2/2 lessons complete'),
+      ).toBeInTheDocument();
+    });
   });
 
   it('sends a student who isn’t enrolled to the course page', async () => {
