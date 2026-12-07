@@ -12,7 +12,7 @@ export interface TranscriptCue {
 }
 
 const TIMING =
-  /^(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})\s+-->\s+(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})(?:\s|$)/;
+  /^(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})(?:\s|$)/;
 
 const ENTITIES: Record<string, string> = {
   '&amp;': '&',
