@@ -61,7 +61,7 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
       .click();
     await instructor
       .getByLabel(`${outcomes} item 1`, { exact: true })
-      .fill('Build a landing page');
+      .fill('Build a landing page ');
     await instructor
       .getByRole('button', { name: `Add ${outcomes} item` })
       .click();
@@ -89,6 +89,11 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     await screenshot(instructor, 'landing page card and checklist', {
       fullPage: true,
     });
+
+    // The trailing space was trimmed on save, so the form shows what is stored.
+    await expect(
+      instructor.getByLabel(`${outcomes} item 2`, { exact: true }),
+    ).toHaveValue('Build a landing page');
   });
 
   await test.step('signed out, the sections show in the order the instructor set', async () => {
@@ -198,6 +203,17 @@ test('an instructor edits the landing page and a signed-out visitor sees it', as
     await module.click();
     await expect(module).toHaveAttribute('aria-expanded', 'false');
     await screenshot(visitor, 'course page with the first module closed');
+  });
+
+  // Last, so the steps above can still read the course id from the page. A
+  // saved form is clean, so leaving it does not ask "Leave without saving?".
+  await test.step('leaving the landing page after a save does not ask to discard', async () => {
+    await instructor.getByRole('link', { name: 'My Courses' }).first().click();
+    await expect(
+      instructor.getByRole('heading', { level: 1, name: 'My Courses' }),
+    ).toBeVisible();
+    await expect(instructor.getByText('Leave without saving?')).toBeHidden();
+    await screenshot(instructor, 'left the landing page without a prompt');
   });
 });
 
