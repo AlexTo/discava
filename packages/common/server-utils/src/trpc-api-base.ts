@@ -22,6 +22,19 @@ export const transactionConflict = () =>
       'Another request was changing the same records; nothing was changed. Please retry',
   });
 
+/**
+ * A cause for a TRPCError that names the input field the error is about; the
+ * client gets it as `data.field`, so it needn't guess from the message's words.
+ */
+export class FieldError extends Error {
+  constructor(
+    readonly field: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export interface ApiBaseOptions {
   /** Powertools' service name and metrics namespace, e.g. `CoreApi`. */
   serviceName: string;
@@ -44,7 +57,18 @@ export const createApiBase = ({
   // Never in development: without this, tRPC decides from NODE_ENV, which the
   // Lambdas don't set, and sends each error's server stack trace to the caller
   // in `data.stack` (#153). Errors are still logged in full, stack included.
-  const t = initTRPC.context<IMiddlewareContext>().create({ isDev: false });
+  const t = initTRPC.context<IMiddlewareContext>().create({
+    isDev: false,
+    errorFormatter: ({ shape, error }) => ({
+      ...shape,
+      data: {
+        ...shape.data,
+        ...(error.cause instanceof FieldError
+          ? { field: error.cause.field }
+          : {}),
+      },
+    }),
+  });
 
   const publicProcedure = t.procedure
     .concat(createLoggerPlugin())

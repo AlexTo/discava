@@ -571,6 +571,27 @@ describe('the Branding page', () => {
     expect(message.closest('section')).toHaveTextContent('Logo');
   });
 
+  it('shows an image refusal that quotes a file name beside that image, not the name', async () => {
+    const { user } = open({
+      'branding.save': () => {
+        throw new ApiError(
+          'BAD_REQUEST',
+          "The logo can't contain a link to https://example.com/brand name.png: SVG logos may only draw shapes, text and images.",
+          { field: 'logo' },
+        );
+      },
+    });
+    await screen.findByLabelText('Upload logo');
+    choose('Upload logo', file('logo.svg', 'image/svg+xml'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const message = await screen.findByText(/link to https:\/\/example.com/);
+    expect(message.closest('section')).toHaveTextContent('Logo');
+    expect(screen.getByLabelText('Name')).not.toHaveAttribute('aria-invalid');
+  });
+
   it('offers to try again when the brand cannot be loaded', async () => {
     open({
       'branding.get': () => {

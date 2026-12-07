@@ -264,6 +264,7 @@ describe('branding.save', () => {
     ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
       message: 'The logo can’t contain a <script> element.',
+      cause: { field: 'logo' },
     });
     expect(attachPublicMediaObject).not.toHaveBeenCalled();
     expect(saveBrand).not.toHaveBeenCalled();
