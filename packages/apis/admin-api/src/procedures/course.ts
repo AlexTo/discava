@@ -257,6 +257,7 @@ const loadCourse = async (
       actorRole: event.actorRole,
       ...(event.message !== undefined && { message: event.message }),
     })),
+    wasPublished: course.publishedAt !== undefined,
     teachesCourse: instructors.get(courseId)?.ids.includes(callerId) ?? false,
   };
 };

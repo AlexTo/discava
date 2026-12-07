@@ -345,7 +345,7 @@ export function CourseReviewScreen() {
                   </div>
                 )}
                 {(course.state === 'published' ||
-                  course.state === 'archived') && (
+                  (course.state === 'archived' && course.wasPublished)) && (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       ref={takeDownButton}

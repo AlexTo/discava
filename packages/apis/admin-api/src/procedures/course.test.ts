@@ -478,6 +478,7 @@ describe('course.get', () => {
           actorRole: 'system',
         },
       ],
+      wasPublished: false,
       teachesCourse: false,
     });
   });
@@ -488,6 +489,20 @@ describe('course.get', () => {
     eventQueryPrimary.mockReturnValue({ go });
     await callAs().get({ courseId: ID_1 });
     expect(go).toHaveBeenCalledWith({ pages: 'all', order: 'desc' });
+  });
+
+  it('says whether the course was ever published', async () => {
+    courseGet.mockReturnValue(resolves(aStoredCourse({ status: 'archived' })));
+    expect((await callAs().get({ courseId: ID_1 })).wasPublished).toBe(false);
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({
+          status: 'archived',
+          publishedAt: '2026-11-05T00:00:00.000Z',
+        }),
+      ),
+    );
+    expect((await callAs().get({ courseId: ID_1 })).wasPublished).toBe(true);
   });
 
   it('says whether the caller teaches the course', async () => {

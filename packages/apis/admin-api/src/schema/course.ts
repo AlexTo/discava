@@ -95,6 +95,8 @@ export const GetAdminCourseOutputSchema = AdminCourseSummarySchema.extend({
     .optional(),
   // Newest first, complete.
   history: z.array(CourseReviewEventSchema),
+  // The course has been published at some point, which a take-down needs.
+  wasPublished: z.boolean(),
   // The caller is an instructor of the course.
   teachesCourse: z.boolean(),
 });
