@@ -86,7 +86,6 @@ test('an administrator reviews a submitted course as a learner, then approves it
 
   await test.step('the administrator opens it from the queue', async () => {
     await admin.goto(`${PORTALS.admin}/courses`);
-    await signIn(admin, hana);
     await expect(admin.getByRole('link', { name: title })).toBeVisible();
     await screenshot(admin, 'review queue with the submitted course');
     await admin.getByRole('link', { name: title }).click();

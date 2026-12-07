@@ -125,7 +125,9 @@ function AdminHome() {
             </ErrorAlert>
           ) : (
             <Button asChild variant="outline">
-              <Link to="/courses">Review courses</Link>
+              <Link to="/courses" search={{ state: 'in_review' }}>
+                Review courses
+              </Link>
             </Button>
           )}
         </CardContent>
