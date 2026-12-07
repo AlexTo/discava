@@ -6,7 +6,10 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -51,7 +54,7 @@ export function CategoriesScreen() {
   const renameField = useRef<HTMLInputElement>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string }>();
   const [archiving, setArchiving] = useState<Category>();
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, announce] = useStatusMessage();
   const returnFocus = useReturnFocus(archiving !== undefined);
   // Each row's Rename button, so focus can land there after the row changes.
   const renameButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -62,7 +65,7 @@ export function CategoriesScreen() {
     trpc.category.create.mutationOptions({
       onSuccess: async (_data, variables) => {
         setNewName('');
-        setAnnouncement(`${variables.name.trim()} added.`);
+        announce(`${variables.name.trim()} added.`);
         await refresh();
       },
     }),
@@ -71,7 +74,7 @@ export function CategoriesScreen() {
     trpc.category.rename.mutationOptions({
       onSuccess: async (_data, variables) => {
         setRenaming(undefined);
-        setAnnouncement(`Renamed to ${variables.name.trim()}.`);
+        announce(`Renamed to ${variables.name.trim()}.`);
         await refresh();
         focusRename(variables.id);
       },
@@ -80,7 +83,7 @@ export function CategoriesScreen() {
   const archive = useMutation(
     trpc.category.archive.mutationOptions({
       onSuccess: async (_data, variables) => {
-        setAnnouncement(`${archiving?.name ?? 'Category'} archived.`);
+        announce(`${archiving?.name ?? 'Category'} archived.`);
         await refresh();
         archivedId.current = variables.id;
         setArchiving(undefined);
@@ -119,7 +122,7 @@ export function CategoriesScreen() {
         </p>
       </header>
 
-      <StatusMessage message={announcement} visuallyHidden />
+      <StatusMessage {...announcement} visuallyHidden />
 
       <form className="max-w-md space-y-3" noValidate onSubmit={onAdd}>
         <div className="flex items-end gap-2">

@@ -155,10 +155,10 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           GH_TOKEN: ${{ github.token }}
 
-  # Every portal route has a step in packages/e2e's phone-width.e2e.ts, or an
+  # Every portal route has a step in packages/e2e's phone-width-*.e2e.ts, or an
   # entry in the allow list beside the check with the reason it has none
   # (packages/websites/CLAUDE.md asks for the step). It runs when a portal's
-  # routeTree.gen.ts, that scenario or the check itself changes.
+  # routeTree.gen.ts, those scenarios or the check itself changes.
   phone-width-coverage:
     name: Phone-width coverage
     runs-on: ubuntu-latest
@@ -175,7 +175,7 @@ jobs:
         with:
           paths: |
             packages/websites/*/src/routeTree.gen.ts
-            packages/e2e/src/scenarios/phone-width.e2e.ts
+            packages/e2e/src/scenarios/phone-width-*.e2e.ts
             packages/tooling/agent/src/phone-width-coverage
 
       - uses: ./.github/actions/init-monorepo

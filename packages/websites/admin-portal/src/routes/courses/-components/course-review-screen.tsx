@@ -7,7 +7,10 @@ import { useBreadcrumbLabel } from '@discava/common-shadcn/components/breadcrumb
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
@@ -215,7 +218,7 @@ export function CourseReviewScreen() {
   const restoreButton = useRef<HTMLButtonElement>(null);
   const approveButton = useRef<HTMLButtonElement>(null);
   const requestChangesButton = useRef<HTMLButtonElement>(null);
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, announce] = useStatusMessage();
   const heading = useRef<HTMLHeadingElement>(null);
 
   usePageTitle(course?.title ?? 'Course', 'Courses');
@@ -244,7 +247,7 @@ export function CourseReviewScreen() {
         </Link>
       </header>
 
-      <StatusMessage message={announcement} visuallyHidden />
+      <StatusMessage {...announcement} visuallyHidden />
 
       {query.isPending && <LoadingState label="Loading the course…" />}
       {query.isError && (
@@ -418,7 +421,7 @@ export function CourseReviewScreen() {
           }
         }}
         onApproved={() => {
-          setAnnouncement('Course approved.');
+          announce('Course approved.');
           // The Approve button is gone, so focus goes to the page's heading.
           requestAnimationFrame(() => heading.current?.focus());
         }}
@@ -436,7 +439,7 @@ export function CourseReviewScreen() {
           }
         }}
         onTakenDown={() => {
-          setAnnouncement('Course taken down.');
+          announce('Course taken down.');
           requestAnimationFrame(() => heading.current?.focus());
         }}
       />
@@ -451,7 +454,7 @@ export function CourseReviewScreen() {
           }
         }}
         onRestored={() => {
-          setAnnouncement('Course restored.');
+          announce('Course restored.');
           requestAnimationFrame(() => heading.current?.focus());
         }}
       />
@@ -468,7 +471,7 @@ export function CourseReviewScreen() {
           }
         }}
         onSent={() => {
-          setAnnouncement('Changes requested.');
+          announce('Changes requested.');
           requestAnimationFrame(() => heading.current?.focus());
         }}
       />

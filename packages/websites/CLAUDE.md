@@ -9,11 +9,11 @@ For anything not covered here, follow the [Web Interface Guidelines](https://git
 1. At **375px** and at **1440px** wide.
 2. In each state it has: loading, empty, error, and long content (a 90-character title, a 500-character description, a 70-character word with no spaces).
 3. With the keyboard alone: Tab to every control, use it, and see where focus is afterwards.
-4. Save screenshots of what you checked as the root `CLAUDE.md` says, and add the changed screen to its e2e scenario with `screenshot()`. A page with rows of controls or a dialog also gets `expectOnScreen` / `expectDialogFits` in `phone-width.e2e.ts`: `expectNoSidewaysScroll` passes when a card clips its content.
+4. Save screenshots of what you checked as the root `CLAUDE.md` says, and add the changed screen to its e2e scenario with `screenshot()`. A page with rows of controls or a dialog also gets `expectOnScreen` / `expectDialogFits` in its portal's `phone-width-<portal>.e2e.ts`: `expectNoSidewaysScroll` passes when a card clips its content.
 
 ## Layout
 
-- The page never scrolls sideways at 375px. `expectNoSidewaysScroll` in `packages/e2e/src/helpers/viewport.ts` checks it; add a new page to `phone-width.e2e.ts`.
+- The page never scrolls sideways at 375px. `expectNoSidewaysScroll` in `packages/e2e/src/helpers/viewport.ts` checks it; add a new page to its portal's `phone-width-<portal>.e2e.ts`.
 - A grid or flex child that holds text which truncates (`truncate`, `line-clamp-*`) has `min-w-0`, and a grid that must keep its proportions uses `minmax(0, …)` tracks. Without them a long title widens the column.
 - On a phone the page's main content comes first. A side panel (an outline, filters) goes in `ResponsivePanel`, which is closed below `lg`.
 - A row of tabs or chips that can outgrow the screen scrolls inside itself (`overflow-x-auto`), never the page.

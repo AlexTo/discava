@@ -5,7 +5,10 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useState } from 'react';
@@ -81,7 +84,7 @@ export function CertificateActions({
   const client = useCoreApiClient();
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const [copyStatus, announceCopy] = useStatusMessage();
 
   const download = async () => {
     setError(undefined);
@@ -103,9 +106,9 @@ export function CertificateActions({
       await navigator.clipboard.writeText(
         `${window.location.origin}${certificatePath(certificateId)}`,
       );
-      setCopyMessage('Link copied');
+      announceCopy('Link copied');
     } catch {
-      setCopyMessage(
+      announceCopy(
         "Couldn't copy the link. Open the certificate and copy its address.",
       );
     }
@@ -148,7 +151,7 @@ export function CertificateActions({
           certificate={{ certificateId, courseTitle, completedAt }}
           source="my-learning"
         />
-        <StatusMessage message={copyMessage} />
+        <StatusMessage {...copyStatus} />
       </div>
       {error ? (
         <ErrorAlert type="error" header="Couldn't download your certificate">

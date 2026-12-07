@@ -6,7 +6,10 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Dialog,
@@ -361,7 +364,7 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
   const [revoking, setRevoking] = useState<Row>();
   const [restoring, setRestoring] = useState<Row>();
   const [open, setOpen] = useState<string>();
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, announce] = useStatusMessage();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   // The button that replaces the one used, once the list has refetched.
   const focusNext = useRef<{ id: string; kind: 'revoke' | 'restore' }>(
@@ -583,7 +586,7 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
           if (revoking) {
             focusNext.current = { id: revoking.certificateId, kind: 'restore' };
             // Names the learner so a second revoke is announced again.
-            setAnnouncement(`${revoking.learnerName}'s certificate revoked.`);
+            announce(`${revoking.learnerName}'s certificate revoked.`);
           }
         }}
         focusAfterClose={focusAfterClose}
@@ -595,12 +598,12 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
         onDone={() => {
           if (restoring) {
             focusNext.current = { id: restoring.certificateId, kind: 'revoke' };
-            setAnnouncement(`${restoring.learnerName}'s certificate restored.`);
+            announce(`${restoring.learnerName}'s certificate restored.`);
           }
         }}
         focusAfterClose={focusAfterClose}
       />
-      <StatusMessage message={announcement} visuallyHidden />
+      <StatusMessage {...announcement} visuallyHidden />
     </section>
   );
 }
