@@ -94,7 +94,13 @@ test('an instructor reviews, returns and amends submitted work', async ({
 
   await test.step('a resubmission is requested', async () => {
     await requestResubmission(page, 'Please add your sources');
+    // The status region says what happened, not that a grade was returned (#1684).
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Resubmission requested' }),
+    ).toBeVisible();
+    await expect(page.getByText('Grade returned')).toHaveCount(0);
     await screenshot(page, 'resubmission requested');
+    await screenshot(page, 'status announces the resubmission request');
 
     // The notification is delivered through a queue.
     await waitForQueuesToDrain();
