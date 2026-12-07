@@ -6,7 +6,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { type CatalogueFilters, NO_FILTERS } from '../lib/catalogue-filters';
-import { renderWithCoreApi } from '../test/render-with-core-api';
+import { ApiError, renderWithCoreApi } from '../test/render-with-core-api';
 import { CatalogueResults } from './catalogue-results';
 
 const facets = {
@@ -144,5 +144,57 @@ describe('CatalogueResults filters', () => {
         screen.getByRole('checkbox', { name: 'Beginner (2)' }),
       ).toBeChecked(),
     );
+  });
+
+  it('stops offering more tags once the API limit is reached', async () => {
+    const tags = Array.from({ length: 10 }, (_, index) => `tag${index}`);
+    const { user } = renderWithCoreApi(<Harness />, {
+      signedIn: false,
+      handlers: {
+        'course.publicSearch': () => ({
+          ...page('Everything'),
+          facets: {
+            ...facets,
+            tags: tags.map((value) => ({ value, count: 1 })),
+          },
+        }),
+      },
+    });
+
+    for (const tag of tags.slice(0, 8)) {
+      await user.click(
+        await screen.findByRole('checkbox', { name: `${tag} (1)` }),
+      );
+    }
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'tag8 (1)' })).toBeDisabled(),
+    );
+    expect(screen.getByRole('checkbox', { name: 'tag9 (1)' })).toBeDisabled();
+    // A ticked one stays enabled so it can be unticked.
+    expect(screen.getByRole('checkbox', { name: 'tag0 (1)' })).toBeEnabled();
+    expect(screen.getByText('Up to 8 at a time.')).toBeInTheDocument();
+  });
+
+  it('keeps the filters and a way to clear them when a search fails', async () => {
+    const { user } = renderWithCoreApi(<Harness />, {
+      signedIn: false,
+      handlers: {
+        'course.publicSearch': (input) => {
+          if ((input as { levels?: string[] }).levels) {
+            throw new ApiError('BAD_REQUEST', 'Not valid');
+          }
+          return page('Everything');
+        },
+      },
+    });
+
+    await user.click(await screen.findByRole('checkbox', { name: /Beginner/ }));
+    expect(
+      await screen.findByText(/Couldn't search courses/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Beginner/ })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Everything')).toBeInTheDocument();
   });
 });

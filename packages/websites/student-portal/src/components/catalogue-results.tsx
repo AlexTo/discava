@@ -20,6 +20,7 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
+import { useState } from 'react';
 import { useCoreApi } from '../api';
 import { useFocusNewItems } from '../hooks/use-focus-new-items';
 import {
@@ -97,19 +98,26 @@ export function CatalogueResults({
     searchQuery.isFetchingNextPage,
   );
   const facets = searchQuery.data?.pages[0]?.facets;
+  // A failed search has no data; the panel keeps the last facets so the
+  // filters can still be changed or cleared.
+  const [lastFacets, setLastFacets] = useState(facets);
+  if (facets && facets !== lastFacets) {
+    setLastFacets(facets);
+  }
+  const panelFacets = facets ?? lastFacets;
   const total = searchQuery.data?.pages[0]?.total ?? results.length;
   const activeCount = countCatalogueFilters(filters);
   const coldStart = isColdStart(searchQuery.error ?? searchQuery.failureReason);
 
   return (
     <div className="mt-6 grid gap-8 lg:grid-cols-[16rem_1fr]">
-      {facets && (
+      {panelFacets && (
         <ResponsivePanel
           label="Filters"
           summary={activeCount > 0 ? `${activeCount} active` : undefined}
         >
           <CatalogueFilterPanel
-            facets={facets}
+            facets={panelFacets}
             filters={filters}
             onChange={onFiltersChange}
             showCategory={!fixedCategoryId}
@@ -118,7 +126,7 @@ export function CatalogueResults({
       )}
       <div
         className={[
-          !facets && 'lg:col-span-2',
+          !panelFacets && 'lg:col-span-2',
           searchQuery.isPlaceholderData && 'opacity-60',
         ]
           .filter(Boolean)
@@ -147,6 +155,16 @@ export function CatalogueResults({
             onRetry={() => searchQuery.refetch()}
           >
             <p>{apiErrorMessage(searchQuery.error)}</p>
+            {!panelFacets && hasCatalogueFilters(filters) && (
+              <Button
+                className="mt-3"
+                type="button"
+                variant="outline"
+                onClick={() => onFiltersChange(NO_FILTERS)}
+              >
+                Clear filters
+              </Button>
+            )}
           </ErrorAlert>
         ) : results.length === 0 ? (
           <div className="rounded-2xl border border-dashed px-6 py-14 text-center">
