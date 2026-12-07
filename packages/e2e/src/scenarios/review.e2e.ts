@@ -135,6 +135,8 @@ test.describe('course reviews in the instructor portal', () => {
     await expect(
       page.getByRole('button', { name: /^Respond to .* review$/ }),
     ).toBeVisible();
+    await expect(page.getByText('Response deleted')).toBeVisible();
+    await screenshot(page, 'the response deleted message');
   });
 });
 

@@ -12,7 +12,6 @@ import {
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useInstructorApi } from '../../../../../api';
 import {
   DeleteResponseDialog,
