@@ -298,6 +298,45 @@ describe('CourseCertificateCriteria', () => {
       });
     });
 
+    it('applies both clicks made during one save of the percentage', async () => {
+      let finishFirst: () => void = () => {};
+      let first = true;
+      const { calls, user } = renderCriteria(
+        { minUploadScorePercent: 60, requireQuizPass: true },
+        {
+          'course.setCertificateCriteria': () => {
+            if (!first) return {};
+            first = false;
+            return new Promise((resolve) => {
+              finishFirst = () => resolve({});
+            });
+          },
+        },
+      );
+
+      await user.clear(percent());
+      await user.type(percent(), '80');
+      await user.click(checkbox());
+      await user.click(uploadBox());
+      finishFirst();
+
+      await waitFor(() => expect(calls).toHaveLength(3));
+      expect(calls[0].input).toEqual({
+        courseId: COURSE_ID,
+        requireQuizPass: true,
+        minUploadScorePercent: 80,
+      });
+      expect(calls[1].input).toEqual({
+        courseId: COURSE_ID,
+        requireQuizPass: false,
+      });
+      expect(calls[2].input).toEqual({
+        courseId: COURSE_ID,
+        requireQuizPass: false,
+        minUploadScorePercent: null,
+      });
+    });
+
     it('is disabled while certificates are off', () => {
       renderCriteria({ certificatesEnabled: false, minUploadScorePercent: 60 });
 

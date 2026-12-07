@@ -17,7 +17,8 @@ import { useInstructorApi } from '../../../../../../api';
  * returned with at least a set percentage of its points. It shows the saved
  * values; a failed save puts the checkbox back. A click that lands while a
  * save is in flight (a checkbox pressed right after the percentage field lost
- * focus) is applied once that save succeeds, not dropped.
+ * focus) is applied once that save succeeds, not dropped; so is every other
+ * click made during the same save, in the order they were made.
  */
 export function CourseCertificateCriteria({
   courseId,
@@ -39,7 +40,14 @@ export function CourseCertificateCriteria({
     course.setCertificateCriteria.mutationOptions(),
   );
   const checked = pending ?? requireQuizPass;
-  const queued = useRef<(() => Promise<void>) | null>(null);
+  // Clicks made while a save is in flight, oldest first, one per checkbox: a
+  // second click on the same box undoes the first, so both are dropped.
+  const queued = useRef<{ key: string; run: () => Promise<void> }[]>([]);
+  const enqueue = (key: string, run: () => Promise<void>) => {
+    queued.current = queued.current.some((item) => item.key === key)
+      ? queued.current.filter((item) => item.key !== key)
+      : [...queued.current, { key, run }];
+  };
   // The quiz requirement as last saved. A click queued behind a quiz save
   // keeps the props of the render it was made in, so it reads this instead of
   // sending the old value back.
@@ -64,11 +72,12 @@ export function CourseCertificateCriteria({
       ? n
       : undefined;
   };
-  // Runs what was clicked during the save that just succeeded.
+  // Runs the oldest click made during the save that just succeeded; its own
+  // save then runs the next one.
   const runQueued = async () => {
-    const next = queued.current;
-    queued.current = null;
-    await next?.();
+    const [next, ...rest] = queued.current;
+    queued.current = rest;
+    await next?.run();
   };
   const saveUpload = async (value: number | null) => {
     reset();
@@ -87,7 +96,7 @@ export function CourseCertificateCriteria({
     } catch {
       // Surfaced via the error below; the control goes back to what's saved,
       // and what was typed in the score field stays.
-      queued.current = null;
+      queued.current = [];
       setUploadPending(undefined);
       return;
     }
@@ -106,7 +115,7 @@ export function CourseCertificateCriteria({
   };
   const toggleUpload = async () => {
     if (busy) {
-      queued.current = applyToggleUpload;
+      enqueue('upload', applyToggleUpload);
       return;
     }
     await applyToggleUpload();
@@ -140,7 +149,7 @@ export function CourseCertificateCriteria({
       setSaved('Saved the certificate criteria');
     } catch {
       // Surfaced via the error below; the checkbox goes back to what's saved.
-      queued.current = null;
+      queued.current = [];
     } finally {
       setPending(undefined);
     }
@@ -148,7 +157,7 @@ export function CourseCertificateCriteria({
   };
   const change = async () => {
     if (busy) {
-      queued.current = applyChange;
+      enqueue('quiz', applyChange);
       return;
     }
     await applyChange();
