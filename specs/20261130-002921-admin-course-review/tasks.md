@@ -165,7 +165,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 - [x] T025 [P] [US2] Test first, then add "Request changes" to the admin course screen: a dialog with a required feedback field, a 5,000-character counter tied by `aria-describedby`, `useDiscardGuard`, and errors shown in the dialog. Component tests: submitting empty focuses the field with its error; Escape with typed text asks before discarding; `CONFLICT` shows in the dialog.
 - [x] T026 [US2] Extend `course-review.e2e.ts` for User Story 2, with `screenshot()`s: the administrator requests changes; the instructor sees the feedback in the editor and a notification; edits and resubmits; the administrator sees both submissions and the earlier feedback in the history; the instructor withdraws a second course from review.
 - [x] T027 [US2] Add to `packages/e2e/src/concurrency/course-review.e2e.ts`: an administrator's approval and the instructor's withdrawal at the same moment. Exactly one takes effect, and the invariants hold.
-- [ ] T028 [US2] Check the changed screens against `packages/websites/CLAUDE.md`, as T021, including feedback of 5,000 characters and a 70-character word with no spaces.
+- [x] T028 [US2] Check the changed screens against `packages/websites/CLAUDE.md`, as T021, including feedback of 5,000 characters and a 70-character word with no spaces. (Checked on discava-development with Playwright at 375px and 1440px, keyboard only; the 5,000-character feedback grows the field, so the dialog scrolls to its actions.)
 
 ---
 
