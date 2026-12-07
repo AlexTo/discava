@@ -250,6 +250,25 @@ describe('a post with notifications', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it('marks the enrolment as notified, in place of checking it', async () => {
+    const notifications = await notify(['teacher-1']);
+    const items = itemsFor({ ...post, notifications } as ReviewWrite);
+
+    expect(items[1]!.Update).toBeDefined();
+    expect(updateOf(items[1]!)).toContain('reviewNotified = true');
+    expect(conditionOf(items[1]!)).toContain('attribute_exists(userId)');
+    expect(conditionOf(items[1]!)).toContain('status <> dropped');
+    const keys = keysOf(items);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('only checks the enrolment when nobody is notified', () => {
+    const items = itemsFor({ ...post, notifications: [] } as ReviewWrite);
+
+    expect(items[1]!.ConditionCheck).toBeDefined();
+    expect(items[1]!.Update).toBeUndefined();
+  });
+
   it('takes its params from a registered type and the rating as a string', () => {
     expect(() =>
       buildNotification('review.received', {

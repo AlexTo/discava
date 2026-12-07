@@ -68,8 +68,9 @@ export interface ReviewPost extends ReviewWriteBase {
   text?: string;
   /**
    * The instructors' notifications, from reviewNotifications; added to the
-   * transaction after the tally. Edits, deletes, answers and removals notify
-   * nobody.
+   * transaction after the tally, and the enrolment is marked `reviewNotified`
+   * with them. Callers leave them out when the enrolment already is. Edits,
+   * deletes, answers and removals notify nobody.
    */
   notifications?: ReturnType<TransactionWrites>;
 }
@@ -266,6 +267,16 @@ export const reviewWrites = (
 
   if (write.action === 'post') {
     const text = reviewText(write.text);
+    const enrolled = (attr: any, op: any) =>
+      `${op.exists(attr.userId)} AND ${op.ne(attr.status, 'dropped')}`;
+    const enrolmentActive = (how: 'mark' | 'check') =>
+      how === 'mark'
+        ? enrolment
+            .patch(key)
+            .set({ reviewNotified: true })
+            .where(enrolled)
+            .commit()
+        : enrolment.check(key).where(enrolled).commit();
     return [
       review
         .create({
@@ -278,13 +289,9 @@ export const reviewWrites = (
           createdAt: at,
         })
         .commit(),
-      enrolment
-        .check(key)
-        .where(
-          (attr, op) =>
-            `${op.exists(attr.userId)} AND ${op.ne(attr.status, 'dropped')}`,
-        )
-        .commit(),
+      // With notifications the enrolment also records that the instructors
+      // were told, which a later post after a delete reads to stay quiet.
+      enrolmentActive(write.notifications?.length ? 'mark' : 'check'),
       course
         .check({ courseId })
         .where((attr, op) => op.eq(attr.status, 'published'))

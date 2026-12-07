@@ -21,6 +21,7 @@ const {
   reviewQueryByCourse,
   userGet,
   courseRatingGet,
+  enrolmentGet,
   transactionWrite,
   transactionGo,
   reviewWrites,
@@ -38,6 +39,7 @@ const {
     course: ['get'],
     courseInstructor: ['query.primary'],
     courseRating: ['get'],
+    enrolment: ['get'],
     transaction: ['write'],
   }),
 }));
@@ -110,6 +112,9 @@ beforeEach(() => {
     go: vi.fn().mockResolvedValue({ data: [] }),
   });
   reviewNotifications.mockResolvedValue([]);
+  enrolmentGet.mockReturnValue({
+    go: vi.fn().mockResolvedValue({ data: { status: 'active' } }),
+  });
   userGet.mockReturnValue({
     go: vi
       .fn()
@@ -361,6 +366,22 @@ describe('postReview notifications', () => {
       instructorIds: ['teacher-1', 'teacher-2'],
     });
     expect(writeArg().notifications).toEqual(['notice-items']);
+  });
+
+  it('does not tell them again when the student was already counted as notified', async () => {
+    instructors('teacher-1');
+    reviewNotifications.mockResolvedValue(['notice-items']);
+    enrolmentGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { status: 'active', reviewNotified: true },
+      }),
+    });
+    reviewRecord(stored());
+
+    await callAsUser().postReview({ courseId: 'course-1', rating: 4 });
+
+    expect(reviewNotifications).not.toHaveBeenCalled();
+    expect(writeArg().notifications).toEqual([]);
   });
 
   it('posts without notification items for a course with no instructor record', async () => {

@@ -137,6 +137,7 @@
     "core-table": [
       "packages/databases/core-table/src/helpers/first-lesson-prompt.ts",
       "packages/databases/core-table/src/helpers/order.ts",
+      "packages/databases/core-table/src/helpers/review.ts",
       "packages/databases/core-table/src/helpers/student-activity.ts"
     ],
     "events": ["packages/events/src/progress/recalculate.ts"]
