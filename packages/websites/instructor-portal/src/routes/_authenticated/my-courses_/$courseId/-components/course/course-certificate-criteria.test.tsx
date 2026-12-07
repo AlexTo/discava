@@ -337,6 +337,43 @@ describe('CourseCertificateCriteria', () => {
       });
     });
 
+    it('still applies a quiz click queued behind an assignment click the score refuses', async () => {
+      let finishFirst: () => void = () => {};
+      let first = true;
+      const { calls, user } = renderCriteria(
+        { requireQuizPass: true },
+        {
+          'course.setCertificateCriteria': () => {
+            if (!first) return {};
+            first = false;
+            return new Promise((resolve) => {
+              finishFirst = () => resolve({});
+            });
+          },
+        },
+      );
+
+      await user.clear(percent());
+      await user.type(percent(), '0');
+      await user.click(checkbox());
+      await user.click(uploadBox());
+      await user.click(checkbox());
+      finishFirst();
+
+      await waitFor(() => expect(calls).toHaveLength(2));
+      expect(calls[0].input).toEqual({
+        courseId: COURSE_ID,
+        requireQuizPass: false,
+      });
+      expect(calls[1].input).toEqual({
+        courseId: COURSE_ID,
+        requireQuizPass: true,
+      });
+      expect(
+        screen.getByText('Enter a whole number from 1 to 100.'),
+      ).toBeInTheDocument();
+    });
+
     it('is disabled while certificates are off', () => {
       renderCriteria({ certificatesEnabled: false, minUploadScorePercent: 60 });
 

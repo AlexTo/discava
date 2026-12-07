@@ -109,6 +109,8 @@ export function CourseCertificateCriteria({
     const value = uploadChecked ? null : parsePercent(percentValue);
     if (!uploadChecked && value === undefined) {
       setPercentError('Enter a whole number from 1 to 100.');
+      // Nothing was saved, so nothing else will run what is queued behind it.
+      await runQueued();
       return;
     }
     await saveUpload(value ?? null);
