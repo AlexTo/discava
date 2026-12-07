@@ -4,10 +4,13 @@
  */
 import { createRouter } from '@tanstack/react-router';
 import { NotFoundPage } from './components/not-found-page';
+import { parseSearch, stringifySearch } from './lib/search-text';
 import { routeTree } from './routeTree.gen';
 
 export const router = createRouter({
   routeTree,
+  parseSearch,
+  stringifySearch,
   defaultNotFoundComponent: NotFoundPage,
   context: { runtimeConfig: undefined, auth: undefined },
 });

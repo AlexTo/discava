@@ -30,6 +30,7 @@ import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { ReactElement } from 'react';
 import { AuthContext, type AuthContextProps } from 'react-oidc-context';
 import { CoreApiTRPCContext } from '../api';
+import { parseSearch, stringifySearch } from '../lib/search-text';
 
 const API_URL = 'http://core-api.test/';
 // Where public media (course images) is served from in tests.
@@ -108,6 +109,8 @@ export const renderWithCoreApi = (
   });
   const authContext = { ...authState(signedIn), ...auth };
   const router = createRouter({
+    parseSearch,
+    stringifySearch,
     routeTree: routeTree ?? createRootRoute({ component: () => ui }),
     history: createMemoryHistory({ initialEntries: [path] }),
     // As main.tsx provides.
