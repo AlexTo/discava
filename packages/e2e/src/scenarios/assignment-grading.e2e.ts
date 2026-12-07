@@ -201,6 +201,41 @@ test('an instructor reviews, returns and amends submitted work', async ({
   await studentContext.close();
 });
 
+// A submitted file that isn't a valid PDF (#1682) must not take down the
+// review page: the preview says so and the rest of the page still works.
+test('a submitted file that is not a valid PDF still leaves the review page usable', async ({
+  page,
+}) => {
+  const ASSIGNMENT = 'Broken';
+  const ivy = newUser('Ivy', ['instructor']);
+  const instructor = await apiUserFor(ivy);
+  const student = await apiUser('Bea', ['student']);
+  const ref = await createUploadAssignmentCourse(instructor, {
+    courseTitle: uniqueName('E2E corrupt pdf course'),
+    assignmentTitle: ASSIGNMENT,
+  });
+  await student.core.course.enrol.mutate({ courseId: ref.courseId });
+  await student.core.assignment.submit.mutate(
+    await uploadSubmissionFile(
+      student,
+      ref,
+      'broken.pdf',
+      Buffer.from('%PDF-1.4 this is not a pdf'),
+    ),
+  );
+
+  await page.goto(`${PORTALS.instructor}/my-courses`);
+  await signIn(page, ivy);
+  await openSubmissions(page, ref, ASSIGNMENT);
+  await openSubmissionReview(page, 'Bea');
+  await expect(page.getByText("This file can't be previewed")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+  await expect(page.getByLabel('Points')).toBeVisible();
+  await screenshot(page, 'corrupt pdf falls back to the download');
+});
+
 // The instructors are told of new work once per assignment per day (#102),
 // and the list leads with the work that has waited longest.
 test('instructors get one notice a day for an assignment, and its link opens the list', async ({
