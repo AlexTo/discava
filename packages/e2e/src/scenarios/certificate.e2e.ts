@@ -89,7 +89,15 @@ test('a student completes a course, downloads their certificate and shares it', 
       .getByRole('button', { name: 'Copy link' })
       .click();
     await expect(student.getByText('Link copied')).toBeVisible();
-    await screenshot(student, 'certificate-link-copied');
+    // The message clears after 5 s; copying again must show it again.
+    await expect(student.getByText('Link copied')).toBeHidden({
+      timeout: 10_000,
+    });
+    await certificateControl(student)
+      .getByRole('button', { name: 'Copy link' })
+      .click();
+    await expect(student.getByText('Link copied')).toBeVisible();
+    await screenshot(student, 'certificate-link-copied-again');
     link = await student.evaluate(() => navigator.clipboard.readText());
     expect(link).toBe(`${PORTALS.student}/certificates/${certificateId}`);
   });
