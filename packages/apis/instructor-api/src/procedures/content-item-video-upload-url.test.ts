@@ -264,6 +264,21 @@ describe('createContentItemVideoUploadUrl', () => {
     expect(getSignedUrl).not.toHaveBeenCalled();
   });
 
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])(
+    'throws BAD_REQUEST for an Object.prototype member (%s) as the extension',
+    async (extension) => {
+      await expect(
+        callAs().createContentItemVideoUploadUrl({
+          courseId: COURSE_ID,
+          moduleId: MODULE_ID,
+          lessonId: LESSON_ID,
+          fileName: `intro.${extension}`,
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      expect(getSignedUrl).not.toHaveBeenCalled();
+    },
+  );
+
   it('returns a presigned upload URL scoped to the lesson', async () => {
     const result = await callAs().createContentItemVideoUploadUrl({
       courseId: COURSE_ID,

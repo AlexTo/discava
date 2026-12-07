@@ -233,6 +233,19 @@ describe('createUploadUrl', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     expect(getSignedUrl).not.toHaveBeenCalled();
   });
+
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])(
+    'refuses an Object.prototype member (%s) as the extension',
+    async (extension) => {
+      await expect(
+        call().createUploadUrl({
+          courseId: COURSE,
+          fileName: `a.${extension}`,
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      expect(getSignedUrl).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('create', () => {
