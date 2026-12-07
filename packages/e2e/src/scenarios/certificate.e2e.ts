@@ -97,7 +97,9 @@ test('a student completes a course, downloads their certificate and shares it', 
       .getByRole('button', { name: 'Copy link' })
       .click();
     await expect(student.getByText('Link copied')).toBeVisible();
-    await screenshot(student, 'certificate-link-copied-again');
+    await screenshot(student, 'certificate-link-copied-again', {
+      fullPage: true,
+    });
     link = await student.evaluate(() => navigator.clipboard.readText());
     expect(link).toBe(`${PORTALS.student}/certificates/${certificateId}`);
   });
