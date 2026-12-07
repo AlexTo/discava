@@ -31,7 +31,7 @@ import {
   ViewVideoQuestionsInputSchema,
   ViewVideoQuestionsOutputSchema,
 } from '../schema/index.js';
-import { getEnrolment, requireEnrolment } from './enrolment.js';
+import { getEnrolment } from './enrolment.js';
 
 // An answer whose transaction lost a race (another tab's answer, an
 // instructor's save, a completion) is re-read and judged again this many
@@ -39,13 +39,13 @@ import { getEnrolment, requireEnrolment } from './enrolment.js';
 const MAX_ANSWER_TRIES = 3;
 
 // Reads what a video's questions procedures need and applies the access rule
-// of contentItem.videoUrl: an enrolment that isn't dropped, and a video that
-// is shown (with its lesson and module) and playable.
+// of contentItem.videoUrl: an enrolment that isn't dropped (or an
+// administrator reviewing the course), and a video that is shown (with its
+// lesson and module) and playable.
 const loadVideo = async (
   coreTable: CoreTable,
   ref: IContentItemRef,
   user: { sub: string; groups: string[] },
-  mode: 'read' | 'write' = 'write',
 ) => {
   const userId = user.sub;
   const { courseId, moduleId, lessonId, contentItemId } = ref;
@@ -75,11 +75,7 @@ const loadVideo = async (
   if (!course) {
     throw new TRPCError({ code: 'NOT_FOUND' });
   }
-  // Only 'read' accepts an administrator reviewing the course.
-  const viewer =
-    mode === 'read'
-      ? requireLearnerOrReviewer(course, enrolment, user)
-      : (requireEnrolment(course, enrolment), 'learner' as const);
+  const viewer = requireLearnerOrReviewer(course, enrolment, user);
   if (
     !module ||
     !lesson ||
@@ -145,7 +141,7 @@ export const viewVideoQuestions = courseProcedure
   .output(ViewVideoQuestionsOutputSchema)
   .query(async ({ ctx, input }): Promise<IViewVideoQuestionsOutput> => {
     const { course, viewer, sheet, questions, answerKey, quizVersion } =
-      await loadVideo(ctx.coreTable, input, ctx.user, 'read');
+      await loadVideo(ctx.coreTable, input, ctx.user);
     // A reviewer sees the questions in every reviewable state, as a learner
     // sees them before answering.
     if (
@@ -181,6 +177,8 @@ export const viewVideoQuestions = courseProcedure
 // Records the caller's one answer to a question, graded on the server. It
 // writes the learner's answer sheet (and counts them on the video the first
 // time) and nothing else: no completion, progress, quiz or certificate.
+// An administrator reviewing the course gets the same grading and key but
+// nothing is written (`recorded: false`), so they can try the question.
 export const answerVideoQuestion = courseProcedure
   .input(AnswerVideoQuestionInputSchema)
   .output(AnswerVideoQuestionOutputSchema)
@@ -192,6 +190,7 @@ export const answerVideoQuestion = courseProcedure
     for (let tries = 0; tries < MAX_ANSWER_TRIES; tries++) {
       const {
         course,
+        viewer,
         enrolment,
         sheet,
         completion,
@@ -199,7 +198,9 @@ export const answerVideoQuestion = courseProcedure
         answerKey,
         quizVersion,
       } = await loadVideo(coreTable, input, ctx.user);
-      if (course.status !== 'published') {
+      // A reviewer sees the questions in every reviewable state, so they can
+      // try them in every one.
+      if (viewer !== 'reviewer' && course.status !== 'published') {
         throw new TRPCError({
           code: 'PRECONDITION_FAILED',
           message: 'This course is archived, so its questions are closed',
@@ -253,9 +254,20 @@ export const answerVideoQuestion = courseProcedure
           correctOptionIds: [],
         },
       );
+      const correct = isCorrect(optionIds, correctOptionIds);
+      if (viewer === 'reviewer') {
+        return {
+          optionIds,
+          correct,
+          answeredAt: new Date().toISOString(),
+          correctOptionIds,
+          ...(explanation && { explanation }),
+          recorded: false,
+        };
+      }
       const entry: VideoAnswerEntry = {
         optionIds,
-        correct: isCorrect(optionIds, correctOptionIds),
+        correct,
         answeredAt: studentActivityAt(enrolment),
         quizVersion,
       };

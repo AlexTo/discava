@@ -61,6 +61,62 @@ const answer = (
 
 beforeEach(installDefaults);
 
+describe('videoQuestion.answer as a reviewer', () => {
+  const asAdmin = () =>
+    callerFor(router, { sub: 'admin-1', groups: ['admin'] });
+  const reviewAnswer = (optionIds: string[]) =>
+    asAdmin().answer({
+      ...ref,
+      questionId: 'q1',
+      optionIds,
+      contentHash: 'hash-q1',
+    });
+
+  beforeEach(() => {
+    db.enrolment = null;
+    db.course = {
+      courseId: 'course-1',
+      title: 'AWS',
+      status: 'draft',
+      submittedForReviewAt: '2026-11-20T00:00:00.000Z',
+    };
+  });
+
+  it('grades the answer with the key and records nothing', async () => {
+    await expect(reviewAnswer(['b'])).resolves.toMatchObject({
+      optionIds: ['b'],
+      correct: true,
+      correctOptionIds: ['b'],
+      recorded: false,
+    });
+    await expect(reviewAnswer(['a'])).resolves.toMatchObject({
+      correct: false,
+      correctOptionIds: ['b'],
+      recorded: false,
+    });
+    expect(transactions).toHaveLength(0);
+    expect(transactionGo).not.toHaveBeenCalled();
+  });
+
+  it('still rejects an option the question does not have', async () => {
+    await expect(reviewAnswer(['zzz'])).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it('is NOT_FOUND for a draft that was never submitted', async () => {
+    db.course = { courseId: 'course-1', title: 'AWS', status: 'draft' };
+    await expect(reviewAnswer(['b'])).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('is FORBIDDEN for a user who is not an administrator', async () => {
+    db.course = { courseId: 'course-1', title: 'AWS', status: 'published' };
+    await expect(answer(['b'])).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+
 describe('videoQuestion.answer access', () => {
   it('rejects unauthenticated callers', async () => {
     await expect(
