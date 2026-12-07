@@ -10,10 +10,6 @@ import {
 import { BrandContextProvider } from '@discava/common-web-utils/brand';
 import { RuntimeConfigContext } from '@discava/common-web-utils/runtime-config';
 import {
-  parseSearch,
-  stringifySearch,
-} from '@discava/common-web-utils/search-text';
-import {
   type ApiCall,
   fakeTrpcFetch,
   type Handler,
@@ -34,6 +30,7 @@ import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { ReactElement } from 'react';
 import { AuthContext, type AuthContextProps } from 'react-oidc-context';
 import { CoreApiTRPCContext } from '../api';
+import { parseSearch, stringifySearch } from '../lib/search-text';
 
 const API_URL = 'http://core-api.test/';
 // Where public media (course images) is served from in tests.

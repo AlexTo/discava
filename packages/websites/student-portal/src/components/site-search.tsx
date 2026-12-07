@@ -4,13 +4,13 @@
  */
 
 import { Input } from '@discava/common-shadcn/components/ui/input';
-import { searchText } from '@discava/common-web-utils/search-text';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useCoreApi } from '../api';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
+import { searchText } from '../lib/search-text';
 import {
   SiteSearchSuggestions,
   suggestionOptionId,

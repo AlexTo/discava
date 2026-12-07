@@ -4,7 +4,6 @@
  */
 
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
-import { searchText } from '@discava/common-web-utils/search-text';
 import { textPrefix } from '@discava/common-web-utils/text-prefix';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
@@ -17,6 +16,7 @@ import {
   hasCatalogueFilters,
   parseCatalogueFilters,
 } from '../../lib/catalogue-filters';
+import { searchText } from '../../lib/search-text';
 
 // A long query is cut so the title stays readable.
 const shortQuery = (query: string) =>

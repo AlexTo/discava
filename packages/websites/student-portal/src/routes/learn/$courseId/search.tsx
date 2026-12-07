@@ -2,10 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-
-import { searchText } from '@discava/common-web-utils/search-text';
 import { createFileRoute } from '@tanstack/react-router';
 import { requireSignIn } from '../../../lib/require-sign-in';
+import { searchText } from '../../../lib/search-text';
 import { CoursePlayerLayout } from './-components/course-player';
 import { TranscriptSearchResults } from './-components/transcript-search-results';
 

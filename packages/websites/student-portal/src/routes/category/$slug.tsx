@@ -9,7 +9,6 @@ import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Spinner } from '@discava/common-shadcn/components/ui/spinner';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
-import { searchText } from '@discava/common-web-utils/search-text';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
@@ -23,6 +22,7 @@ import {
   catalogueFiltersToSearch,
   parseCatalogueFilters,
 } from '../../lib/catalogue-filters';
+import { searchText } from '../../lib/search-text';
 
 // The category is the address, so it is never a filter here.
 const parseFilters = (search: Record<string, unknown>): CatalogueFilters => ({
