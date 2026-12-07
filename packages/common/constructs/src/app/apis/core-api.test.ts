@@ -420,3 +420,19 @@ describe('CoreApi per-IP rate limit', () => {
     }
   });
 });
+
+describe('CoreApi gateway responses', () => {
+  it('lets the portal read the 4xx and 5xx API Gateway answers itself', () => {
+    const template = synth();
+    for (const type of ['DEFAULT_4XX', 'DEFAULT_5XX']) {
+      template.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
+        ResponseType: type,
+        ResponseParameters: {
+          'gatewayresponse.header.Access-Control-Allow-Origin':
+            "'https://portal.example.com'",
+          'gatewayresponse.header.Access-Control-Allow-Credentials': "'true'",
+        },
+      });
+    }
+  });
+});

@@ -316,6 +316,8 @@ export class InstructorApi<
     );
 
     this.allowedOrigins = allowedOrigins;
+    // The first origin is the API's own portal; see allowGatewayResponsesFrom.
+    this.allowGatewayResponsesFrom(allowedOrigins[0]);
 
     Object.values(this.integrations).forEach((integration) => {
       if ('handler' in integration && integration.handler instanceof Function) {
