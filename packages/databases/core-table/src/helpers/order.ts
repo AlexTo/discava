@@ -62,6 +62,7 @@ export interface OrderRecord {
   refundReason?: OrderRefundReason;
   refundRequestedAt?: string;
   refundFailedAt?: string;
+  refundCorrectedAt?: string;
 }
 
 /** The coupon snapshot an order carries: all four fields, or none. */
@@ -595,12 +596,17 @@ export const refundOrder = async ({
     const order = await get(coreTable, named.orderId);
     if (!order) throw new NotFoundError();
     if (order.status !== 'paid') return;
-    // A notice created before the refund failed is an old one, delivered again
-    // or late: the refund it reports was taken back.
+    // A notice created before the refund failed (`refundFailedAt`, or
+    // `refundCorrectedAt` for an operator's refund) is an old one, delivered
+    // again or late: the refund it reports was taken back.
+    const takenBackAt = [order.refundFailedAt, order.refundCorrectedAt]
+      .filter((time): time is string => time !== undefined)
+      .sort()
+      .at(-1);
     if (
       eventAt !== undefined &&
-      order.refundFailedAt !== undefined &&
-      eventAt <= order.refundFailedAt
+      takenBackAt !== undefined &&
+      eventAt <= takenBackAt
     ) {
       return;
     }

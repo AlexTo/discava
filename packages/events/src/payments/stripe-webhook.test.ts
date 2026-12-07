@@ -46,7 +46,11 @@ vi.mock('@discava/core-table', () => ({
     const current = state.orders.get(order.orderId);
     if (!current) throw new Error('Not found');
     if (current.status !== 'paid') return;
-    if (current.refundFailedAt && eventAt <= current.refundFailedAt) return;
+    const takenBackAt = [current.refundFailedAt, current.refundCorrectedAt]
+      .filter(Boolean)
+      .sort()
+      .at(-1);
+    if (takenBackAt && eventAt <= takenBackAt) return;
     if (refundedTotal >= current.amount) {
       Object.assign(current, {
         status: 'refunded',
@@ -512,6 +516,19 @@ describe('charge.refunded', () => {
     Object.assign(state.orders.get('o1'), {
       refundRequestedAt: '2026-11-19T08:00:00.000Z',
       refundFailedAt: '2026-11-19T09:00:00.000Z',
+    });
+    const body = JSON.parse(refundedEvent(4900));
+    body.created = Date.parse('2026-11-19T08:30:00.000Z') / 1000;
+    await send(JSON.stringify(body));
+    expect(state.orders.get('o1')?.status).toBe('paid');
+    expect(state.enrolment?.status).not.toBe('dropped');
+    expect(state.notifications.size).toBe(0);
+  });
+
+  it('does not refund again from a notice created before an operator refund failed', async () => {
+    Object.assign(state.orders.get('o1'), {
+      refundRequestedAt: undefined,
+      refundCorrectedAt: '2026-11-19T09:00:00.000Z',
     });
     const body = JSON.parse(refundedEvent(4900));
     body.created = Date.parse('2026-11-19T08:30:00.000Z') / 1000;
