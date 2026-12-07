@@ -5,13 +5,19 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
 import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@discava/common-shadcn/components/ui/alert';
+import { Button } from '@discava/common-shadcn/components/ui/button';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useAdminApi } from '../../api';
-import { BrandingForm } from './-components/branding-form';
+import { BrandingForm, type SavedBrand } from './-components/branding-form';
 
 // The platform's logo and icon (and, as they arrive, name, share image and
 // colour), seen by every visitor of every portal and public page.
@@ -25,13 +31,33 @@ function BrandingSettings() {
   const query = useQuery(trpc.branding.get.queryOptions());
   // Outside the form, which starts again from the saved brand after a save.
   const [justSaved, setJustSaved] = useState(false);
-  // Counts reloads, so Reload starts the form again even at the same revision.
-  const [reloads, setReloads] = useState(0);
+  // What the form started from. A background refetch that brings a revision
+  // the form did not cause leaves it alone, so typed edits survive; only the
+  // form's own save or an explicit Reload moves it.
+  const [baseline, setBaseline] = useState<SavedBrand | null>(null);
+  // Counts restarts, so Reload starts the form again even at the same revision.
+  const [restarts, setRestarts] = useState(0);
+  if (baseline === null && query.data) {
+    setBaseline(query.data);
+  }
+  const saved = baseline;
+  const changedElsewhere =
+    query.data !== undefined &&
+    saved !== null &&
+    query.data.revision > saved.revision;
+  const { refetch } = query;
   const onReload = useCallback(async () => {
-    await query.refetch();
-    setReloads((count) => count + 1);
-  }, [query.refetch]);
-  const onSaved = useCallback(() => setJustSaved(true), []);
+    const result = await refetch();
+    if (result.data) {
+      setBaseline(result.data);
+      setRestarts((count) => count + 1);
+    }
+  }, [refetch]);
+  const onSaved = useCallback((result: SavedBrand) => {
+    setBaseline(result);
+    setRestarts((count) => count + 1);
+    setJustSaved(true);
+  }, []);
   const onEdited = useCallback(() => setJustSaved(false), []);
 
   return (
@@ -53,19 +79,54 @@ function BrandingSettings() {
           {apiErrorMessage(query.error)}
         </ErrorAlert>
       )}
-      {query.data && (
+      {changedElsewhere && (
+        // Not a live region of its own: the StatusMessage below announces it,
+        // since a region inserted with its text is often not read out.
+        <Alert role="group" aria-labelledby="branding-elsewhere-title">
+          <AlertTitle id="branding-elsewhere-title">
+            The branding was changed elsewhere
+          </AlertTitle>
+          <AlertDescription>
+            Your edits stay here until you reload.
+          </AlertDescription>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="col-start-2 mt-3 justify-self-start"
+            onClick={() => {
+              void onReload().then(() => {
+                // The notice and the button go with the reload.
+                const heading = document.querySelector<HTMLElement>('h1');
+                if (heading) {
+                  heading.tabIndex = -1;
+                  heading.focus();
+                }
+              });
+            }}
+          >
+            Reload
+          </Button>
+        </Alert>
+      )}
+      {saved && (
         <BrandingForm
-          // A new revision (a save, or a reload after a conflict) starts the
-          // form again from what is saved. A background refetch with the same
-          // revision keeps what was typed.
-          key={`${query.data.revision}-${reloads}`}
-          saved={query.data}
+          key={`${saved.revision}-${restarts}`}
+          saved={saved}
           onReload={onReload}
           onSaved={onSaved}
           onEdited={onEdited}
           focusSave={justSaved}
         />
       )}
+      <StatusMessage
+        message={
+          changedElsewhere
+            ? 'The branding was changed elsewhere. Your edits stay here until you reload.'
+            : ''
+        }
+        visuallyHidden
+      />
       <StatusMessage
         message={
           justSaved ? 'Branding saved. Visitors see it within 5 minutes.' : ''
