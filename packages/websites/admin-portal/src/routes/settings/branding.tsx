@@ -5,6 +5,12 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
 import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@discava/common-shadcn/components/ui/alert';
+import { Button } from '@discava/common-shadcn/components/ui/button';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
@@ -74,13 +80,34 @@ function BrandingSettings() {
         </ErrorAlert>
       )}
       {changedElsewhere && (
-        <ErrorAlert
-          header="The branding was changed elsewhere"
-          onRetry={onReload}
-          retryLabel="Reload"
-        >
-          Your edits stay here until you reload.
-        </ErrorAlert>
+        // Not a live region of its own: the StatusMessage below announces it,
+        // since a region inserted with its text is often not read out.
+        <Alert role="group" aria-labelledby="branding-elsewhere-title">
+          <AlertTitle id="branding-elsewhere-title">
+            The branding was changed elsewhere
+          </AlertTitle>
+          <AlertDescription>
+            Your edits stay here until you reload.
+          </AlertDescription>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="col-start-2 mt-3 justify-self-start"
+            onClick={() => {
+              void onReload().then(() => {
+                // The notice and the button go with the reload.
+                const heading = document.querySelector<HTMLElement>('h1');
+                if (heading) {
+                  heading.tabIndex = -1;
+                  heading.focus();
+                }
+              });
+            }}
+          >
+            Reload
+          </Button>
+        </Alert>
       )}
       {saved && (
         <BrandingForm
@@ -92,6 +119,14 @@ function BrandingSettings() {
           focusSave={justSaved}
         />
       )}
+      <StatusMessage
+        message={
+          changedElsewhere
+            ? 'The branding was changed elsewhere. Your edits stay here until you reload.'
+            : ''
+        }
+        visuallyHidden
+      />
       <StatusMessage
         message={
           justSaved ? 'Branding saved. Visitors see it within 5 minutes.' : ''

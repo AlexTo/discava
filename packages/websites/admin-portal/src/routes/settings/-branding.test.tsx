@@ -534,6 +534,12 @@ describe('the Branding page', () => {
     expect(
       await screen.findByText('The branding was changed elsewhere'),
     ).toBeInTheDocument();
+    // Announced by a live region that was already mounted, not by the notice.
+    expect(
+      await screen.findByText(
+        'The branding was changed elsewhere. Your edits stay here until you reload.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('Unsaved sweep name');
 
     // Reload starts again from what is saved.
