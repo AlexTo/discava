@@ -23,16 +23,27 @@ const DECISIONS = new Set([
 ]);
 
 // The review part of a course's view: its state, whether this stage requires
-// review, and the newest decision on it with who made it.
-const reviewSummary = async (
+// review, and the newest decision on it with who made it. A decision the
+// instructor has since resubmitted past no longer applies, so only decisions
+// after the latest `submitted` event count.
+export const reviewSummary = async (
   coreTable: CoreTable,
   course: Parameters<typeof courseReviewState>[0] & { courseId: string },
 ): Promise<ICourseReviewSummary> => {
   const { data: events } = await coreTable.entities.courseReviewEvent.query
     .primary({ courseId: course.courseId })
     .go({ pages: 'all' });
+  const lastSubmittedAt = events
+    .filter(({ type }) => type === 'submitted')
+    .map(({ occurredAt }) => occurredAt)
+    .sort()
+    .at(-1);
   const [latest] = events
-    .filter(({ type }) => DECISIONS.has(type))
+    .filter(
+      ({ type, occurredAt }) =>
+        DECISIONS.has(type) &&
+        (lastSubmittedAt === undefined || occurredAt > lastSubmittedAt),
+    )
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
   return {
     state: courseReviewState(course),
