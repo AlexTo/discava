@@ -37,7 +37,15 @@ function BrandingSettings() {
   const [baseline, setBaseline] = useState<SavedBrand | null>(null);
   // Counts restarts, so Reload starts the form again even at the same revision.
   const [restarts, setRestarts] = useState(0);
-  if (baseline === null && query.data) {
+  // Whether the form holds edits (or an upload) the admin has not saved.
+  const [unsaved, setUnsaved] = useState(false);
+  // The first data seen may be a stale cached revision (the admin shell keeps
+  // `branding.get` warm), and a newer one follows from the mount refetch. With
+  // nothing typed the form moves to it; with edits it stays, and says so.
+  if (
+    query.data &&
+    (baseline === null || (!unsaved && query.data.revision > baseline.revision))
+  ) {
     setBaseline(query.data);
   }
   const saved = baseline;
@@ -111,11 +119,12 @@ function BrandingSettings() {
       )}
       {saved && (
         <BrandingForm
-          key={`${saved.revision}-${restarts}`}
+          key={restarts}
           saved={saved}
           onReload={onReload}
           onSaved={onSaved}
           onEdited={onEdited}
+          onUnsavedChange={setUnsaved}
           focusSave={justSaved}
         />
       )}
