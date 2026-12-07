@@ -18,6 +18,14 @@ descent and how it finds a minimum.
 `;
 
 describe('parseWebVtt', () => {
+  it('skips a cue whose time is not finite', () => {
+    const huge = `1${'0'.repeat(400)}:00:00.000`;
+    const cues = parseWebVtt(
+      `WEBVTT\n\n00:01.000 --> 00:02.000\nok\n\n${huge} --> ${huge}\nbad\n`,
+    );
+    expect(cues.map((cue) => cue.text)).toEqual(['ok']);
+  });
+
   it('parses the sample file', () => {
     expect(parseWebVtt(SAMPLE)).toEqual([
       { start: 1, end: 4, text: 'Welcome to the lesson on gradient' },

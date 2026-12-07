@@ -455,6 +455,11 @@ describe('attachCaption', () => {
   it.each([
     ['no header', 'hello\n00:00.000 --> 00:02.000\nx'],
     ['no cue', 'WEBVTT\n\nNOTE nothing here\n'],
+    [
+      'a huge cue time',
+      `WEBVTT\n\n00:00.000 --> 00:01.000\nok\n\n1${'0'.repeat(40)}:00:00.000 --> 1${'0'.repeat(40)}:00:01.000\nbad\n`,
+    ],
+    ['a cue ending before it starts', 'WEBVTT\n\n00:05.000 --> 00:01.000\nx'],
   ])('refuses invalid WebVTT (%s) and deletes the upload', async (_n, text) => {
     const bytes = new TextEncoder().encode(text);
     headLessonFileUpload.mockResolvedValue({ contentLength: bytes.length });

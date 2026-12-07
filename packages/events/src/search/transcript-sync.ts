@@ -45,14 +45,48 @@ export interface TranscriptSyncResult {
   removed: number;
 }
 
+interface BulkItemResult {
+  index?: BulkItemOutcome;
+  delete?: BulkItemOutcome;
+}
+interface BulkItemOutcome {
+  _id?: string;
+  status?: number;
+  error?: unknown;
+}
+
+const outcomeOf = (result: BulkItemResult) => result.index ?? result.delete;
+
+// An index action OpenSearch rejected as a bad document: a 4xx other than 429.
+const isRefusedDocument = (result: BulkItemResult) =>
+  !!result.index &&
+  (result.index.status as number) >= 400 &&
+  (result.index.status as number) < 500 &&
+  result.index.status !== 429;
+
+// Throws on a failed action a retry could fix (throttling, a server error, a
+// failed delete). An index action OpenSearch refuses as a bad document is
+// logged and skipped: retrying it never succeeds, and throwing would fail the
+// item's other documents and the rest of the batch.
 const assertNoBulkErrors = (response: {
   errors: boolean;
   items: unknown[];
 }) => {
-  if (response.errors) {
+  if (!response.errors) {
+    return;
+  }
+  const failed = (response.items as BulkItemResult[]).filter(
+    (result) => (outcomeOf(result)?.status ?? 500) >= 300,
+  );
+  if (!failed.every(isRefusedDocument)) {
     throw new Error(
       `_bulk reported failures: ${JSON.stringify(response.items)}`,
     );
+  }
+  for (const result of failed) {
+    logger.error('OpenSearch refused a transcript document; skipping it', {
+      ...result.index,
+    });
   }
 };
 
