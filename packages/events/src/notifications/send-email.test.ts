@@ -123,6 +123,17 @@ describe('sendNotificationEmail', () => {
     );
   });
 
+  it('offers no unsubscribe link or headers for a required type', async () => {
+    n = t.add(
+      fakeNotification({ id: '2123456789abcdef', type: 'order.refunded' }),
+    );
+    expect(await run()).toBe('sent');
+    const message = send.mock.calls[0][0];
+    expect(message.headers).toEqual({});
+    expect(message.text).not.toContain('Stop these emails');
+    expect(message.text).not.toContain('/unsubscribe');
+  });
+
   describe('the certificate reminder, which follows certificate.issued', () => {
     const reminder = () =>
       t.add(

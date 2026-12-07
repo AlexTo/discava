@@ -120,12 +120,24 @@ vi.mock('@discava/core-table', () => ({
     state.notifications.set(key, input);
     return 'created';
   }),
-  refundUndeliverable: vi.fn(async (_: unknown, order: any, reason: string) => {
-    const current = state.orders.get(order.orderId);
-    if (current.status !== 'pending') return false;
-    Object.assign(current, { status: 'refunded', refundReason: reason });
-    return true;
-  }),
+  refundUndeliverable: vi.fn(
+    async (
+      _: unknown,
+      order: any,
+      reason: string,
+      __: string,
+      paymentIntentId?: string,
+    ) => {
+      const current = state.orders.get(order.orderId);
+      if (current.status !== 'pending') return false;
+      Object.assign(current, {
+        status: 'refunded',
+        refundReason: reason,
+        ...(paymentIntentId ? { paymentIntentId } : {}),
+      });
+      return true;
+    },
+  ),
 }));
 
 vi.mock(
@@ -270,6 +282,7 @@ describe('checkout.session.completed', () => {
       expect(state.orders.get('o1')).toMatchObject({
         status: 'refunded',
         refundReason: reason,
+        paymentIntentId: 'pi_1',
       });
       expect(state.enrolments).toEqual([]);
     },
@@ -326,6 +339,7 @@ describe('checkout.session.completed', () => {
     expect(state.orders.get('o1')).toMatchObject({
       status: 'refunded',
       refundReason: 'mismatch',
+      paymentIntentId: 'pi_1',
     });
     expect(state.settleCalls).toBe(0);
     expect(state.enrolments).toEqual([]);

@@ -26,6 +26,7 @@ import { CircleCheck, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useCoreApi } from '../../../../api';
+import { removeCoursePlayerQueries } from '../../../../hooks/use-course-player';
 import { type AppliedCoupon, CouponField } from './coupon-field';
 import { useCheckoutReturn } from './use-checkout-return';
 
@@ -164,6 +165,13 @@ export function EnrolmentActions({
   );
 
   const enrolment = enrolmentQuery.data;
+  // Once the enrolment has ended, by leaving or by a refund, the course's
+  // player data is no longer the student's to see, so going back to the
+  // course asks for it again instead of showing the cached copy.
+  const dropped = enrolment?.status === 'dropped';
+  useEffect(() => {
+    if (dropped) removeCoursePlayerQueries(queryClient, trpc, courseId);
+  }, [dropped, queryClient, trpc, courseId]);
   const enrolled =
     enrolment?.status === 'active' || enrolment?.status === 'completed';
   const onEnrolledAfterCheckout = useCallback(
