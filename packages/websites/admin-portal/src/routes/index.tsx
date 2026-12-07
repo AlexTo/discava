@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from '@discava/common-shadcn/components/ui/card';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
+import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useAdminApi } from '../api';
@@ -120,7 +121,7 @@ function AdminHome() {
               header="Couldn't load the review queue"
               onRetry={() => queue.refetch()}
             >
-              Check your connection and try again.
+              {apiErrorMessage(queue.error)}
             </ErrorAlert>
           ) : (
             <Button asChild variant="outline">
