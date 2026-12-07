@@ -22,10 +22,11 @@ const shortQuery = (query: string) =>
   query.length > 60 ? `${query.slice(0, 60)}…` : query;
 
 export const Route = createFileRoute('/search/')({
-  validateSearch: (search: Record<string, unknown>) => ({
-    ...(searchText(search.query) !== undefined && {
-      query: searchText(search.query),
-    }),
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): ReturnType<typeof catalogueFiltersToSearch> & { query?: string } => ({
+    // Always set, so a value that is not text replaces the router's raw one.
+    query: searchText(search.query),
     ...catalogueFiltersToSearch(parseCatalogueFilters(search)),
   }),
   component: RouteComponent,

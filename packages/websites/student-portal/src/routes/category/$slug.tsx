@@ -31,8 +31,11 @@ const parseFilters = (search: Record<string, unknown>): CatalogueFilters => ({
 });
 
 export const Route = createFileRoute('/category/$slug')({
-  validateSearch: (search: Record<string, unknown>) => ({
-    ...(searchText(search.query) && { query: searchText(search.query) }),
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): ReturnType<typeof catalogueFiltersToSearch> & { query?: string } => ({
+    // Always set, so a value that is not text replaces the router's raw one.
+    query: searchText(search.query) || undefined,
     ...catalogueFiltersToSearch(parseFilters(search)),
   }),
   component: RouteComponent,

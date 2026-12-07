@@ -12,10 +12,9 @@ import { TranscriptSearchResults } from './-components/transcript-search-results
 // student.
 export const Route = createFileRoute('/learn/$courseId/search')({
   beforeLoad: requireSignIn,
-  validateSearch: (search: Record<string, unknown>): { q?: string } => {
-    const q = searchText(search.q);
-    return q !== undefined ? { q } : {};
-  },
+  validateSearch: (search: Record<string, unknown>): { q?: string } => ({
+    q: searchText(search.q),
+  }),
   component: RouteComponent,
 });
 
