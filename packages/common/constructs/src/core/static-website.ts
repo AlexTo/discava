@@ -54,6 +54,11 @@ import { RuntimeConfig } from './runtime-config.js';
 
 const DEFAULT_RUNTIME_CONFIG_FILENAME = 'runtime-config.json';
 
+// Where the build puts its content-hashed files, which are kept for a while
+// after the build that produced them is replaced.
+const ASSETS_PREFIX = 'assets/';
+const ASSETS_RETENTION = Duration.days(30);
+
 // Content-Security-Policy enforced on all responses. Restricts scripts and
 // framing to mitigate XSS and clickjacking, while allowing any HTTPS origin
 // for connect-src, media-src and img-src: the APIs, Cognito, the media
@@ -205,6 +210,14 @@ export class StaticWebsite extends Construct {
       objectOwnership: ObjectOwnership.BUCKET_OWNER_ENFORCED,
       publicReadAccess: false,
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
+      lifecycleRules: [
+        {
+          prefix: ASSETS_PREFIX,
+          expiration: ASSETS_RETENTION,
+          noncurrentVersionExpiration: ASSETS_RETENTION,
+          abortIncompleteMultipartUploadAfter: Duration.days(1),
+        },
+      ],
     });
     suppressRules(
       this.websiteBucket,
@@ -327,15 +340,30 @@ export class StaticWebsite extends Construct {
       );
     }
 
+    // The hashed build output is deployed without pruning, so a tab loaded
+    // before a deploy can still fetch the lazy chunks of its own build. The
+    // bucket's lifecycle rule expires the old files.
+    const assetsDeployment = new BucketDeployment(this, 'AssetsDeployment', {
+      sources: [Source.asset(websiteFilePath)],
+      destinationBucket: this.websiteBucket,
+      exclude: ['*'],
+      include: [`${ASSETS_PREFIX}*`],
+      prune: false,
+      memoryLimit: 1024,
+    });
+
     this.bucketDeployment = new BucketDeployment(this, 'WebsiteDeployment', {
       sources: [Source.asset(websiteFilePath)],
       destinationBucket: this.websiteBucket,
       distribution: this.cloudFrontDistribution,
       // Exclude the runtime config from this deployment's sync so its default pruning
-      // never deletes the file managed separately by RuntimeConfigDeployment below.
-      exclude: [DEFAULT_RUNTIME_CONFIG_FILENAME],
+      // never deletes the file managed separately by RuntimeConfigDeployment below,
+      // and the assets so it never deletes the previous builds' ones.
+      exclude: [DEFAULT_RUNTIME_CONFIG_FILENAME, `${ASSETS_PREFIX}*`],
       memoryLimit: 1024,
     });
+    // index.html must only start pointing at new chunks once they exist.
+    this.bucketDeployment.node.addDependency(assetsDeployment);
 
     // Deploy runtime-config.json separately so it is never cached - clients
     // must always fetch the latest configuration.
