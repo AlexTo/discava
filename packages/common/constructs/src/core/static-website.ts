@@ -212,8 +212,10 @@ export class StaticWebsite extends Construct {
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
       lifecycleRules: [
         {
+          // No current-version expiry: a portal whose build doesn't change
+          // isn't re-uploaded, so its live bundle would expire and the portal
+          // would go blank. Old hashed files are small and stay.
           prefix: ASSETS_PREFIX,
-          expiration: ASSETS_RETENTION,
           noncurrentVersionExpiration: ASSETS_RETENTION,
           abortIncompleteMultipartUploadAfter: Duration.days(1),
         },
@@ -342,7 +344,7 @@ export class StaticWebsite extends Construct {
 
     // The hashed build output is deployed without pruning, so a tab loaded
     // before a deploy can still fetch the lazy chunks of its own build. The
-    // bucket's lifecycle rule expires the old files.
+    // bucket's lifecycle rule only expires superseded versions.
     const assetsDeployment = new BucketDeployment(this, 'AssetsDeployment', {
       sources: [Source.asset(websiteFilePath)],
       destinationBucket: this.websiteBucket,

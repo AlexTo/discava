@@ -45,13 +45,13 @@ describe('StaticWebsite', { timeout: 30_000 }, () => {
     ).toBe(true);
   });
 
-  it('expires old assets after a while', () => {
+  it('expires superseded asset versions, never the current files', () => {
     setup().hasResourceProperties('AWS::S3::Bucket', {
       LifecycleConfiguration: {
         Rules: Match.arrayWith([
           Match.objectLike({
             Prefix: 'assets/',
-            ExpirationInDays: 30,
+            ExpirationInDays: Match.absent(),
             NoncurrentVersionExpiration: { NoncurrentDays: 30 },
           }),
         ]),
