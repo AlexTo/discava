@@ -159,6 +159,18 @@ export function BrandingForm({
   const [confirmingReset, setConfirmingReset] = useState(false);
   // Counts presses of Save with nothing to save, so each one is announced.
   const [nothingToSave, setNothingToSave] = useState(0);
+  // The page hands over a different `saved` without restarting the form only
+  // while nothing is unsaved: take its values in place, so a field the admin
+  // is in keeps focus.
+  const [syncedFrom, setSyncedFrom] = useState(saved);
+  if (saved !== syncedFrom) {
+    setSyncedFrom(saved);
+    setForm(saved.brand);
+    setColourText(saved.brand.colour ?? '');
+    setPreviews({});
+    setServerError(undefined);
+    setNothingToSave(0);
+  }
   const nameField = useRef<HTMLInputElement>(null);
   const colourField = useRef<HTMLInputElement>(null);
   const resetFocus = useReturnFocus(confirmingReset);

@@ -119,7 +119,7 @@ function BrandingSettings() {
       )}
       {saved && (
         <BrandingForm
-          key={`${saved.revision}-${restarts}`}
+          key={restarts}
           saved={saved}
           onReload={onReload}
           onSaved={onSaved}

@@ -591,6 +591,35 @@ describe('the Branding page', () => {
     );
   });
 
+  it('keeps focus in a field the admin is in when a newer revision arrives and nothing was typed', async () => {
+    let revision = 1;
+    const { calls } = open({
+      'branding.get': () => ({
+        ...none,
+        brand: { ...none.brand, name: revision === 1 ? 'Discava' : 'Theirs' },
+        revision,
+      }),
+    });
+    const name = await screen.findByLabelText('Name');
+    name.focus();
+    expect(name).toHaveFocus();
+
+    revision = 2;
+    const before = calls.filter((c) => c.path === 'branding.get').length;
+    window.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === 'branding.get').length).toBe(
+        before + 1,
+      ),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).toHaveValue('Theirs'),
+    );
+    expect(screen.getByLabelText('Name')).toHaveFocus();
+    expect(screen.getByLabelText('Name')).toBe(name);
+  });
+
   it('shows the server’s message for an image beside that image', async () => {
     const { user } = open({
       'branding.save': () => {
