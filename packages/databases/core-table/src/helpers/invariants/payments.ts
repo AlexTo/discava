@@ -134,12 +134,16 @@ export const checkOrderShape = (snapshot: TableSnapshot): Violation[] => {
       problems.push('paid with refundFailedAt, but refundedAt is set');
     }
     // An automatic refund (`unavailable`, `duplicate`, `mismatch`) is never
-    // requested, so its failure has no request to follow.
-    const automaticRefund =
+    // requested, so its failure has no request to follow. Nor is an
+    // operator's, but it is moved back to `paid` when it fails, and only one
+    // that could not be (the student bought the course again) keeps a
+    // `refunded` order with `refundFailedAt`.
+    const unrequestedRefund =
       order.status === 'refunded' &&
       order.refundReason !== undefined &&
-      order.refundReason !== 'requested';
-    if (order.refundFailedAt !== undefined && !automaticRefund) {
+      (order.refundReason !== 'requested' ||
+        order.refundRequestedAt === undefined);
+    if (order.refundFailedAt !== undefined && !unrequestedRefund) {
       if (order.refundRequestedAt === undefined) {
         problems.push('refund failed, but no refund was requested');
       } else if (order.refundFailedAt < order.refundRequestedAt) {

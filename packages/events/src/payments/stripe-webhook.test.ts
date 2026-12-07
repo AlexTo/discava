@@ -46,7 +46,11 @@ vi.mock('@discava/core-table', () => ({
     const current = state.orders.get(order.orderId);
     if (!current) throw new Error('Not found');
     if (current.status !== 'paid') return;
-    if (current.refundFailedAt && eventAt <= current.refundFailedAt) return;
+    const takenBackAt = [current.refundFailedAt, current.refundCorrectedAt]
+      .filter(Boolean)
+      .sort()
+      .at(-1);
+    if (takenBackAt && eventAt <= takenBackAt) return;
     if (refundedTotal >= current.amount) {
       Object.assign(current, {
         status: 'refunded',
@@ -93,13 +97,18 @@ vi.mock('@discava/core-table', () => ({
       current.refundFailedAt = now;
       return 'repurchased';
     }
-    Object.assign(current, { status: 'paid', refundFailedAt: now });
+    Object.assign(
+      current,
+      current.refundRequestedAt
+        ? { status: 'paid', refundFailedAt: now }
+        : { status: 'paid', refundCorrectedAt: now },
+    );
     current.refundedAt = undefined;
     current.refundedAmount = undefined;
     if (state.enrolment?.orderId === current.orderId) {
       state.enrolment.status = 'active';
     }
-    return 'reversed';
+    return current.refundRequestedAt ? 'reversed' : 'operator';
   }),
   publishNotification: vi.fn(async (_: unknown, input: any) => {
     if (state.publishError) {
@@ -516,6 +525,19 @@ describe('charge.refunded', () => {
     expect(state.notifications.size).toBe(0);
   });
 
+  it('does not refund again from a notice created before an operator refund failed', async () => {
+    Object.assign(state.orders.get('o1'), {
+      refundRequestedAt: undefined,
+      refundCorrectedAt: '2026-11-19T09:00:00.000Z',
+    });
+    const body = JSON.parse(refundedEvent(4900));
+    body.created = Date.parse('2026-11-19T08:30:00.000Z') / 1000;
+    await send(JSON.stringify(body));
+    expect(state.orders.get('o1')?.status).toBe('paid');
+    expect(state.enrolment?.status).not.toBe('dropped');
+    expect(state.notifications.size).toBe(0);
+  });
+
   it('ends the order and the enrolment on a full refund, keeping progress', async () => {
     expect(await send(refundedEvent(4900))).toEqual({ status: 200 });
     expect(paymentIntents.retrieve).toHaveBeenCalledWith('pi_1');
@@ -769,6 +791,30 @@ describe('a failed refund', () => {
       type: 'order.refund_failed',
       dedupeKey: 'o1',
     });
+  });
+
+  it('restores an order refunded in the Stripe dashboard without a refundFailedAt or a notification', async () => {
+    Object.assign(state.orders.get('o1'), {
+      status: 'refunded',
+      refundReason: 'requested',
+      refundRequestedAt: undefined,
+      refundedAt: '2026-11-19T08:00:01.000Z',
+      refundedAmount: 1000,
+    });
+    await send(failedEvent('refund.failed'));
+    await send(failedEvent('refund.failed'));
+    const stored = state.orders.get('o1');
+    expect(stored).toMatchObject({
+      status: 'paid',
+      refundCorrectedAt: '2026-11-19T09:00:00.000Z',
+    });
+    expect(stored.refundFailedAt).toBeUndefined();
+    expect(stored.refundRequestedAt).toBeUndefined();
+    expect(state.notifications.size).toBe(0);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'A refund made outside Discava failed; order restored',
+      expect.objectContaining({ orderId: 'o1' }),
+    );
   });
 
   it('marks an order bought again, tells the student once, and leaves the new order alone', async () => {
