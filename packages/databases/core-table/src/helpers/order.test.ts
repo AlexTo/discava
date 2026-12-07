@@ -494,6 +494,21 @@ describe('expireOrder and refundUndeliverable', () => {
     },
   );
 
+  it('records the payment intent so a failed refund can be found in Stripe', async () => {
+    const { fake } = setup();
+    fake.put('order', order());
+    await refundUndeliverable(
+      fake.coreTable,
+      { orderId: 'order-1' },
+      'unavailable',
+      LATER,
+      'pi_9',
+    );
+    expect(fake.row('order', { orderId: 'order-1' })?.paymentIntentId).toBe(
+      'pi_9',
+    );
+  });
+
   it('reports whether it won the pending write', async () => {
     const { fake } = setup();
     fake.put('order', order());
