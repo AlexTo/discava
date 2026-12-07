@@ -25,7 +25,7 @@ let schema: ReturnType<typeof getSchema> | undefined;
 
 // A short plain-text summary of a stored document, for places that can't show
 // rich text, such as a notification. Block texts are joined with single
-// spaces, a formula is its LaTeX source, and whitespace is collapsed. Longer
+// spaces, a line break is a space, a formula is its LaTeX source, and whitespace is collapsed. Longer
 // than `maxChars`, it is cut at the last word boundary that leaves room for
 // the `…` appended to show the cut (a single longer word is cut where it
 // stands, between whole characters). A document that doesn't parse or fit the content schema gives an
@@ -44,6 +44,8 @@ export const plainTextExcerpt = (
         parts.push(node.text ?? '');
       } else if (node.type.name === 'inlineMath') {
         parts.push(String(node.attrs.latex ?? ''));
+      } else if (node.type.name === 'hardBreak') {
+        parts.push(' ');
       } else if (node.type.name === 'blockMath') {
         parts.push(` ${String(node.attrs.latex ?? '')} `);
       } else if (node.isBlock) {
