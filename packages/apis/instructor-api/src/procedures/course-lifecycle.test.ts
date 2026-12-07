@@ -350,7 +350,9 @@ describe('restoreCourse', () => {
     await callAs().restoreCourse(input);
 
     expect(coursePatchSet).toHaveBeenCalledWith({ status: 'published' });
-    expect(conditionOf()).toBe('status = archived');
+    expect(conditionOf()).toBe(
+      'status = archived AND attribute_not_exists(takedown)',
+    );
   });
 
   // Invariant: a course that has been open to students never returns to
@@ -1104,10 +1106,15 @@ describe('archiveCourse while a course is in review', () => {
     ) => string;
     expect(
       condition(
-        { submittedForReviewAt: 'submittedForReviewAt' },
+        {
+          submittedForReviewAt: 'submittedForReviewAt',
+          takedown: 'takedown',
+        },
         { notExists: (attribute) => `attribute_not_exists(${attribute})` },
       ),
-    ).toBe('attribute_not_exists(submittedForReviewAt)');
+    ).toBe(
+      'attribute_not_exists(submittedForReviewAt) AND attribute_not_exists(takedown)',
+    );
   });
 
   it('refuses with CONFLICT when the course is waiting, and writes nothing', async () => {
@@ -1143,6 +1150,104 @@ describe('archiveCourse while a course is in review', () => {
     await expect(
       callAs().archiveCourse({ courseId: course.courseId }),
     ).rejects.toThrow();
+  });
+});
+
+// An administrator's takedown archives the course and records `takedown`; the
+// instructor can't archive or restore round it (FR-017).
+describe('a taken-down course', () => {
+  const takedown = {
+    at: '2024-02-01T00:00:00.000Z',
+    byUserId: 'admin-1',
+    byName: 'Ada Admin',
+    reason: 'Plagiarised',
+    priorStatus: 'published',
+  };
+
+  it('is refused by archiveCourse when the takedown landed after the read', async () => {
+    coursePatchGo.mockRejectedValue(conditionalCheckFailed());
+    givenCourse({ status: 'archived', takedown });
+
+    await expect(
+      callAs().archiveCourse({ courseId: course.courseId }),
+    ).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message: 'An administrator took this course down',
+    });
+    expect(courseInstructorPatch).not.toHaveBeenCalled();
+  });
+
+  it('is refused by archiveCourse over waiting for review, once resubmitted', async () => {
+    coursePatchGo.mockRejectedValue(conditionalCheckFailed());
+    givenCourse({
+      status: 'archived',
+      takedown,
+      submittedForReviewAt: '2024-02-02T00:00:00.000Z',
+    });
+
+    await expect(
+      callAs().archiveCourse({ courseId: course.courseId }),
+    ).rejects.toMatchObject({
+      message: 'An administrator took this course down',
+    });
+  });
+
+  it('is refused by restoreCourse, and writes nothing', async () => {
+    givenCourse({ status: 'archived', publishedAt: 'x', takedown });
+
+    await expect(
+      callAs().restoreCourse({ courseId: course.courseId }),
+    ).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message:
+        'An administrator took this course down. Submit it for review to bring it back',
+    });
+    expect(coursePatch).not.toHaveBeenCalled();
+  });
+
+  it('is refused by restoreCourse when the takedown landed between the read and the write', async () => {
+    givenCourse({ status: 'archived', publishedAt: 'x' });
+    coursePatchGo.mockRejectedValue(conditionalCheckFailed());
+    courseGet
+      .mockReturnValueOnce({
+        go: vi.fn().mockResolvedValue({
+          data: { ...course, status: 'archived', publishedAt: 'x' },
+        }),
+      })
+      .mockReturnValueOnce({
+        go: vi.fn().mockResolvedValue({
+          data: { ...course, status: 'archived', publishedAt: 'x', takedown },
+        }),
+      });
+
+    await expect(
+      callAs().restoreCourse({ courseId: course.courseId }),
+    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+  });
+
+  it('can be submitted for review', async () => {
+    const resubmitted = {
+      ...course,
+      status: 'archived',
+      takedown,
+      submittedForReviewAt: '2024-02-02T00:00:00.000Z',
+    };
+    submitForReview.mockResolvedValue({ outcome: 'ok', course: resubmitted });
+    curriculumCollection.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: {
+          course: [resubmitted],
+          module: [],
+          lesson: [],
+          contentItem: [],
+        },
+      }),
+    });
+
+    await expect(
+      callAs().submitForReviewProcedure({ courseId: course.courseId }),
+    ).resolves.toMatchObject({ courseId: course.courseId });
+    expect(submitForReview).toHaveBeenCalledTimes(1);
   });
 });
 

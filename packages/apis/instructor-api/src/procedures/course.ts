@@ -138,7 +138,10 @@ export const archiveCourse = courseProcedure
       const { data: course } = await coreTable.entities.course
         .patch({ courseId })
         .set({ status: 'archived' })
-        .where((attr, op) => op.notExists(attr.submittedForReviewAt))
+        .where(
+          (attr, op) =>
+            `${op.notExists(attr.submittedForReviewAt)} AND ${op.notExists(attr.takedown)}`,
+        )
         .go({ response: 'all_new' });
 
       await refreshInstructorCourseUpdatedAt(
@@ -153,6 +156,9 @@ export const archiveCourse = courseProcedure
         throw error;
       }
       const current = await getCourseOrThrow(coreTable, courseId);
+      if (current.takedown) {
+        throw tookDown();
+      }
       if (current.submittedForReviewAt) {
         throw new TRPCError({
           code: 'CONFLICT',
@@ -161,6 +167,20 @@ export const archiveCourse = courseProcedure
       }
       throw error;
     }
+  });
+
+// A taken-down course comes back only through review (FR-017).
+const tookDown = () =>
+  new TRPCError({
+    code: 'PRECONDITION_FAILED',
+    message: 'An administrator took this course down',
+  });
+
+const takenDownRestore = () =>
+  new TRPCError({
+    code: 'PRECONDITION_FAILED',
+    message:
+      'An administrator took this course down. Submit it for review to bring it back',
   });
 
 const courseChanged = () =>
@@ -241,12 +261,18 @@ export const restoreCourse = courseInstructorProcedure(RestoreCourseInputSchema)
     if (course.status !== 'archived') {
       return course;
     }
+    if (course.takedown) {
+      throw takenDownRestore();
+    }
 
     try {
       const { data: restored } = await coreTable.entities.course
         .patch({ courseId })
         .set({ status: course.publishedAt ? 'published' : 'draft' })
-        .where((attr, op) => op.eq(attr.status, 'archived'))
+        .where(
+          (attr, op) =>
+            `${op.eq(attr.status, 'archived')} AND ${op.notExists(attr.takedown)}`,
+        )
         .go({ response: 'all_new' });
       await refreshInstructorCourseUpdatedAt(
         coreTable,
@@ -261,6 +287,9 @@ export const restoreCourse = courseInstructorProcedure(RestoreCourseInputSchema)
       const current = await getCourseOrThrow(coreTable, courseId);
       if (current.status !== 'archived') {
         return current;
+      }
+      if (current.takedown) {
+        throw takenDownRestore();
       }
       throw courseChanged();
     }

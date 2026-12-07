@@ -70,13 +70,18 @@ describe('sitemapEntries', () => {
             updatedAt: '2026-04-01T00:00:00.000Z',
           },
           {
+            courseId: 'down',
+            status: 'archived',
+            updatedAt: '2026-05-01T00:00:00.000Z',
+          },
+          {
             courseId: 'draft',
             status: 'draft',
             updatedAt: '2026-05-01T00:00:00.000Z',
           },
         ],
-        members: { a: ['i1'], b: ['i1', 'i2'], draft: ['i3'] },
-        profiles: { i1: 'Ada', i2: 'bob', i3: 'carl' },
+        members: { a: ['i1'], b: ['i1', 'i2'], down: ['i4'], draft: ['i3'] },
+        profiles: { i1: 'Ada', i2: 'bob', i3: 'carl', i4: 'dan' },
         categories: [
           {
             slug: 'cooking',

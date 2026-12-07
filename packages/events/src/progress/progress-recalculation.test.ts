@@ -80,6 +80,23 @@ describe('studentsToRecalculate', () => {
     },
   );
 
+  // An administrator's takedown archives the course, but the instructor may
+  // still edit it (spec US3); the recalculation reads no course status.
+  it('recalculates everyone enrolled when a lesson of a taken-down course is hidden', async () => {
+    const result = await studentsToRecalculate(
+      [
+        curriculumChange(
+          { visibility: 'visible' },
+          { visibility: 'hidden' },
+          'lesson',
+        ),
+      ],
+      enrolled,
+    );
+
+    expect(asLists(result)).toEqual({ 'course-1': ['s1', 's2'] });
+  });
+
   it('recalculates everyone enrolled when a record is removed', async () => {
     const result = await studentsToRecalculate(
       [record('REMOVE', { __edb_e__: 'lesson', courseId: 'course-1' })],

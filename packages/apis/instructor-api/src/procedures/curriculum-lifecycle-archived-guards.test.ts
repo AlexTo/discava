@@ -233,6 +233,30 @@ describe('delete in a published course', () => {
 // An archived course is read-only: nothing in it is archived, restored,
 // edited, published or hidden. Permanent delete of records that are already
 // archived stays possible (see deletePermanently below).
+describe('a taken-down course is editable', () => {
+  beforeEach(() => {
+    courseGet.mockReturnValue(
+      resolves({
+        courseId: COURSE_ID,
+        status: 'archived',
+        takedown: {
+          at: ARCHIVED_AT,
+          byUserId: 'admin-1',
+          byName: 'Ada Admin',
+          reason: 'Plagiarised',
+          priorStatus: 'published',
+        },
+      }),
+    );
+  });
+
+  it('lets a lesson be edited, as an administrator takes it down for the instructor to fix', async () => {
+    await callAs().updateLesson({ ...lessonKey, title: 'New title' });
+
+    expect(transactionWrite).toHaveBeenCalled();
+  });
+});
+
 describe('an archived course is read-only', () => {
   beforeEach(() => {
     setCourseStatus('archived');

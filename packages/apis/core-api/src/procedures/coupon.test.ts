@@ -6,6 +6,7 @@ import { callerFor } from '@discava/common-server-utils/trpc-testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../init.js';
 import { couponPreview } from './coupon.js';
+import { takenDown } from './taken-down-course.fixtures.js';
 
 const mocks = vi.hoisted(() => ({
   db: {} as Record<string, any>,
@@ -190,6 +191,11 @@ describe('coupon.preview', () => {
     await expect(preview()).rejects.toEqual(
       refused('This code leaves a price too low to pay for'),
     );
+  });
+
+  it('is NOT_FOUND for a course an administrator took down', async () => {
+    mocks.db.course = takenDown(course);
+    await expect(preview()).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it.each(['draft', 'archived'])(

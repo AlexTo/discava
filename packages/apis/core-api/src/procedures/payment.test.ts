@@ -11,6 +11,7 @@ import {
   paymentAvailable,
   requestRefund,
 } from './payment.js';
+import { takenDown } from './taken-down-course.fixtures.js';
 
 const mocks = vi.hoisted(() => ({
   db: {} as Record<string, any>,
@@ -138,6 +139,7 @@ describe('payment.checkout', () => {
   it.each([
     ['draft', { ...course, status: 'draft' }],
     ['archived', { ...course, status: 'archived' }],
+    ['taken-down', takenDown(course)],
     ['missing', undefined],
   ])('is NOT_FOUND for a %s course without reaching Stripe', async (_, c) => {
     mocks.db = { course: c };

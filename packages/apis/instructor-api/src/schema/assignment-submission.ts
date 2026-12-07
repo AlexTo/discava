@@ -2,11 +2,12 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+
+import { entityId } from '@discava/common-server-utils/entity-id';
 import {
   isValidTiptapDocument,
   plainTextExcerpt,
 } from '@discava/common-tiptap';
-import { entityId } from '@discava/common-server-utils/entity-id';
 import { z } from 'zod';
 
 // Grading uploaded work (specs/20261120-230057-assignment-grading/contracts/
