@@ -137,6 +137,28 @@ test.describe('course reviews in the instructor portal', () => {
     ).toBeVisible();
     await expect(page.getByText('Response deleted')).toBeVisible();
     await screenshot(page, 'the response deleted message');
+
+    // The same message again: it clears after a few seconds, then a second
+    // response is deleted and the message must be shown and announced anew.
+    await expect(page.getByText('Response deleted')).toBeHidden({
+      timeout: 10_000,
+    });
+    await page.getByRole('button', { name: /^Respond to .* review$/ }).click();
+    await page
+      .getByRole('textbox', { name: 'Response', exact: true })
+      .fill('Thanks again, Sam!');
+    await page.getByRole('button', { name: 'Save response' }).click();
+    await expect(page.getByText('Thanks again, Sam!')).toBeVisible();
+    await page
+      .getByRole('button', { name: /^Delete response to .* review$/ })
+      .click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Delete response' })
+      .click();
+    await expect(page.getByText('Thanks again, Sam!')).toBeHidden();
+    await expect(page.getByText('Response deleted')).toBeVisible();
+    await screenshot(page, 'the response deleted message a second time');
   });
 });
 
