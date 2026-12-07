@@ -144,7 +144,9 @@ export function RequestChangesDialog({
               setFeedback(event.target.value);
               setInvalid(undefined);
             }}
-            className="min-h-32 resize-y [overflow-wrap:anywhere]"
+            // The field grows with its text; capped so Send stays on a phone screen
+            // with 5,000 characters in it.
+            className="max-h-[40svh] min-h-32 resize-y overflow-y-auto [overflow-wrap:anywhere]"
             aria-invalid={invalid !== undefined}
             aria-describedby={`request-changes-count${invalid ? ' request-changes-error' : ''}`}
           />

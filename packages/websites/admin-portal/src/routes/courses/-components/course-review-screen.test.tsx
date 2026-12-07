@@ -232,6 +232,16 @@ describe('the course review screen', () => {
       expect(field).toHaveAccessibleDescription('5 / 5,000 characters');
     });
 
+    it('caps the field height so Send stays on screen with long feedback', async () => {
+      const rendered = await render();
+      const dialog = await open(rendered);
+
+      expect(within(dialog).getByLabelText('Feedback')).toHaveClass(
+        'max-h-[40svh]',
+        'overflow-y-auto',
+      );
+    });
+
     it('refuses feedback over 5,000 characters', async () => {
       const rendered = await render();
       const dialog = await open(rendered);
