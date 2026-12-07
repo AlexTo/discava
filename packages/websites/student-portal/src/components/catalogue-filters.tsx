@@ -18,6 +18,13 @@ import {
   SORT_OPTIONS,
 } from '../lib/catalogue-filters';
 
+// What course.publicSearch accepts for each filter list
+// (packages/apis/core-api/src/schema/search.ts).
+const MAX_TAGS = 8;
+const MAX_LEVELS = 10;
+const MAX_LANGUAGES = 20;
+const MAX_DURATIONS = 10;
+
 export interface CatalogueFacets {
   categories: { id: string; name: string; slug: string; count: number }[];
   tags: { value: string; count: number }[];
@@ -39,19 +46,28 @@ function Group({
   name,
   options,
   selected,
+  max,
   onChange,
 }: {
   name: string;
   options: Option[];
   selected: string[];
+  // How many values the search accepts; past it the unticked ones are off.
+  max?: number;
   onChange: (values: string[]) => void;
 }) {
   if (options.length === 0) {
     return null;
   }
+  const full = max !== undefined && selected.length >= max;
   return (
     <fieldset className="space-y-1">
       <legend className="mb-2 text-sm font-semibold">{name}</legend>
+      {full && (
+        <p className="mb-2 text-xs text-muted-foreground">
+          Up to {max} at a time.
+        </p>
+      )}
       {options.map(({ value, label, count }) => {
         const id = `filter-${name}-${value}`;
         return (
@@ -62,6 +78,7 @@ function Group({
             <Checkbox
               id={id}
               checked={selected.includes(value)}
+              disabled={full && !selected.includes(value)}
               onCheckedChange={(checked) =>
                 onChange(toggle(selected, value, checked === true))
               }
@@ -197,6 +214,7 @@ export function CatalogueFilterPanel({
           count,
         }))}
         selected={filters.levels}
+        max={MAX_LEVELS}
         onChange={(levels) => onChange({ ...filters, levels })}
       />
       <Group
@@ -207,6 +225,7 @@ export function CatalogueFilterPanel({
           count,
         }))}
         selected={filters.languages}
+        max={MAX_LANGUAGES}
         onChange={(languages) => onChange({ ...filters, languages })}
       />
       <Group
@@ -217,6 +236,7 @@ export function CatalogueFilterPanel({
           count,
         }))}
         selected={filters.durations}
+        max={MAX_DURATIONS}
         onChange={(durations) => onChange({ ...filters, durations })}
       />
       <Group
@@ -227,6 +247,7 @@ export function CatalogueFilterPanel({
           count,
         }))}
         selected={filters.tags}
+        max={MAX_TAGS}
         onChange={(tags) => onChange({ ...filters, tags })}
       />
     </aside>

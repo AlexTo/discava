@@ -5,7 +5,10 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
@@ -23,7 +26,7 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
   const courseQuery = useQuery(trpc.course.view.queryOptions({ courseId }));
   const couponsQuery = useQuery(trpc.coupon.list.queryOptions({ courseId }));
   const [creating, setCreating] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useStatusMessage();
   // The button that adds a code is replaced when the list gains its first
   // code or loses its last, so focus is sent to whichever one is on screen.
   const createRef = useRef<HTMLButtonElement>(null);
@@ -72,7 +75,7 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
 
   return (
     <div className="space-y-4">
-      <StatusMessage message={status} />
+      <StatusMessage {...status} />
       {free && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Set a price on this course to create codes

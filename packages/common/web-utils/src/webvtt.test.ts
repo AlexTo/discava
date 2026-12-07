@@ -18,6 +18,14 @@ descent and how it finds a minimum.
 `;
 
 describe('parseWebVtt', () => {
+  it('skips a cue whose time is not finite', () => {
+    const huge = `1${'0'.repeat(400)}:00:00.000`;
+    const cues = parseWebVtt(
+      `WEBVTT\n\n00:01.000 --> 00:02.000\nok\n\n${huge} --> ${huge}\nbad\n`,
+    );
+    expect(cues.map((cue) => cue.text)).toEqual(['ok']);
+  });
+
   it('parses the sample file', () => {
     expect(parseWebVtt(SAMPLE)).toEqual([
       { start: 1, end: 4, text: 'Welcome to the lesson on gradient' },
@@ -43,6 +51,25 @@ describe('parseWebVtt', () => {
   it('joins a two-line cue with a space', () => {
     const cues = parseWebVtt('WEBVTT\n\n00:01.000 --> 00:02.000\nOne\ntwo\n');
     expect(cues[0].text).toBe('One two');
+  });
+
+  it('accepts no whitespace around the arrow', () => {
+    const cues = parseWebVtt(
+      'WEBVTT\n\n00:00:01.000-->00:00:04.000\nnarwhalnospace hello world\n',
+    );
+    expect(cues).toEqual([
+      { start: 1, end: 4, text: 'narwhalnospace hello world' },
+    ]);
+  });
+
+  it('accepts whitespace on one side of the arrow and keeps settings', () => {
+    const cues = parseWebVtt(
+      'WEBVTT\n\n00:01.000 -->00:02.000 align:start\nA\n\n00:03.000--> 00:04.000\nB\n',
+    );
+    expect(cues).toEqual([
+      { start: 1, end: 2, text: 'A' },
+      { start: 3, end: 4, text: 'B' },
+    ]);
   });
 
   it('ignores cue settings', () => {

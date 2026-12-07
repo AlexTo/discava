@@ -12,7 +12,7 @@ export interface TranscriptCue {
 }
 
 const TIMING =
-  /^(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})\s+-->\s+(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})(?:\s|$)/;
+  /^(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})(?:\s|$)/;
 
 const ENTITIES: Record<string, string> = {
   '&amp;': '&',
@@ -38,7 +38,7 @@ function cleanText(lines: string[]): string {
 
 /**
  * The cues of a WebVTT file, sorted by start. Skips the header, NOTE, STYLE
- * and REGION blocks and cue identifiers; drops tags and empty cues. Never
+ * and REGION blocks and cue identifiers; drops tags, empty cues and cues with a time that is not finite. Never
  * throws: a file with no cue gives an empty list.
  */
 export function parseWebVtt(text: string): TranscriptCue[] {
@@ -66,11 +66,13 @@ export function parseWebVtt(text: string): TranscriptCue[] {
     if (cueText === '') {
       continue;
     }
-    cues.push({
-      start: seconds(match[1], match[2], match[3], match[4]),
-      end: seconds(match[5], match[6], match[7], match[8]),
-      text: cueText,
-    });
+    const start = seconds(match[1], match[2], match[3], match[4]);
+    const end = seconds(match[5], match[6], match[7], match[8]);
+    // A time too large for a number would break whatever consumes the cues.
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+      continue;
+    }
+    cues.push({ start, end, text: cueText });
   }
 
   // Array.sort is stable, so cues starting together keep file order.

@@ -556,6 +556,32 @@ describe('refundOrder', () => {
       now: LATER,
     });
 
+  it('ignores a notice created before an operator refund failed (refundCorrectedAt), and takes a later one', async () => {
+    const { fake } = setup();
+    fake.put('order', paid({ refundCorrectedAt: '2026-11-19T00:05:00.000Z' }));
+    fake.put('enrolment', {
+      courseId: 'course-1',
+      userId: 'user-1',
+      status: 'active',
+      orderId: 'order-1',
+    });
+    const at = (eventAt: string) =>
+      refundOrder({
+        coreTable: fake.coreTable,
+        order: { orderId: 'order-1' },
+        refundedTotal: 1999,
+        now: LATER,
+        eventAt,
+      });
+    await at('2026-11-19T00:01:00.000Z');
+    expect(fake.row('order', { orderId: 'order-1' })?.status).toBe('paid');
+    expect(
+      fake.row('enrolment', { courseId: 'course-1', userId: 'user-1' })?.status,
+    ).toBe('active');
+    await at('2026-11-19T00:07:00.000Z');
+    expect(fake.row('order', { orderId: 'order-1' })?.status).toBe('refunded');
+  });
+
   it('ignores a notice created before the refund failed, and takes a later one', async () => {
     const { fake } = setup();
     fake.put(
@@ -1918,6 +1944,20 @@ describe('reverseRefund', () => {
       status: 'active',
       orderId: 'order-1',
     });
+  });
+
+  it('restores an operator refund (no refundRequestedAt) to paid without refundFailedAt', async () => {
+    const { fake } = setup();
+    fake.put('order', refunded({ refundRequestedAt: undefined }));
+    fake.put('enrolment', enrolment());
+    await expect(reverse(fake)).resolves.toBe('operator');
+    const stored = fake.row('order', { orderId: 'order-1' });
+    expect(stored).toMatchObject({ status: 'paid', refundCorrectedAt: LATER });
+    expect(stored?.refundFailedAt).toBeUndefined();
+    expect(stored?.refundRequestedAt).toBeUndefined();
+    expect(stored?.refundedAt).toBeUndefined();
+    expect(fake.row('enrolment', key)).toMatchObject({ status: 'active' });
+    await expect(reverse(fake)).resolves.toBe(false);
   });
 
   it('restores a completed enrolment to completed', async () => {

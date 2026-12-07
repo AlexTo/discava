@@ -94,7 +94,7 @@ export function BrandingForm({
   saved: SavedBrand;
   onReload: () => void | Promise<unknown>;
   /** Called after a save, which also restarts the form from the result. */
-  onSaved: () => void;
+  onSaved: (result: SavedBrand) => void;
   /** Called when the form has unsaved changes. */
   onEdited: () => void;
   /** Focus Save on mount: the form restarts after a save, replacing the
@@ -248,7 +248,7 @@ export function BrandingForm({
       );
       setBrand(result.brand);
       setColourText(result.brand.colour ?? '');
-      onSaved();
+      onSaved(result);
     } catch (error) {
       if (
         (error as { data?: { code?: string } }).data?.code === 'BAD_REQUEST'

@@ -7,6 +7,7 @@ import {
   CAPTION_MAX_BYTES,
   captionKey,
   captionUploadKey,
+  findInvalidCueTiming,
   isWebVtt,
   transcribeInputKey,
   transcribeJobName,
@@ -139,5 +140,31 @@ describe('preview caption paths', () => {
       'courses/c/preview/transcribe-output/n/',
     );
     expect(m.previewTranscribeJobName('c', 'n')).toBe('captions-preview-c-n');
+  });
+});
+
+describe('findInvalidCueTiming', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const file = (timing: string) => bytes(`WEBVTT\n\n${timing}\nHello\n`);
+
+  it('accepts sane timings', () => {
+    expect(
+      findInvalidCueTiming(file('00:00.000 --> 01:02:03.500')),
+    ).toBeUndefined();
+  });
+
+  it('refuses a huge hour count', () => {
+    const huge = `1${'0'.repeat(40)}:00:00.000`;
+    expect(findInvalidCueTiming(file(`${huge} --> ${huge}`))).toContain(huge);
+  });
+
+  it('refuses a time past 24 hours', () => {
+    expect(
+      findInvalidCueTiming(file('00:00.000 --> 25:00:00.000')),
+    ).toBeDefined();
+  });
+
+  it('refuses a cue that ends before it starts', () => {
+    expect(findInvalidCueTiming(file('00:05.000 --> 00:01.000'))).toBeDefined();
   });
 });

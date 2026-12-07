@@ -601,3 +601,44 @@ test('an administrator resets the brand to the default', async ({
     await screenshot(page, 'default brand saved');
   });
 });
+
+test('a newer revision saved elsewhere leaves unsaved edits alone and says so', async ({
+  browser,
+}) => {
+  const page = await browser.newPage();
+  const typed = uniqueName('Unsaved name').slice(0, 50);
+
+  await test.step('an unsaved name stays when another admin saves and the window regains focus', async () => {
+    await page.goto(`${PORTALS.admin}/settings/branding`);
+    await signIn(page, newUser('Cara', ['admin']));
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Branding' }),
+    ).toBeVisible();
+    await page.getByLabel('Name', { exact: true }).fill(typed);
+
+    const now = await currentBrand(admin);
+    await admin.admin.branding.save.mutate({
+      expectedRevision: now.revision,
+      ...now.brand,
+    });
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('visibilitychange')),
+    );
+
+    await expect(
+      page.getByText('The branding was changed elsewhere'),
+    ).toBeVisible();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(typed);
+    await screenshot(page, 'branding changed elsewhere, edits kept');
+  });
+
+  await test.step('Reload starts again from what is saved', async () => {
+    await page.getByRole('button', { name: 'Reload' }).click();
+    await expect(
+      page.getByText('The branding was changed elsewhere'),
+    ).toHaveCount(0);
+    await expect(page.getByLabel('Name', { exact: true })).not.toHaveValue(
+      typed,
+    );
+  });
+});

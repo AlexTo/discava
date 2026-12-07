@@ -29,8 +29,9 @@ import {
 } from './assignment-form';
 import { UploadAssignmentFields } from './upload-assignment-fields';
 
-// Edits an upload assignment's instructions, max points and due date. Clearing
-// the due date removes it. Its title is the lesson's, so it isn't edited here.
+// Edits an upload assignment's title, instructions, max points and due date.
+// Clearing the due date removes it. The title is the lesson's, so renaming it
+// goes through lesson.update.
 export function EditAssignmentDialog({
   courseId,
   moduleId,
@@ -62,7 +63,7 @@ export function EditAssignmentDialog({
   const [values, setValues] = useState(initial);
   const [showErrors, setShowErrors] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const { course, contentItem } = useInstructorApi();
+  const { course, contentItem, lesson } = useInstructorApi();
   const queryClient = useQueryClient();
   const {
     mutateAsync: updateAssignment,
@@ -71,8 +72,15 @@ export function EditAssignmentDialog({
     isError,
     error,
   } = useMutation(contentItem.updateAssignment.mutationOptions());
+  const {
+    mutateAsync: renameLesson,
+    reset: resetRenameLesson,
+    isPending: isRenaming,
+    isError: isRenameError,
+    error: renameError,
+  } = useMutation(lesson.update.mutationOptions());
 
-  const errors = validateUploadAssignment(values, { withTitle: false });
+  const errors = validateUploadAssignment(values);
 
   const save = async () => {
     setShowErrors(true);
@@ -90,6 +98,10 @@ export function EditAssignmentDialog({
         maxPoints: Number(values.maxPoints),
         dueAt: dueAtToIso(values.dueAt) ?? null,
       });
+      const newTitle = values.title.trim();
+      if (newTitle !== title) {
+        await renameLesson({ courseId, moduleId, lessonId, title: newTitle });
+      }
     } catch {
       // Surfaced via the error below; keep the dialog open.
       return;
@@ -106,6 +118,7 @@ export function EditAssignmentDialog({
     setValues(initial());
     setShowErrors(false);
     resetUpdateAssignment();
+    resetRenameLesson();
   };
   const { contentProps, requestClose, confirmation } = useDiscardGuard({
     dirty,
@@ -143,16 +156,16 @@ export function EditAssignmentDialog({
             void save();
           }}
         >
-          {isError && (
+          {(isError || isRenameError) && (
             <ErrorAlert type="error" header="Couldn't save the assignment">
-              {apiErrorMessage(error)}
+              {apiErrorMessage(error ?? renameError)}
             </ErrorAlert>
           )}
           <UploadAssignmentFields
             values={values}
             errors={errors}
             showErrors={showErrors}
-            withTitle={false}
+            withTitle
             onChange={(next) =>
               setValues((current) => ({ ...current, ...next }))
             }
@@ -163,7 +176,7 @@ export function EditAssignmentDialog({
             </Button>
             <PendingButton
               type="submit"
-              pending={isPending}
+              pending={isPending || isRenaming}
               pendingLabel="Saving…"
             >
               Save

@@ -107,6 +107,27 @@ test('an instructor requires every quiz to be passed for a certificate', async (
     });
     await screenshot(instructor, 'certificate-criteria-setting');
 
+    // Pressing a checkbox right after editing the score saves the score
+    // first, and the click is applied once that save is done (#1571).
+    const upload = instructor.getByRole('checkbox', {
+      name: 'Require graded assignments to be returned with at least',
+    });
+    const score = instructor.getByRole('spinbutton', {
+      name: 'Minimum assignment score, percent',
+    });
+    await upload.check();
+    await expect(upload).toBeChecked();
+    await score.fill('80');
+    await upload.click();
+    await expect(upload).not.toBeChecked();
+    await expect(
+      instructor.getByText('Saved the certificate criteria'),
+    ).toBeVisible();
+    await screenshot(instructor, 'criterion removed after editing the score');
+    // Saved, not just shown: the requirement is still off after a reload.
+    await instructor.reload();
+    await expect(upload).not.toBeChecked();
+
     // The switch has the shared hit area: a click 1.5px below the track flips
     // it, and a second one flips it back.
     const issue = instructor.getByRole('switch', {

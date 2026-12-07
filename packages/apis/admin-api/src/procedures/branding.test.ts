@@ -239,6 +239,20 @@ describe('branding.save', () => {
     );
   });
 
+  it('keeps a key the winning save of a conflict now uses attached', async () => {
+    // Two saves of the same new logo overlap: the other one lands first, so
+    // this one conflicts, and detaching its key would expire the saved image.
+    getBrand
+      .mockResolvedValueOnce(stored)
+      .mockResolvedValueOnce({ ...stored, logoKey: NEW_LOGO, revision: 5 });
+    saveBrand.mockRejectedValue(new BrandConflictError());
+    await expect(
+      callAs().save({ ...input, expectedRevision: 4, logoKey: NEW_LOGO }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(attachPublicMediaObject).toHaveBeenCalledWith(NEW_LOGO);
+    expect(bestEffortDetachPublicMediaObject).not.toHaveBeenCalled();
+  });
+
   it('gives BAD_REQUEST with the message and writes nothing when an image fails inspection', async () => {
     getBrand.mockResolvedValue(stored);
     inspectBrandImage.mockResolvedValue({

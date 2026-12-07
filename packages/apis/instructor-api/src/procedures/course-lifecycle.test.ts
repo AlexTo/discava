@@ -1223,7 +1223,7 @@ describe('viewCourse review', () => {
       event('changes_requested', '2024-02-01T00:00:00.000Z', {
         message: 'Add a lesson',
       }),
-      event('submitted', '2024-03-02T00:00:00.000Z', {
+      event('submitted', '2024-01-15T00:00:00.000Z', {
         actorName: 'Ada',
         actorRole: 'instructor',
       }),

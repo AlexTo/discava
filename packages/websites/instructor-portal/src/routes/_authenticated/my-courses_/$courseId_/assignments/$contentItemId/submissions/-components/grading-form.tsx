@@ -4,7 +4,10 @@
  */
 
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
@@ -82,7 +85,7 @@ export function GradingForm({
   const [error, setError] = useState<string>();
   // What is wrong with the points, shown under the field.
   const [pointsError, setPointsError] = useState<string>();
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useStatusMessage();
   // Where focus goes once the form or the summary it is in has rendered.
   const focusNext = useRef<
     'summary' | 'points' | 'edit' | 'heading' | undefined
@@ -358,7 +361,7 @@ export function GradingForm({
 
   return (
     <>
-      <StatusMessage message={status} />
+      <StatusMessage {...status} />
       {content}
     </>
   );
