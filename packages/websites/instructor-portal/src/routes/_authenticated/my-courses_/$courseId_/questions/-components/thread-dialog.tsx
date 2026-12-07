@@ -5,7 +5,10 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
@@ -69,7 +72,7 @@ function ReplyForm({
   const queryClient = useQueryClient();
   const { postId, renew, renewIfTooOld } = usePostId();
   const [body, setBody] = useState('');
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useStatusMessage();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const reply = useMutation(
     trpc.discussion.reply.mutationOptions({
@@ -115,7 +118,7 @@ function ReplyForm({
           {body.length} / {DISCUSSION_BODY_MAX.toLocaleString('en-US')}
         </p>
       </div>
-      <StatusMessage message={status} />
+      <StatusMessage {...status} />
       {reply.isError ? (
         <ErrorAlert type="error" header="Couldn't post your reply">
           {apiErrorMessage(reply.error)}

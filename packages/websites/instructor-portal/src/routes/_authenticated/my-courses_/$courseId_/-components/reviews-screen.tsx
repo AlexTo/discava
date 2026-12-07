@@ -5,7 +5,10 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -85,7 +88,7 @@ export function ReviewsScreen({ courseId }: { courseId: string }) {
   );
   const summaryQuery = useQuery(trpc.review.summary.queryOptions({ courseId }));
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useStatusMessage();
 
   // One alert and one retry for the page, whichever of the two failed.
   const listFailed = query.isError && !query.isFetchNextPageError;
@@ -112,7 +115,7 @@ export function ReviewsScreen({ courseId }: { courseId: string }) {
 
   return (
     <div className="space-y-6">
-      <StatusMessage message={status} />
+      <StatusMessage {...status} />
       <Summary isPending={summaryQuery.isPending} data={summaryQuery.data} />
 
       {query.isPending ? (
