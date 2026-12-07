@@ -18,7 +18,11 @@ const event = (
 
 const summaryFor = (
   events: ReturnType<typeof event>[],
-  course: { status: 'draft' | 'published'; submittedForReviewAt?: string },
+  course: {
+    status: 'draft' | 'published';
+    submittedForReviewAt?: string;
+    takedown?: Record<string, never>;
+  },
 ) => {
   const coreTable = {
     entities: {
@@ -67,5 +71,22 @@ describe('reviewSummary', () => {
     );
     expect(withdrawn.state).toBe('draft');
     expect(withdrawn.latestDecision).toBeUndefined();
+  });
+
+  it('keeps a takedown after the course is resubmitted and withdrawn', async () => {
+    const summary = await summaryFor(
+      [
+        event('approved', '2026-12-07T01:00:00.000Z'),
+        event('taken_down', '2026-12-07T02:00:00.000Z', { message: 'Policy' }),
+        event('submitted', '2026-12-07T03:00:00.000Z'),
+        event('withdrawn', '2026-12-07T04:00:00.000Z'),
+      ],
+      { status: 'draft', takedown: {} },
+    );
+    expect(summary.state).toBe('taken_down');
+    expect(summary.latestDecision).toMatchObject({
+      type: 'taken_down',
+      message: 'Policy',
+    });
   });
 });
