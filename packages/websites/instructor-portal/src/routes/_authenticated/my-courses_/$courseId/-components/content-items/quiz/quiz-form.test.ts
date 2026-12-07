@@ -71,6 +71,21 @@ describe('validateQuiz', () => {
     );
   });
 
+  it('rejects unlimited attempts that show the answers after the last attempt', () => {
+    const errors = validateQuiz(
+      quiz({
+        settings: {
+          ...newQuiz().settings,
+          attemptsAllowed: null,
+          revealAnswers: 'after_final_attempt',
+        },
+      }),
+    );
+    expect(errors.quiz).toContain(
+      'Unlimited attempts never reach a last attempt. Show the answers after each attempt, or limit the attempts.',
+    );
+  });
+
   it('allows unlimited attempts', () => {
     expect(
       hasErrors(
