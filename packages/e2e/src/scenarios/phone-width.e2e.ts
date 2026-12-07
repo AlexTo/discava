@@ -1831,3 +1831,44 @@ test('a draft course header fits a phone with a long title and Submit for review
   await expectOnScreen(submit);
   await screenshot(page, 'draft course header at phone width');
 });
+
+// An administrator's feedback can be 5,000 characters: the instructor's banner
+// caps its height and scrolls the message inside itself, so the editor below it
+// is not pushed several screens down.
+test('the changes-requested banner fits a phone with 5,000 characters of feedback', async ({
+  page,
+}) => {
+  const ivy = newUser('Ivy', ['instructor']);
+  const instructor = await apiUserFor(ivy);
+  const title = `${uniqueName('E2E phone feedback')} ${'f'.repeat(70)}`.slice(
+    -90,
+  );
+  const { courseId } = await createDraftCourseViaApi(instructor, title);
+  await instructor.instructor.course.submitForReview.mutate({ courseId });
+  const admin = await apiUser('Hal', ['admin']);
+  const feedback = `${'a'.repeat(70)} ${'x'.repeat(4929)}`;
+  await admin.admin.course.requestChanges.mutate({ courseId, feedback });
+
+  await page.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
+  await signIn(page, ivy);
+  const banner = page.getByTestId('course-review-banner');
+  await expect(banner).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await test.step('the banner is capped and the message scrolls inside it', async () => {
+    const message = banner.getByLabel('Feedback');
+    await expect(message).toBeVisible();
+    expect(
+      await message.evaluate((el) => el.scrollHeight > el.clientHeight),
+    ).toBe(true);
+    expect(
+      await banner.evaluate((el) => el.getBoundingClientRect().height),
+    ).toBeLessThan(await page.evaluate(() => innerHeight));
+    await message.focus();
+    await expect(message).toBeFocused();
+    await screenshot(
+      page,
+      'changes requested banner with 5,000 characters at phone width',
+    );
+  });
+});
