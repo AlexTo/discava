@@ -4,7 +4,10 @@
  */
 
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
@@ -52,7 +55,7 @@ export function CouponField({
   const [code, setCode] = useState('');
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string>();
-  const [announcement, setAnnouncement] = useState<string | null>(null);
+  const [announcement, announce] = useStatusMessage();
   // Each view replaces the control that was used, so the component moves
   // focus to the start of what replaced it.
   const [focusNext, setFocusNext] = useState<'code' | 'remove' | 'open'>();
@@ -90,7 +93,7 @@ export function CouponField({
       });
       onApply(preview);
       setFocusNext('remove');
-      setAnnouncement(
+      announce(
         `Code ${preview.code} applied. Total ${formatPrice(preview.totalAmount, preview.currency)}.`,
       );
     } catch (failure) {
@@ -128,7 +131,7 @@ export function CouponField({
             setError(undefined);
             setOpen(false);
             setFocusNext('open');
-            setAnnouncement('Code removed.');
+            announce('Code removed.');
             onRemove();
           }}
         >
@@ -187,7 +190,7 @@ export function CouponField({
 
   return (
     <div>
-      <StatusMessage message={announcement} visuallyHidden />
+      <StatusMessage {...announcement} visuallyHidden />
       {view}
     </div>
   );

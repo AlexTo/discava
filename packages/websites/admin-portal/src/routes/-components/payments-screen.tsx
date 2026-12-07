@@ -5,7 +5,10 @@
 import type { IPaymentStatus } from '@discava/admin-api';
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Dialog,
@@ -47,7 +50,7 @@ export function PaymentsScreen() {
   const [pendingKey, setPendingKey] = useState<string>();
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [warning, setWarning] = useState<string>();
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, announce] = useStatusMessage();
   const disconnectFocus = useReturnFocus(confirmingDisconnect);
   const replaceFocus = useReturnFocus(pendingKey !== undefined);
   const keyField = useRef<HTMLInputElement | null>(null);
@@ -102,7 +105,7 @@ export function PaymentsScreen() {
     try {
       const result = await connect.mutateAsync({ secretKey });
       setWarning(result.warning);
-      setAnnouncement(replacing ? 'Key replaced.' : 'Stripe connected.');
+      announce(replacing ? 'Key replaced.' : 'Stripe connected.');
       setReplacing(false);
       show(result);
       setFocusTarget('replace');
@@ -119,7 +122,7 @@ export function PaymentsScreen() {
     setWarning(undefined);
     try {
       show(await disconnect.mutateAsync());
-      setAnnouncement('Stripe disconnected.');
+      announce('Stripe disconnected.');
       setFocusTarget('key');
     } catch {
       reload();
@@ -132,7 +135,7 @@ export function PaymentsScreen() {
         Payments
       </h1>
 
-      <StatusMessage message={announcement} visuallyHidden />
+      <StatusMessage {...announcement} visuallyHidden />
 
       {statusQuery.isPending && (
         <LoadingState label="Loading the payment settings…" />
