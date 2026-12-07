@@ -439,7 +439,7 @@ export function CourseReviewScreen() {
           }
         }}
         onTakenDown={() => {
-          setAnnouncement('Course taken down.');
+          announce('Course taken down.');
           requestAnimationFrame(() => heading.current?.focus());
         }}
       />
@@ -454,7 +454,7 @@ export function CourseReviewScreen() {
           }
         }}
         onRestored={() => {
-          setAnnouncement('Course restored.');
+          announce('Course restored.');
           requestAnimationFrame(() => heading.current?.focus());
         }}
       />
