@@ -204,7 +204,7 @@ Every task MUST strictly follow this format:
 
 ### UI rules task (REQUIRED for portal stories)
 
-A user story that changes a portal (`packages/websites/**`) or `packages/common/shadcn` MUST end its implementation tasks with: `- [ ] T<id> [US<n>] Check every changed screen against packages/websites/CLAUDE.md: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to phone-width.e2e.ts`. Before reporting completion, check each such story has it and add it where missing. A story that changes no screen omits it.
+A user story that changes a portal (`packages/websites/**`) or `packages/common/shadcn` MUST end its implementation tasks with: `- [ ] T<id> [US<n>] Check every changed screen against packages/websites/CLAUDE.md: 375px and 1440px; loading, empty, error and long-content states; keyboard only; add it to phone-width-<portal>.e2e.ts`. Before reporting completion, check each such story has it and add it where missing. A story that changes no screen omits it.
 
 ### Phase Structure
 

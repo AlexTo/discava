@@ -14,7 +14,7 @@ import {
   type Portal,
   routesOf,
   routeTreePath,
-  SCENARIO_PATH,
+  SCENARIO_PATHS,
   visitedPaths,
 } from './check.js';
 
@@ -135,7 +135,9 @@ describe('the portals today', () => {
       routesOf(readFileSync(path.join(ROOT, routeTreePath(portal)), 'utf8')),
     ]),
   ) as Record<Portal, string[]>;
-  const source = readFileSync(path.join(ROOT, SCENARIO_PATH), 'utf8');
+  const source = SCENARIO_PATHS.map((file) =>
+    readFileSync(path.join(ROOT, file), 'utf8'),
+  ).join('\n');
 
   it('has a phone-width step or a reason for every route', () => {
     expect(findMissing(routes, source)).toEqual([]);
