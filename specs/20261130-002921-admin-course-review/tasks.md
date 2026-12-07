@@ -189,14 +189,14 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - `course.archive`'s and `course.restore`'s conditions gain `notExists(takedown)`, so a takedown that lands between the instructor's read and write wins.
   Tests: archive-then-restore can't bring a taken-down course back (spec Edge Cases); editing a lesson of a taken-down course works; editing a plain archived course is still refused.
 - [x] T031 [US3] Test first, then check every learner-facing path treats a taken-down course as archived: catalogue, search, suggestions, category pages, public course page, instructor profile, sitemap, checkout, free enrolment, free preview and coupons, and My Learning for an enrolled learner (read-only). Add a core-api test for each that takes a course down through the core-table helper and calls the procedure. Add one test that an instructor's edit to a taken-down course (hiding a lesson) recalculates enrolled learners' progress and keeps the progress invariants, as for a published course (data-model.md impact check). No production change is expected (research R-1). If one is needed, it goes in this task and the PR says why.
-- [ ] T032 [P] [US3] Test first, then in the instructor portal:
+- [x] T032 [P] [US3] Test first, then in the instructor portal:
   - the "Taken down" badge and My Courses tab;
   - the decision banner for `taken_down` while it is taken down;
   - an editable editor for a taken-down course: `readOnly = archived && !takedown` in `route.tsx:173-177`, and the same in the other editing gates, `quiz-builder-dialog.tsx:65`, `video-questions-dialog.tsx:77` and `questions/-components/lessons.ts:47`;
   - "Submit for review" with no Archive or Restore, and the visible text "An administrator took this course down".
   Component tests for each.
-- [ ] T033 [P] [US3] Test first, then add "Take down" (a dialog with a required reason, the counter, `useDiscardGuard` and the consequence text) and "Restore" (a confirm dialog) to the admin course screen, and the `taken_down` state to the list. Component tests as T025.
-- [ ] T034 [US3] Extend `course-review.e2e.ts` for User Story 3, with `screenshot()`s:
+- [x] T033 [P] [US3] Test first, then add "Take down" (a dialog with a required reason, the counter, `useDiscardGuard` and the consequence text) and "Restore" (a confirm dialog) to the admin course screen, and the `taken_down` state to the list. Component tests as T025.
+- [x] T034 [US3] Extend `course-review.e2e.ts` for User Story 3, with `screenshot()`s:
   - a learner enrols;
   - the administrator takes the course down;
   - it is gone from search, the public page and the instructor profile;
@@ -205,11 +205,11 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the instructor sees the reason, edits a lesson and resubmits;
   - the administrator approves, and it is back in search.
   Then take it down again and restore it directly: it is back in search. Then the instructor archives it, the administrator takes it down and restores it: it stays archived and out of search.
-- [ ] T035 [US3] Add to `packages/e2e/src/concurrency/course-review.e2e.ts`:
+- [x] T035 [US3] Add to `packages/e2e/src/concurrency/course-review.e2e.ts`:
   - an administrator's takedown and the instructor's archive of a published course at the same moment: the course ends taken down, never restorable by the instructor;
   - an administrator's takedown and the instructor's restore of an archived course at the same moment: the course never ends `published` with `takedown` set.
   The invariants hold after each.
-- [ ] T036 [US3] Check the changed screens against `packages/websites/CLAUDE.md`, as T021.
+- [x] T036 [US3] Check the changed screens against `packages/websites/CLAUDE.md`, as T021.
 
 ---
 
