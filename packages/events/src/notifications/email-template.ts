@@ -19,6 +19,12 @@ export interface NotificationEmailInput {
   settingsUrl: string;
   /** The notification type's display name, as in the settings page. */
   typeName: string;
+  /**
+   * The type's email can't be switched off (`emailPolicy: 'required'`): the
+   * email then offers no unsubscribe link and sets no `List-Unsubscribe`
+   * headers, since the unsubscribe endpoint refuses these types.
+   */
+  required?: boolean;
 }
 
 export interface NotificationEmail {
@@ -58,11 +64,14 @@ export const renderNotificationEmail = ({
   unsubscribePageUrl,
   settingsUrl,
   typeName,
+  required = false,
 }: NotificationEmailInput): NotificationEmail => {
   const subject = singleLine(title);
   const url = joinUrl(portalUrl, link.path);
   const actionUrl = action && joinUrl(portalUrl, action.path);
-  const reason = `You get this because you have ${typeName} emails on.`;
+  const reason = required
+    ? "This email is about your purchase and can't be switched off."
+    : `You get this because you have ${typeName} emails on.`;
 
   const text = [
     title,
@@ -72,7 +81,7 @@ export const renderNotificationEmail = ({
     `Open: ${url}`,
     ...(action ? [`${singleLine(action.label)}: ${actionUrl}`] : []),
     '',
-    `${reason} Stop these emails: ${unsubscribePageUrl}`,
+    required ? reason : `${reason} Stop these emails: ${unsubscribePageUrl}`,
     `Email settings: ${settingsUrl}`,
   ].join('\n');
 
@@ -84,7 +93,7 @@ export const renderNotificationEmail = ({
 <p><a href="${escapeHtml(url)}" style="display: inline-block; padding: 10px 16px; background: #2563eb; color: #ffffff; text-decoration: none; border-radius: 4px;">Open</a></p>
 ${action ? `<p><a href="${escapeHtml(actionUrl ?? '')}" style="display: inline-block; padding: 9px 15px; border: 1px solid #2563eb; color: #2563eb; text-decoration: none; border-radius: 4px;">${escapeHtml(action.label)}</a></p>\n` : ''}<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>
 <hr>
-<p style="font-size: 12px; color: #6b7280;">You get this because you have ${escapeHtml(typeName)} emails on. <a href="${escapeHtml(unsubscribePageUrl)}">Stop these emails</a>. <a href="${escapeHtml(settingsUrl)}">Email settings</a>.</p>
+<p style="font-size: 12px; color: #6b7280;">${required ? escapeHtml(reason) : `${escapeHtml(reason)} <a href="${escapeHtml(unsubscribePageUrl)}">Stop these emails</a>.`} <a href="${escapeHtml(settingsUrl)}">Email settings</a>.</p>
 </body>
 </html>`;
 
@@ -92,9 +101,11 @@ ${action ? `<p><a href="${escapeHtml(actionUrl ?? '')}" style="display: inline-b
     subject,
     text,
     html,
-    headers: {
-      'List-Unsubscribe': `<${singleLine(unsubscribeUrl)}>`,
-      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-    },
+    headers: required
+      ? {}
+      : {
+          'List-Unsubscribe': `<${singleLine(unsubscribeUrl)}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
   };
 };
