@@ -147,6 +147,7 @@ export function GradingForm({
 
   const send = async (
     action: () => Promise<unknown>,
+    announcement: string,
     next: 'summary' | 'heading' = 'summary',
   ) => {
     setError(undefined);
@@ -160,7 +161,7 @@ export function GradingForm({
       setEditing(false);
       setPointsError(undefined);
       focusNext.current = next;
-      setStatus('Grade returned');
+      setStatus(announcement);
       await refetch();
     } catch (failure) {
       const code = (failure as { data?: { code?: string } }).data?.code;
@@ -185,21 +186,23 @@ export function GradingForm({
     }
     setPointsError(undefined);
     const body = hasText(feedback) ? { feedback } : {};
-    void send(() =>
-      returned
-        ? amend.mutateAsync({
-            ...ref,
-            reviewRevision,
-            points: parsed.points,
-            ...body,
-          })
-        : returnWork.mutateAsync({
-            ...ref,
-            version,
-            reviewRevision,
-            points: parsed.points,
-            ...body,
-          }),
+    void send(
+      () =>
+        returned
+          ? amend.mutateAsync({
+              ...ref,
+              reviewRevision,
+              points: parsed.points,
+              ...body,
+            })
+          : returnWork.mutateAsync({
+              ...ref,
+              version,
+              reviewRevision,
+              points: parsed.points,
+              ...body,
+            }),
+      'Grade returned',
     );
   };
 
@@ -215,6 +218,7 @@ export function GradingForm({
           reviewRevision,
           feedback,
         }),
+      'Resubmission requested',
       'heading',
     );
   };
