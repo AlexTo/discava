@@ -49,6 +49,7 @@ const render = (handlers: Record<string, Handler> = {}) =>
           courseCount: 0,
         },
       ],
+      'course.queueSummary': () => ({ waiting: 0, oldestSubmittedAt: null }),
       ...handlers,
     },
   });
@@ -66,7 +67,9 @@ describe('the admin home page', () => {
   it('links to each admin area with a description', async () => {
     render();
 
-    const links = await screen.findAllByRole('link');
+    const links = (await screen.findAllByRole('link')).filter(
+      (link) => link.getAttribute('href') !== '/courses',
+    );
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/categories',
       '/reviews',
@@ -107,6 +110,88 @@ describe('the admin home page', () => {
 
     expect(await screen.findByText('Categories')).toBeInTheDocument();
     expect(screen.queryByText(/active categor/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the course review card', () => {
+  const hoursAgo = (hours: number) =>
+    new Date(Date.now() - hours * 3_600_000).toISOString();
+
+  it('shows the count and how long the oldest has waited', async () => {
+    render({
+      'course.queueSummary': () => ({
+        waiting: 3,
+        oldestSubmittedAt: hoursAgo(72),
+      }),
+    });
+
+    expect(
+      await screen.findByText(
+        '3 courses waiting for review. The oldest has waited 3 days.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Review courses' }),
+    ).toHaveAttribute('href', '/courses');
+  });
+
+  it('uses the singular for one course', async () => {
+    render({
+      'course.queueSummary': () => ({
+        waiting: 1,
+        oldestSubmittedAt: hoursAgo(1),
+      }),
+    });
+
+    expect(
+      await screen.findByText(
+        '1 course waiting for review. The oldest has waited 1 hour.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says when the oldest has waited under a minute', async () => {
+    render({
+      'course.queueSummary': () => ({
+        waiting: 2,
+        oldestSubmittedAt: new Date().toISOString(),
+      }),
+    });
+
+    expect(
+      await screen.findByText(
+        '2 courses waiting for review. The oldest has waited less than a minute.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when nothing is waiting', async () => {
+    render();
+
+    expect(
+      await screen.findByText('No courses are waiting for review.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/The oldest has waited/)).not.toBeInTheDocument();
+  });
+
+  it('offers Try again when the load fails, and recovers', async () => {
+    let fail = true;
+    render({
+      'course.queueSummary': () => {
+        if (fail) throw new ApiError('INTERNAL_SERVER_ERROR', 'boom');
+        return { waiting: 2, oldestSubmittedAt: hoursAgo(5) };
+      },
+    });
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    fail = false;
+    retry.click();
+
+    expect(
+      await screen.findByText(
+        '2 courses waiting for review. The oldest has waited 5 hours.',
+      ),
+    ).toBeInTheDocument();
   });
 });
 

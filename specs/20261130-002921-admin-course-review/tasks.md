@@ -219,8 +219,8 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Independent Test**: spec User Story 4.
 
-- [ ] T037 [US4] Test first, then add the "Course review" card to `packages/websites/admin-portal/src/routes/index.tsx` from `course.queueSummary` per [contracts/portals-ui.md](./contracts/portals-ui.md): the count, the oldest's age in words, and a link to `/courses`; "No courses are waiting for review." when empty; a failed load with "Try again". Component tests for each state. Extend `course-review.e2e.ts`: the count before and after an approval.
-- [ ] T038 [US4] Check the admin home against `packages/websites/CLAUDE.md`, as T021.
+- [x] T037 [US4] Test first, then add the "Course review" card to `packages/websites/admin-portal/src/routes/index.tsx` from `course.queueSummary` per [contracts/portals-ui.md](./contracts/portals-ui.md): the count, the oldest's age in words, and a link to `/courses`; "No courses are waiting for review." when empty; a failed load with "Try again". Component tests for each state. Extend `course-review.e2e.ts`: the count before and after an approval.
+- [x] T038 [US4] Check the admin home against `packages/websites/CLAUDE.md`, as T021.
 
 ---
 

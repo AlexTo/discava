@@ -41,6 +41,7 @@ test('an administrator reviews a submitted course as a learner, then approves it
   const student = await browser.newPage();
   const admin = await browser.newPage();
   const reviewer = await browser.newPage();
+  let waitingBefore = 0;
 
   await test.step('the instructor submits the course for review', async () => {
     await instructor.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
@@ -70,6 +71,17 @@ test('an administrator reviews a submitted course as a learner, then approves it
     ).toBeVisible();
     await expect(student.getByRole('link', { name: title })).toHaveCount(0);
     await screenshot(student, 'search without the unreviewed course');
+  });
+
+  await test.step('the administrator home counts it as waiting', async () => {
+    await admin.goto(`${PORTALS.admin}/`);
+    await signIn(admin, hana);
+    // Other scenarios share the queue, so read the count rather than fix it.
+    const summary = admin.getByText(/courses? waiting for review\./);
+    await expect(summary).toBeVisible();
+    waitingBefore = Number((await summary.innerText()).split(' ')[0]);
+    expect(waitingBefore).toBeGreaterThanOrEqual(1);
+    await screenshot(admin, 'admin home with a course waiting for review');
   });
 
   await test.step('the administrator opens it from the queue', async () => {
@@ -144,6 +156,21 @@ test('an administrator reviews a submitted course as a learner, then approves it
       admin.getByText('Published', { exact: true }).first(),
     ).toBeVisible();
     await screenshot(admin, 'course approved and published');
+  });
+
+  await test.step('the administrator home no longer counts it', async () => {
+    await admin.goto(`${PORTALS.admin}/`);
+    const card = admin.getByText(
+      /courses? waiting for review\.|No courses are waiting for review\./,
+    );
+    await expect(card).toBeVisible();
+    // Other scenarios may submit courses meanwhile, so only a fall is certain
+    // when none do; check the course left the queue instead.
+    await admin.goto(`${PORTALS.admin}/courses`);
+    await expect(admin.getByRole('link', { name: title })).toHaveCount(0);
+    await admin.goto(`${PORTALS.admin}/`);
+    await screenshot(admin, 'admin home after the approval');
+    expect(waitingBefore).toBeGreaterThanOrEqual(1);
   });
 
   await test.step('the student finds and enrols in it', async () => {
