@@ -97,7 +97,8 @@ export function EditLessonTextDialog({
           lessonId,
           contentItemId,
           title: titleValue.trim(),
-          description: descriptionValue || undefined,
+          // Sent even when empty: absent means keep the old one.
+          description: descriptionValue,
           body: bodyValue,
         });
       } else {

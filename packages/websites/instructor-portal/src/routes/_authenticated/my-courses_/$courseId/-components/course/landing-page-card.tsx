@@ -28,6 +28,13 @@ interface Item {
 
 const toText = (items: Item[]) => items.map((item) => item.text);
 
+// What a save stores: the server trims each item, and a blank line is an item
+// the visitor would never see, so it's dropped.
+const toSaved = (items: Item[]) =>
+  toText(items)
+    .map((text) => text.trim())
+    .filter(Boolean);
+
 function ItemList({
   label,
   noun,
@@ -207,9 +214,9 @@ export function LandingPageCard({
   useReportUnsavedChanges(
     'landing-page',
     !readOnly &&
-      (JSON.stringify(toText(outcomes)) !==
+      (JSON.stringify(toSaved(outcomes)) !==
         JSON.stringify(learningOutcomes ?? []) ||
-        JSON.stringify(toText(needs)) !== JSON.stringify(requirements ?? [])),
+        JSON.stringify(toSaved(needs)) !== JSON.stringify(requirements ?? [])),
   );
 
   const edited = (set: (items: Item[]) => void) => (items: Item[]) => {
@@ -228,17 +235,21 @@ export function LandingPageCard({
 
   const handleSave = async () => {
     setSaved(false);
+    const savedOutcomes = toSaved(outcomes);
+    const savedNeeds = toSaved(needs);
     try {
-      // A blank line is an item the visitor would never see, so it's dropped.
       await save.mutateAsync({
         courseId,
-        learningOutcomes: toText(outcomes).filter((text) => text.trim()),
-        requirements: toText(needs).filter((text) => text.trim()),
+        learningOutcomes: savedOutcomes,
+        requirements: savedNeeds,
       });
     } catch {
       // Shown below from the mutation's error.
       return;
     }
+    // The form now shows what was stored.
+    setOutcomes(toItems(savedOutcomes));
+    setNeeds(toItems(savedNeeds));
     setSaved(true);
     await queryClient.invalidateQueries({
       queryKey: trpc.course.view.queryKey({ courseId }),

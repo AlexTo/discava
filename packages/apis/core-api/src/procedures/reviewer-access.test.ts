@@ -419,6 +419,17 @@ describe('reading as a reviewer', () => {
     },
   );
 
+  it('videoQuestion.answer grades a reviewer without writing anything', async () => {
+    const out = await as(admin).videoQuestion.answer({
+      ...item,
+      questionId: 'q1',
+      optionIds: ['o1'],
+      contentHash: 'h',
+    });
+    expect(out).toMatchObject({ optionIds: ['o1'], recorded: false });
+    expect(writes).toEqual([]);
+  });
+
   it('videoQuestion.view still gives an enrolled learner none in a course that is not published', async () => {
     setCourse('archived');
     records.enrolment = {
@@ -478,12 +489,6 @@ const WRITES: Record<string, unknown> = {
     durationSeconds: 10,
   },
   'quiz.submitAttempt': { ...quizRef, questionsHash: 'qh', answers: {} },
-  'videoQuestion.answer': {
-    ...item,
-    questionId: 'q1',
-    optionIds: ['o1'],
-    contentHash: 'h',
-  },
   'assignment.uploadUrl': { ...item, fileName: 'a.pdf', fileSize: 3 },
   'assignment.submit': { ...item, objectKey: 'k', fileName: 'a.pdf' },
   'discussion.ask': { ...ref, postId: 'p1', title: 'T', body: 'B' },
@@ -564,6 +569,7 @@ const ACCEPTS_A_REVIEWER = [
   'contentItem.fileUrl',
   'quiz.view',
   'videoQuestion.view',
+  'videoQuestion.answer',
   'transcript.search',
   'announcement.list',
   'discussion.listQuestions',

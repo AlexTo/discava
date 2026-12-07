@@ -4,11 +4,16 @@
  */
 
 import { cn } from 'cn';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface StatusMessageProps {
   /** The sentence to announce; null or '' shows nothing. */
   message: string | null;
+  /**
+   * Changes on every announcement, so the same message is shown and announced
+   * again. Spread the state from useStatusMessage to set it.
+   */
+  messageKey?: number;
   /** Visible (default) or screen-reader only. */
   visuallyHidden?: boolean;
   /** Clear after this many ms (default 5000). */
@@ -17,10 +22,12 @@ interface StatusMessageProps {
 
 /**
  * A live region that is mounted from the first render, so the first message
- * is announced. Setting the same message again announces it again.
+ * is announced. The same message is announced again when `messageKey` changes
+ * (see useStatusMessage) or after it has been null in between.
  */
 function StatusMessage({
   message,
+  messageKey,
   visuallyHidden = false,
   clearAfter = 5000,
 }: StatusMessageProps) {
@@ -39,7 +46,7 @@ function StatusMessage({
       clearTimeout(frame);
       clearTimeout(clear);
     };
-  }, [message, clearAfter]);
+  }, [message, messageKey, clearAfter]);
 
   return (
     <div
@@ -53,5 +60,23 @@ function StatusMessage({
   );
 }
 
+/**
+ * State for a StatusMessage: `<StatusMessage {...status} />`, and call
+ * `announce(text)` after each action. Announcing the same text twice in a row
+ * shows and announces it twice.
+ */
+function useStatusMessage() {
+  const [status, setStatus] = useState<{
+    message: string | null;
+    messageKey: number;
+  }>({ message: null, messageKey: 0 });
+  const announce = useCallback(
+    (message: string | null) =>
+      setStatus((prev) => ({ message, messageKey: prev.messageKey + 1 })),
+    [],
+  );
+  return [status, announce] as const;
+}
+
 export type { StatusMessageProps };
-export { StatusMessage };
+export { StatusMessage, useStatusMessage };

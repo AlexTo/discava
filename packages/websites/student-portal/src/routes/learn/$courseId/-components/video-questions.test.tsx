@@ -114,6 +114,19 @@ describe('VideoWithQuestions', () => {
     });
   });
 
+  it('shows a reviewer the result of a question graded but not recorded', async () => {
+    const { user } = render({
+      'videoQuestion.answer': () => ({ ...answered, recorded: false }),
+    });
+    await reach();
+    await user.click(await screen.findByRole('radio', { name: 'EC2' }));
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Not quite');
+    expect(screen.getByText('Fargate is serverless')).toBeVisible();
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
+  });
+
   it('records nothing on Skip', async () => {
     const answer = vi.fn(() => answered);
     const { user } = render({ 'videoQuestion.answer': answer });

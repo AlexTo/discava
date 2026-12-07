@@ -5,7 +5,11 @@
 
 import { MAX_TRANSACTION_ATTEMPTS } from '@discava/common-server-utils/transaction-retry';
 import { callerFor } from '@discava/common-server-utils/trpc-testing';
-import { DiscussionInputError, postIdTime } from '@discava/core-table';
+import {
+  DiscussionInputError,
+  discussionExcerpt,
+  postIdTime,
+} from '@discava/core-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../init.js';
 import {
@@ -113,6 +117,7 @@ const table = () => ({
   },
   transaction: {
     write: (build: (entities: unknown) => unknown) => ({
+      params: () => build({}),
       go: async () => {
         state.built = build({});
         return write();
@@ -844,6 +849,35 @@ describe('reply', () => {
     await as(ME).reply(input);
     expect(state.built).toEqual(['post-item']);
   });
+
+  it.each(['', '   '])(
+    'answers BAD_REQUEST for the body %j, before any notification is built',
+    async (body) => {
+      discussionWrites.mockImplementation(() => {
+        throw new DiscussionInputError('body must not be empty');
+      });
+      // The real helper refuses a reply with nothing to quote.
+      discussionNotificationWrites.mockImplementation(async (_t, event) => {
+        if (!discussionExcerpt(event.reply.body)) {
+          throw new Error('needs a non-empty string param "excerpt"');
+        }
+        return ['notification-item'];
+      });
+      // The post id's own time, so that it is within the 10 minute window.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(postIdTime(NEW_ID));
+      try {
+        await expect(as(ME).reply({ ...input, body })).rejects.toMatchObject({
+          code: 'BAD_REQUEST',
+          message: 'body must not be empty',
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(discussionNotificationWrites).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
 
   it('leaves no notification when the post fails: a cancelled write is retried, then CONFLICT', async () => {
     write.mockResolvedValue({ canceled: true });

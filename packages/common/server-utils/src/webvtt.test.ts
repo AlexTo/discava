@@ -69,6 +69,15 @@ describe('parseWebVtt', () => {
     ]);
   });
 
+  it('accepts no whitespace around the arrow', () => {
+    const { cues } = parseWebVtt(
+      'WEBVTT\n\n00:00:01.000-->00:00:04.000\nhello world\n',
+    );
+    expect(cues).toEqual([
+      { timing: '00:00:01.000-->00:00:04.000', text: 'hello world' },
+    ]);
+  });
+
   it('accepts a BOM and CRLF line ends', () => {
     const crlf = parseWebVtt(rich.replace(/\n/g, '\r\n'));
     expect(crlf.cues).toEqual(parseWebVtt(rich).cues);

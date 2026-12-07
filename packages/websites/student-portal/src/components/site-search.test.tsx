@@ -49,6 +49,12 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('SiteSearch suggestions', () => {
+  it('limits the text to what the API accepts', async () => {
+    const { box } = await open();
+
+    expect(box).toHaveAttribute('maxlength', '200');
+  });
+
   it('sends no request for under 3 characters', async () => {
     const { calls, type } = await open();
 

@@ -30,7 +30,7 @@ Required map, no default in the entity; nothing reads a missing value as "no cri
 | `criteriaVersion` | number | always |
 | `requireQuizPass` | boolean | always |
 | `minUploadScorePercent` | number | when that criterion was in force (Phase 8) |
-| `itemCount` | number ≥ 1 | always: effectively visible items at issue |
+| `itemCount` | number ≥ 1 | always: effectively visible items the learner completed, at issue (none issues no certificate) |
 | `assessedItemCount` | number ≥ 0 | always: length of `assessedItems` |
 | `assessedItems` | list of `{ contentItemId, kind: 'quiz' \| 'upload', scorePercent, passMarkPercent? }` | always (empty when nothing was required). Internal: no API returns it |
 | `passMarkLowest`, `passMarkHighest` | number | when at least one assessed quiz |

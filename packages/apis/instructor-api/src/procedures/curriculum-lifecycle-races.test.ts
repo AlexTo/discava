@@ -37,6 +37,7 @@ import {
   moduleKey,
   NOT_ARCHIVED,
   resolves,
+  setCourseStatus,
   TEXT_BODY,
   textItem,
   transactionGo,
@@ -412,6 +413,65 @@ describe('parent archived between the checks and the write', () => {
       ]);
     },
   );
+
+  it.each([
+    ['deleteLesson', lessonKey],
+    ['deleteContentItem', itemKey('item-1')],
+  ] as const)(
+    '%s archive is refused when the module is archived in the meantime',
+    async (procedure, input) => {
+      setCourseStatus('published');
+      moduleGet
+        .mockReturnValueOnce(resolves(module))
+        .mockReturnValue(resolves(archivedModule));
+      // The course check is first, then the module's.
+      transactionGo.mockResolvedValue(refusedAt(1));
+
+      await expect((callAs() as any)[procedure](input)).rejects.toMatchObject({
+        code: 'PRECONDITION_FAILED',
+        message: 'Restore the module first',
+      });
+    },
+  );
+
+  // A repeat of the same delete (double-click, client retry) that loses the
+  // race to the first request still gets what it asked for.
+  it('deleteLesson returns the lesson when a concurrent delete archived it first', async () => {
+    setCourseStatus('published');
+    lessonGet
+      .mockReturnValueOnce(resolves(lesson))
+      .mockReturnValue(resolves(archivedLesson));
+    // The course and module checks pass, the lesson's own condition fails.
+    transactionGo.mockResolvedValue(refusedAt(2));
+
+    const result = await callAs().deleteLesson(lessonKey);
+
+    expect(result.archivedAt).toBe(ARCHIVED_AT);
+  });
+
+  it('deleteContentItem returns the item when a concurrent delete archived it first', async () => {
+    setCourseStatus('published');
+    const archivedItem = textItem('item-1', { archivedAt: ARCHIVED_AT });
+    contentItemGet
+      .mockReturnValueOnce(resolves(textItem('item-1')))
+      .mockReturnValue(resolves(archivedItem));
+    // The course, module and lesson checks pass, the item's condition fails.
+    transactionGo.mockResolvedValue(refusedAt(3));
+
+    const result = await callAs().deleteContentItem(itemKey('item-1'));
+
+    expect(result.archivedAt).toBe(ARCHIVED_AT);
+  });
+
+  it('deleteContentItem is a CONFLICT when its write fails but the item is not archived', async () => {
+    setCourseStatus('published');
+    contentItemGet.mockReturnValue(resolves(textItem('item-1')));
+    transactionGo.mockResolvedValue(refusedAt(3));
+
+    await expect(
+      callAs().deleteContentItem(itemKey('item-1')),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
 
   it.each([
     [

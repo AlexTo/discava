@@ -164,8 +164,13 @@ export const saveBranding = adminProcedure
         now: new Date().toISOString(),
       });
     } catch (error) {
+      // Re-read so a key another save has since stored stays attached.
+      const latest = await getBrand(coreTable).catch(() => undefined);
+      const inUse = new Set(kinds.map((kind) => latest?.[KEY_FIELDS[kind]]));
       await Promise.all(
-        added.map((key) => bestEffortDetachPublicMediaObject(ctx.logger, key)),
+        added
+          .filter((key) => latest && !inUse.has(key))
+          .map((key) => bestEffortDetachPublicMediaObject(ctx.logger, key)),
       );
       if (error instanceof BrandConflictError) {
         throw new TRPCError({ code: 'CONFLICT', message: CONFLICT_MESSAGE });

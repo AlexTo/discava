@@ -230,7 +230,8 @@ export function AttachLessonFileDialog({
           lessonId,
           contentItemId,
           title: titleValue.trim(),
-          description: descriptionValue || undefined,
+          // Sent even when empty: absent means keep the old one.
+          description: descriptionValue,
           ...(pendingUpload && {
             objectKey: pendingUpload.objectKey,
             fileName: pendingUpload.fileName,

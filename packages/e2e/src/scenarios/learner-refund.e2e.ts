@@ -4,7 +4,7 @@
  */
 
 import type { Page } from '@playwright/test';
-import { connectLocalStripe } from '../helpers/api.js';
+import { apiUser, connectLocalStripe } from '../helpers/api.js';
 import {
   addLesson,
   addModule,
@@ -12,6 +12,7 @@ import {
   createCourse,
   publishCourse,
 } from '../helpers/instructor-portal.js';
+import { createPricedCourseViaApi } from '../helpers/payment.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import {
@@ -616,5 +617,177 @@ test("a failed partial refund does not shorten the student's own refund", async 
     expect(
       (await sessionRefunds(sessionId)).map(({ amount }) => amount),
     ).toEqual([1999]);
+  });
+});
+
+// An operator refunds part of the order from the Stripe dashboard. The dialog
+// promises what the student's own refund will return, not the full price
+// (#1545).
+test('the refund dialog promises only what is left after a partial refund', async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E partial refund dialog course');
+  await connectLocalStripe();
+
+  await test.step('an instructor publishes a course priced at 19.99', async () => {
+    const instructor = await browser.newPage();
+    await instructor.goto(`${PORTALS.instructor}/my-courses`);
+    await signIn(instructor, newUser('Rae', ['instructor']));
+    await createCourse(instructor, {
+      title,
+      summary: 'A course partly refunded by an operator.',
+    });
+    await instructor.getByLabel('Price', { exact: true }).fill('19.99');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+    await addModule(instructor, 'Module one');
+    await addLesson(instructor, 'Lesson one');
+    await addTextItem(instructor, { title: 'Reading one', body: 'Refund.' });
+    await publishCourse(instructor);
+  });
+
+  const student = await browser.newPage();
+  let sessionId = '';
+  await test.step('a student buys the course', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Sign in to buy' }).click();
+    await student
+      .getByRole('dialog', { name: 'Sign in to buy' })
+      .getByRole('link', { name: 'Continue to sign in' })
+      .click();
+    await signIn(student, newUser('Ivy', ['student']));
+    await student.getByRole('button', { name: 'Buy now' }).click();
+    await student.waitForURL(/\/stripe\/pay\//);
+    sessionId = sessionIdOf(student.url());
+    await student.getByRole('button', { name: 'Pay', exact: true }).click();
+    await student.waitForURL(
+      /\/learn\/[0-9a-f-]+\/(lesson\/[0-9a-f-]+|home)$/,
+      { timeout: 30_000 },
+    );
+  });
+
+  await test.step("an operator's partial refund of 5.00 goes through", async () => {
+    await refundSession(sessionId, 500);
+    await expect
+      .poll(
+        async () => (await sessionRefunds(sessionId)).map((r) => r.amount),
+        { timeout: 30_000 },
+      )
+      .toEqual([500]);
+  });
+
+  await test.step('the dialog says the student will get the remaining 14.99', async () => {
+    const dialog = student.getByRole('dialog', { name: 'Request a refund' });
+    // The order records the refund when Stripe's notice arrives.
+    await expect(async () => {
+      await openCourse(student, title);
+      await student.getByRole('button', { name: 'Request a refund' }).click();
+      await expect(dialog).toContainText('You will be refunded $14.99.', {
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 30_000 });
+    await expect(dialog).not.toContainText('$19.99');
+    await screenshot(student, 'refund-dialog-after-a-partial-refund');
+    await dialog.getByRole('button', { name: 'Request refund' }).click();
+    await expect(student.getByText(/Your enrolment has ended\./)).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(
+      (await sessionRefunds(sessionId)).map(({ amount }) => amount),
+    ).toEqual([500, 1499]);
+  });
+});
+
+// The refund is the student's whatever the course costs now: when the
+// instructor makes the course free, the student who paid still sees it.
+test('a student who paid can still ask for a refund once the course is free', async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E refund after free course');
+  await connectLocalStripe();
+  const instructor = await browser.newPage();
+
+  await test.step('an instructor publishes a course priced at 19.99', async () => {
+    await instructor.goto(`${PORTALS.instructor}/my-courses`);
+    await signIn(instructor, newUser('Rae', ['instructor']));
+    await createCourse(instructor, {
+      title,
+      summary: 'A course made free after a student paid for it.',
+    });
+    await instructor.getByLabel('Price', { exact: true }).fill('19.99');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+    await addModule(instructor, 'Module one');
+    await addLesson(instructor, 'Lesson one');
+    await addTextItem(instructor, { title: 'Reading one', body: 'Refund.' });
+    await publishCourse(instructor);
+  });
+
+  const student = await browser.newPage();
+  await test.step('a student buys the course', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Sign in to buy' }).click();
+    await student
+      .getByRole('dialog', { name: 'Sign in to buy' })
+      .getByRole('link', { name: 'Continue to sign in' })
+      .click();
+    await signIn(student, newUser('Gus', ['student']));
+    await buy(student);
+  });
+
+  await test.step('the instructor makes the course free', async () => {
+    await instructor.reload();
+    await instructor.getByLabel('Price', { exact: true }).fill('0');
+    await instructor.getByRole('button', { name: 'Save price' }).click();
+    await expect(instructor.getByText('Saved', { exact: true })).toBeVisible();
+  });
+
+  await test.step('the course page still offers the student a refund', async () => {
+    await openCourse(student, title);
+    await expect(
+      student.getByText(/You can request a refund until/),
+    ).toBeVisible();
+    await expect(
+      student.getByRole('button', { name: 'Request a refund' }),
+    ).toBeVisible();
+    await screenshot(student, 'refund-offered-after-the-course-became-free');
+  });
+});
+
+// An archived course's landing page is gone, so its course home is where a
+// student who paid can still ask for their money back.
+test('a student who paid can ask for a refund in an archived course', async ({
+  browser,
+}) => {
+  const title = uniqueName('E2E refund after archive course');
+  await connectLocalStripe();
+  const instructor = await apiUser('Ines', ['instructor']);
+  const course = await createPricedCourseViaApi(instructor, title);
+  const student = await browser.newPage();
+
+  await test.step('a student buys the course', async () => {
+    await openCourse(student, title);
+    await student.getByRole('button', { name: 'Sign in to buy' }).click();
+    await student
+      .getByRole('dialog', { name: 'Sign in to buy' })
+      .getByRole('link', { name: 'Continue to sign in' })
+      .click();
+    await signIn(student, newUser('Ona', ['student']));
+    await buy(student);
+  });
+
+  await test.step('the instructor archives the course', async () => {
+    await instructor.instructor.course.archive.mutate({
+      courseId: course.courseId,
+    });
+  });
+
+  await test.step('the course home still offers the student a refund', async () => {
+    await student.goto(`${PORTALS.student}/learn/${course.courseId}/home`);
+    await expect(student.getByText('This course is archived')).toBeVisible();
+    await expect(
+      student.getByRole('button', { name: 'Request a refund' }),
+    ).toBeVisible();
+    await screenshot(student, 'refund-offered-in-an-archived-course');
   });
 });

@@ -4,7 +4,7 @@
  */
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StatusMessage } from './status-message';
+import { StatusMessage, useStatusMessage } from './status-message';
 
 describe('StatusMessage', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -41,5 +41,39 @@ describe('StatusMessage', () => {
       vi.advanceTimersByTime(10);
     });
     expect(screen.getByRole('status')).toHaveTextContent('Saved');
+  });
+
+  it('shows and announces the same message again when announced twice', () => {
+    function Harness() {
+      const [status, announce] = useStatusMessage();
+      return (
+        <>
+          <button type="button" onClick={() => announce('Deleted')}>
+            go
+          </button>
+          <StatusMessage {...status} clearAfter={1000} />
+        </>
+      );
+    }
+    render(<Harness />);
+    act(() => {
+      screen.getByRole('button').click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Deleted');
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    act(() => {
+      screen.getByRole('button').click();
+    });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Deleted');
   });
 });

@@ -2,8 +2,8 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   renderWithInstructorApi,
@@ -11,6 +11,13 @@ import {
 import { CourseCatalogueForm } from './course-catalogue-form';
 
 const COURSE_ID = 'course-1';
+
+const reported = vi.hoisted(() => ({ dirty: false }));
+vi.mock('./unsaved-changes-context', () => ({
+  useReportUnsavedChanges: (_section: string, dirty: boolean) => {
+    reported.dirty = dirty;
+  },
+}));
 
 const CATEGORIES = [
   { id: 'cat-1', name: 'Data' },
@@ -37,6 +44,27 @@ const save = () =>
   screen.getByRole('button', { name: 'Save catalogue details' });
 
 describe('CourseCatalogueForm', () => {
+  it('is clean when a duration typed as "05" is the saved 5, and saving shows 5', async () => {
+    const { user } = renderForm({ durationHours: 5 });
+    const field = screen.getByLabelText('Duration (hours)');
+
+    fireEvent.change(field, { target: { value: '05' } });
+    expect(field).toHaveValue(5);
+    expect(reported.dirty).toBe(false);
+    await user.click(save());
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(field).toHaveValue(5);
+    expect(reported.dirty).toBe(false);
+  });
+
+  it('is dirty when the duration differs from the saved one', async () => {
+    const { user } = renderForm({ durationHours: 5 });
+
+    await user.type(screen.getByLabelText('Duration (hours)'), '0');
+    expect(reported.dirty).toBe(true);
+  });
+
   it('adds tags on Enter and comma, and removes them', async () => {
     const { user } = renderForm();
 

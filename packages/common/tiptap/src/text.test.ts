@@ -78,6 +78,17 @@ describe('plainTextExcerpt', () => {
     expect(excerpt).toBe(`${'x'.repeat(49)}…`);
   });
 
+  it.each([
+    ['emoji', '😀'.repeat(150), 200, `${'😀'.repeat(99)}…`],
+    ['CJK', '漢'.repeat(300), 50, `${'漢'.repeat(49)}…`],
+    ['a ZWJ sequence', '👨‍👩‍👧'.repeat(50), 30, `${'👨‍👩‍👧'.repeat(3)}…`],
+  ])('never cuts %s mid-character', (_name, body, max, expected) => {
+    const excerpt = plainTextExcerpt(doc(paragraph(text(body))), max);
+
+    expect(excerpt).toBe(expected);
+    expect(excerpt.length).toBeLessThanOrEqual(max);
+  });
+
   it('adds no ellipsis when nothing is cut', () => {
     expect(plainTextExcerpt(doc(paragraph(text('Short'))), 5)).toBe('Short');
   });

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   renderWithInstructorApi,
@@ -11,6 +11,13 @@ import {
 import { LandingPageCard } from './landing-page-card';
 
 const COURSE_ID = 'course-1';
+
+const reported = vi.hoisted(() => ({ dirty: false }));
+vi.mock('./unsaved-changes-context', () => ({
+  useReportUnsavedChanges: (_section: string, dirty: boolean) => {
+    reported.dirty = dirty;
+  },
+}));
 
 const renderCard = (
   props: Partial<Parameters<typeof LandingPageCard>[0]> = {},
@@ -158,6 +165,22 @@ describe('LandingPageCard', () => {
       learningOutcomes: ['Build'],
       requirements: ['A laptop'],
     });
+  });
+
+  it('is clean after saving a trailing space and an empty row', async () => {
+    const { user } = renderCard({
+      learningOutcomes: ['Build an app'],
+      requirements: [],
+    });
+
+    await user.type(outcomeInputs()[0], ' ');
+    await user.click(addOutcome());
+    await user.click(screen.getByRole('button', { name: 'Save landing page' }));
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    await waitFor(() => expect(reported.dirty).toBe(false));
+    expect(outcomeInputs()).toHaveLength(1);
+    expect(outcomeInputs()[0]).toHaveValue('Build an app');
   });
 
   it('shows a server error inline and keeps the edits', async () => {

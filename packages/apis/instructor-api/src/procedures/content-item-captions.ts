@@ -8,6 +8,7 @@ import {
   CAPTION_MAX_BYTES,
   captionKey,
   captionUploadKey,
+  findInvalidCueTiming,
   isWebVtt,
 } from '@discava/common-server-utils/captions';
 import {
@@ -208,6 +209,14 @@ export const attachContentItemCaption = courseProcedure
         message: 'The file is not a WebVTT caption file',
       });
     }
+    const badTiming = findInvalidCueTiming(bytes);
+    if (badTiming !== undefined) {
+      await bestEffortDeleteCaptionUpload(ctx.logger, uploadKey);
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: `The caption file has a cue with an invalid time (24 hours at most, start before end): ${badTiming}`,
+      });
+    }
 
     const rev = item.captionTracksRev ?? 0;
     const trackId = randomUUID();
@@ -239,18 +248,19 @@ export const attachContentItemCaption = courseProcedure
     // after it was read.
     await putCaptionFile(key, bytes);
     try {
-      await coreTable.entities.contentItem
-        .patch(ref)
-        .set({
-          captionTracks: change.tracks,
-          captionTracksRev: rev + 1,
-          // A track now exists, so captioning is no longer waiting or failed.
-          ...(item.captionsStatus === 'failed' ||
-          item.captionsStatus === 'pending'
-            ? { captionsStatus: 'ready' as const }
-            : {}),
-        })
-        .remove(['captionsPendingSince'])
+      const patch = coreTable.entities.contentItem.patch(ref).set({
+        captionTracks: change.tracks,
+        captionTracksRev: rev + 1,
+        // A track now exists, so captioning is no longer failed. A pending
+        // status stays: Transcribe's result is still applied when it arrives.
+        ...(item.captionsStatus === 'failed'
+          ? { captionsStatus: 'ready' as const }
+          : {}),
+      });
+      await (item.captionsStatus === 'failed'
+        ? patch.remove(['captionsPendingSince'])
+        : patch
+      )
         .where(captionWriteCondition(rev, nonce))
         .go();
     } catch (error) {

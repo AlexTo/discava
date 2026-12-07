@@ -354,6 +354,40 @@ describe('CourseHome', () => {
     expect(screen.getByText(long('d'))).toHaveClass('[overflow-wrap:anywhere]');
   });
 
+  it('lets a student who paid ask for a refund in an archived course', async () => {
+    renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: handlers({
+        'course.view': () => course({ status: 'archived' }),
+        'course.myEnrolment': () => ({ ...enrolment, paidFor: true }),
+        'payment.myOrder': () => ({
+          status: 'paid',
+          amount: 2000,
+          currency: 'USD',
+          paidAt: '2026-11-06T10:00:00.000Z',
+          refundWindowDays: 14,
+          refundableUntil: '2026-11-20T10:00:00.000Z',
+          canRequestRefund: true,
+        }),
+      }),
+    });
+
+    expect(
+      await screen.findByRole('button', { name: 'Request a refund' }),
+    ).toBeVisible();
+  });
+
+  it('shows no refund controls in an archived course to a student who did not pay', async () => {
+    renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: handlers({
+        'course.view': () => course({ status: 'archived' }),
+        'payment.myOrder': () => null,
+      }),
+    });
+
+    await screen.findByText('This course is archived');
+    expect(screen.queryByRole('button', { name: /refund|leave/i })).toBeNull();
+  });
+
   it('lists the outline and starts at the first lesson', async () => {
     renderWithCoreApi(<CourseHome courseId="course-1" />, {
       handlers: handlers(),

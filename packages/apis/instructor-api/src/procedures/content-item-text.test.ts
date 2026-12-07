@@ -299,6 +299,12 @@ describe('updateContentItemText', () => {
     expect(contentItemPatchSet).toHaveBeenCalledWith({ body: newBody });
   });
 
+  it('clears the description when sent empty', async () => {
+    await callAs().updateContentItemText({ ...input, description: '' });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith({ description: '' });
+  });
+
   it('throws BAD_REQUEST when the existing content item is not text', async () => {
     contentItemGet.mockReturnValue({
       go: vi.fn().mockResolvedValue({ data: contentItem }),

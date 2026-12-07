@@ -237,7 +237,8 @@ export function AttachLessonVideoDialog({
           lessonId,
           contentItemId,
           title: titleValue.trim(),
-          description: descriptionValue || undefined,
+          // Sent even when empty: absent means keep the old one.
+          description: descriptionValue,
           ...(pendingUpload && {
             objectKey: pendingUpload.objectKey,
             mimeType: pendingUpload.mimeType,

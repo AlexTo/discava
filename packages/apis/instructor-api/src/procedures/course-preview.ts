@@ -58,6 +58,7 @@ import {
 import {
   ALLOWED_VIDEO_TYPES,
   UPLOAD_URL_EXPIRY_SECONDS,
+  videoContentType,
 } from './content-item-video.js';
 
 const TOO_LONG_MESSAGE = 'A preview can be at most 5 minutes long';
@@ -96,7 +97,7 @@ export const createUploadUrl = courseInstructorProcedure(
     const { courseId, fileName } = input;
 
     const ext = extname(fileName).slice(1).toLowerCase();
-    const contentType = ALLOWED_VIDEO_TYPES[ext];
+    const contentType = videoContentType(ext);
     if (!contentType) {
       throw new TRPCError({
         code: 'BAD_REQUEST',
@@ -199,7 +200,7 @@ export const create = courseInstructorProcedure(CreateCoursePreviewInputSchema)
           submissionNonce,
           durationSeconds: Math.round(durationSeconds),
           uploadedBy: ctx.user.sub,
-          mimeType: ALLOWED_VIDEO_TYPES[extname(rawKey).slice(1).toLowerCase()],
+          mimeType: videoContentType(extname(rawKey).slice(1).toLowerCase()),
           // Watched by the transcode reconciler until ready or failed.
           ...transcodePendingFrom(new Date()),
         })
@@ -287,7 +288,7 @@ export const replace = courseInstructorProcedure(
           submissionNonce,
           durationSeconds: Math.round(durationSeconds),
           uploadedBy: ctx.user.sub,
-          mimeType: ALLOWED_VIDEO_TYPES[extname(rawKey).slice(1).toLowerCase()],
+          mimeType: videoContentType(extname(rawKey).slice(1).toLowerCase()),
           // The ready version keeps playing as the previous one; replacing a
           // replacement in flight, or a failed one, keeps the one it had.
           ...(existing.status === 'ready' &&

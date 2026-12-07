@@ -321,6 +321,66 @@ describe('ReviewsScreen', () => {
     expect(await screen.findByText('Response deleted')).toBeVisible();
   });
 
+  it('announces "Response deleted" again for a second deletion', async () => {
+    let answered = true;
+    const { user } = render({
+      instructor: {
+        'review.list': () => ({
+          items: [review(2, answered ? { response } : {})],
+        }),
+        'review.respond': () => {
+          answered = true;
+          return review(2, { response });
+        },
+        'review.deleteResponse': () => {
+          answered = false;
+          return review(2);
+        },
+      },
+    });
+    const deleteResponse = async () => {
+      await user.click(
+        await screen.findByRole('button', {
+          name: "Delete response to Student 2's review",
+        }),
+      );
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Delete response',
+        }),
+      );
+    };
+    // Every time the region shows the message, however briefly.
+    let shown = 0;
+    const observer = new MutationObserver(() => {
+      if (screen.getByRole('status').textContent === 'Response deleted') {
+        shown += 1;
+      }
+    });
+
+    await deleteResponse();
+    expect(await screen.findByText('Response deleted')).toBeVisible();
+    observer.observe(screen.getByRole('status'), {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    const shownOnce = shown;
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: "Respond to Student 2's review",
+      }),
+    );
+    await user.type(screen.getByLabelText('Response'), 'Thanks!');
+    await user.click(screen.getByRole('button', { name: 'Save response' }));
+    await deleteResponse();
+
+    await waitFor(() => expect(shown).toBeGreaterThan(shownOnce));
+    expect(await screen.findByText('Response deleted')).toBeVisible();
+    observer.disconnect();
+  });
+
   it('shows a failed delete and keeps the dialog', async () => {
     const { user } = render({
       instructor: {

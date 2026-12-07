@@ -582,6 +582,12 @@ describe('updateContentItemFile', () => {
     expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
   });
 
+  it('clears the description when sent empty', async () => {
+    await callAs().updateContentItemFile({ ...itemKey, description: '' });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith({ description: '' });
+  });
+
   it('throws NOT_FOUND for an item that is not a file', async () => {
     contentItemGet.mockReturnValue({
       go: vi.fn().mockResolvedValue({ data: { ...fileItem, type: 'text' } }),
