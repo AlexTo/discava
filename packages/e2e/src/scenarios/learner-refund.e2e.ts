@@ -24,6 +24,7 @@ import {
   sessionRefunds,
 } from '../helpers/stripe-stand-in.js';
 import {
+  expectAfterReloads,
   markItemDone,
   openCourse,
   startFirstLesson,
@@ -842,14 +843,19 @@ test('a failed refund made in the Stripe dashboard is shown to the student and t
     await failNextRefund(sessionId);
     await refundSession(sessionId);
     await student.goto(`${PORTALS.student}/my-learning`);
-    await student
-      .getByRole('button', { name: /^Notifications/ })
-      .click({ timeout: 30_000 });
-    await expect(
-      student.getByRole('button', {
-        name: new RegExp(`Unread: The refund for ${title} failed`),
-      }),
-    ).toBeVisible({ timeout: 30_000 });
+    // The notification is created when the refund.failed event is handled in
+    // the background, so a panel loaded before that doesn't list it: reload
+    // and reopen the panel until it does.
+    await expectAfterReloads(student, async () => {
+      await student
+        .getByRole('button', { name: /^Notifications/ })
+        .click({ timeout: 5_000 });
+      await expect(
+        student.getByRole('button', {
+          name: new RegExp(`Unread: The refund for ${title} failed`),
+        }),
+      ).toBeVisible({ timeout: 5_000 });
+    });
     await screenshot(student, 'dashboard-refund-failed');
     await openCourse(student, title);
     await expect(student.getByText(/Your enrolment has ended\./)).toHaveCount(
