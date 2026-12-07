@@ -4,6 +4,7 @@
  */
 import { createCoreTableService } from '@discava/core-table';
 import {
+  accessTokenFor,
   anonymousCoreClient,
   apiUser,
   createDraftCourseViaApi,
@@ -15,6 +16,7 @@ import {
   submitCourseForReview,
 } from '../helpers/instructor-portal.js';
 import { localSubFor } from '../helpers/notification.js';
+import { startCheckout } from '../helpers/payment.js';
 import { PORTALS } from '../helpers/portals.js';
 import { screenshot } from '../helpers/screenshots.js';
 import { enrol, lessonItem, openCourse } from '../helpers/student-portal.js';
@@ -332,10 +334,11 @@ test('an administrator takes a course down and restores it', async ({
     await expect(
       anonymousCoreClient().course.publicView.query({ courseId }),
     ).rejects.toMatchObject({ data: { code: 'NOT_FOUND' } });
-    const newcomer = await apiUser('Nia', ['student']);
+    // Checkout reads the request's origin, which startCheckout sends.
     await expect(
-      newcomer.core.payment.checkout.mutate({ courseId }),
+      startCheckout(await accessTokenFor(['student'], 'Nia'), courseId),
     ).rejects.toMatchObject({ data: { code: 'NOT_FOUND' } });
+    const newcomer = await apiUser('Nia', ['student']);
     await expect(
       newcomer.core.course.enrol.mutate({ courseId }),
     ).rejects.toMatchObject({ data: { code: 'NOT_FOUND' } });
