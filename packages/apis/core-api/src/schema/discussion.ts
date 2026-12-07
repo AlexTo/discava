@@ -2,8 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { DISCUSSION_BODY_MAX, DISCUSSION_TITLE_MAX } from '@discava/core-table';
+
 import { entityId } from '@discava/common-server-utils/entity-id';
+import { DISCUSSION_BODY_MAX, DISCUSSION_TITLE_MAX } from '@discava/core-table';
 import { z } from 'zod';
 
 // specs/_archive/20261116-013334-lesson-discussions/contracts/core-api-discussion.md.

@@ -13,6 +13,7 @@ import {
   myEnrolment,
   unenrol,
 } from './enrolment.js';
+import { takenDown } from './taken-down-course.fixtures.js';
 
 const {
   enrolmentGet,
@@ -211,6 +212,16 @@ describe('enrol', () => {
     },
   );
 
+  it('is NOT_FOUND for a priced course an administrator took down', async () => {
+    cancelled('ConditionalCheckFailed', undefined);
+    storedEnrolment(null);
+    storedCourse(takenDown({ priceAmount: 4900 }));
+
+    await expect(
+      callAsUser().enrol({ courseId: 'course-1' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
   it('returns the existing enrolment of a student who enrolled before the course was priced', async () => {
     cancelled('ConditionalCheckFailed', 'ConditionalCheckFailed');
     storedCourse({ status: 'published', priceAmount: 4900 });
@@ -269,6 +280,16 @@ describe('enrol', () => {
         ).rejects.toMatchObject({ code: 'NOT_FOUND' });
       },
     );
+
+    it('is NOT_FOUND in a course an administrator took down', async () => {
+      readAfter(dropped);
+      restoreFreeEnrolment.mockResolvedValue('course-unavailable');
+      storedCourse(takenDown({ priceAmount: 0 }));
+
+      await expect(
+        callAsUser().enrol({ courseId: 'course-1' }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
 
     it('is read again and returned when it is no longer dropped', async () => {
       readAfter(dropped, enrolment);
@@ -440,6 +461,7 @@ describe('dismissFirstLessonPrompt', () => {
     ['a published course', { status: 'published' }, 'FORBIDDEN'],
     ['an archived course', { status: 'archived' }, 'NOT_FOUND'],
     ['a draft course', { status: 'draft' }, 'NOT_FOUND'],
+    ['a taken-down course', takenDown({}), 'NOT_FOUND'],
     ['a missing course', null, 'NOT_FOUND'],
   ])(
     'refuses a caller who is not enrolled in %s',

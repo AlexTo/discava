@@ -791,6 +791,7 @@ describe('refundFailures', () => {
         amount: 1999,
         currency: 'USD',
         paymentIntentId: 'pi_1',
+        status: 'refunded',
         refundFailedAt: '2026-11-28T00:19:25.000Z',
         refundedAmount: 1999,
       },
@@ -808,7 +809,31 @@ describe('refundFailures', () => {
           currency: 'USD',
           paymentIntentId: 'pi_1',
           refundFailedAt: '2026-11-28T00:19:25.000Z',
+          operatorRefund: false,
         },
+      ],
+    });
+  });
+
+  it('lists a paid order whose operator refund failed, dated by refundCorrectedAt, and flags it', async () => {
+    mocks.listFailedRefunds.mockResolvedValue([
+      {
+        orderId: 'o2',
+        userId: 'u1',
+        status: 'paid',
+        courseTitle: 'Course',
+        amount: 1999,
+        currency: 'USD',
+        refundCorrectedAt: '2026-12-07T06:00:00.000Z',
+      },
+    ]);
+    expect(await callAs().refundFailures()).toEqual({
+      failures: [
+        expect.objectContaining({
+          orderId: 'o2',
+          refundFailedAt: '2026-12-07T06:00:00.000Z',
+          operatorRefund: true,
+        }),
       ],
     });
   });

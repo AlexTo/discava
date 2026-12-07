@@ -85,10 +85,10 @@ import {
   deleteReview,
   editReview,
   listReviews,
-  reviewLandingList,
-  reviewLandingSummary,
   myReview,
   postReview,
+  reviewLandingList,
+  reviewLandingSummary,
   reviewSummary,
 } from './procedures/review.js';
 import {

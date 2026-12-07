@@ -167,7 +167,7 @@ export const courseCheck = (courseId = COURSE_ID) => ({
   entity: 'course',
   op: 'check',
   key: { courseId },
-  condition: 'exists(courseId) AND status <> archived',
+  condition: 'exists(courseId) AND (status <> archived OR exists(takedown))',
 });
 
 // The two checks every write under a module (and lesson) carries: the

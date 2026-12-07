@@ -40,6 +40,14 @@ describe('CourseReviewBanner', () => {
     );
   });
 
+  it('scrolls a long message inside the banner, reachable by keyboard', () => {
+    render(<CourseReviewBanner state="draft" latestDecision={decision()} />);
+
+    const message = screen.getByLabelText('Feedback');
+    expect(message).toHaveAttribute('tabindex', '0');
+    expect(message).toHaveClass('max-h-60', 'overflow-y-auto');
+  });
+
   it('renders a message with a script tag as text', () => {
     const message = '<script>alert(1)</script><b>bold</b>';
     const { container } = render(

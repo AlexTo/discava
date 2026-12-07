@@ -23,8 +23,9 @@ import type { WebhookDeps } from '../webhook-deps.js';
  * enrolment is restored, and the student is told (the notification's key is
  * the order, so a repeat is a duplicate). If no refund was requested (an
  * operator's, in the Stripe dashboard) the order is restored the same way but
- * gets no `refundFailedAt` and the student is not told, as they asked for
- * nothing; it is logged. If the student bought the course
+ * gets no `refundFailedAt` (it follows a request) but `refundCorrectedAt`, which
+ * the admin's refund-failures list shows; the student is told it failed and
+ * their access is back (`order.refund_failed_operator`), and it is logged. If the student bought the course
  * again, the order stays `refunded` and only gets `refundFailedAt`; the
  * student is told the money didn't come back and to contact support. An order
  * refunded automatically (`unavailable`, `duplicate`, `mismatch`) stays
@@ -96,17 +97,19 @@ export const handleRefundFailed = async (
   }
   if (!outcome) return;
   if (outcome === 'operator') {
-    // The student never asked for this refund, so they are not told it
-    // failed, and `refundFailedAt` (which follows a request) is not set.
+    // `refundFailedAt` follows a request, so it is not set; the order carries
+    // `refundCorrectedAt` and the admin's refund-failures list shows it.
     deps.logger.warn('A refund made outside Discava failed; order restored', {
       eventId: event.id,
       type: event.type,
       orderId,
     });
-  } else if (outcome !== 'marked') {
+  }
+  if (outcome !== 'marked') {
     // A publish error is not caught: the delivery fails and Stripe redelivers.
     await publishNotification(coreTable, {
       type: {
+        operator: 'order.refund_failed_operator',
         reversed: 'order.refund_failed',
         repurchased: 'order.refund_failed_repurchased',
         automatic: 'order.refund_failed_automatic',

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { MAX_CAPTION_LANGUAGES } from '@discava/common-server-utils/caption-translation-settings';
-import { isCaptionLanguage } from '@discava/common-web-utils/caption-languages';
 import { entityId } from '@discava/common-server-utils/entity-id';
+import { isCaptionLanguage } from '@discava/common-web-utils/caption-languages';
 import { z } from 'zod';
 
 export const CourseCaptionLanguagesInputSchema = z.object({

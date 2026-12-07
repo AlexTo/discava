@@ -65,6 +65,19 @@ describe('CourseStatusActions', () => {
     },
   );
 
+  it('tells the instructor an administrator took the course down, with Submit for review and no Archive or Restore', () => {
+    renderActions('taken_down');
+
+    expect(
+      screen.getByText(/An administrator took this course down/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Submit for review' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Archive/ })).toBeNull();
+  });
+
   it('says since when a course has been waiting for review', () => {
     renderActions('in_review', {}, '2026-11-20T10:00:00.000Z');
 

@@ -16,6 +16,7 @@ import {
   freePreviewLesson,
   freePreviewVideoUrl,
 } from './free-preview.js';
+import { takenDown } from './taken-down-course.fixtures.js';
 
 const {
   courseGet,
@@ -406,6 +407,12 @@ describe('refusals', () => {
   const gateCases: [string, () => void][] = [
     ['a draft course', () => (course.status = 'draft')],
     ['an archived course', () => (course.status = 'archived')],
+    [
+      'a taken-down course',
+      () => {
+        course = takenDown(course);
+      },
+    ],
     ['a missing course', () => (course = null)],
     ['a hidden module', () => (module.visibility = 'hidden')],
     [

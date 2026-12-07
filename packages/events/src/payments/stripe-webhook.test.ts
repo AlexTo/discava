@@ -793,7 +793,7 @@ describe('a failed refund', () => {
     });
   });
 
-  it('restores an order refunded in the Stripe dashboard without a refundFailedAt or a notification', async () => {
+  it('restores an order refunded in the Stripe dashboard without a refundFailedAt, and tells the student once', async () => {
     Object.assign(state.orders.get('o1'), {
       status: 'refunded',
       refundReason: 'requested',
@@ -810,7 +810,15 @@ describe('a failed refund', () => {
     });
     expect(stored.refundFailedAt).toBeUndefined();
     expect(stored.refundRequestedAt).toBeUndefined();
-    expect(state.notifications.size).toBe(0);
+    expect([...state.notifications.values()]).toEqual([
+      {
+        type: 'order.refund_failed_operator',
+        userId: 'u1',
+        params: { courseTitle: 'Algebra', courseId: 'c1' },
+        dedupeKey: 'o1',
+        occurredAt: '2026-11-19T09:00:00.000Z',
+      },
+    ]);
     expect(logger.warn).toHaveBeenCalledWith(
       'A refund made outside Discava failed; order restored',
       expect.objectContaining({ orderId: 'o1' }),

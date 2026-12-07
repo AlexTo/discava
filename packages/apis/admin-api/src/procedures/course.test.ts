@@ -11,11 +11,15 @@ import {
   listCourses,
   queueSummary,
   requestChanges,
+  restore,
+  takeDown,
 } from './course.js';
 
 const {
   approveCourse,
   requestCourseChanges,
+  takeDownCourse,
+  restoreTakenDownCourse,
   courseGet,
   courseQueryByStatus,
   courseInstructorQueryPrimary,
@@ -28,6 +32,8 @@ const {
 } = vi.hoisted(() => ({
   approveCourse: vi.fn(),
   requestCourseChanges: vi.fn(),
+  takeDownCourse: vi.fn(),
+  restoreTakenDownCourse: vi.fn(),
   courseGet: vi.fn(),
   courseQueryByStatus: vi.fn(),
   courseInstructorQueryPrimary: vi.fn(),
@@ -43,6 +49,8 @@ vi.mock('@discava/core-table', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@discava/core-table')>()),
   approveCourse,
   requestCourseChanges,
+  takeDownCourse,
+  restoreTakenDownCourse,
   createCoreTableService: vi.fn(async () => ({
     entities: {
       course: { get: courseGet, query: { byStatus: courseQueryByStatus } },
@@ -62,6 +70,8 @@ const router = t.router({
   queueSummary,
   approve,
   requestChanges,
+  takeDown,
+  restore,
 });
 
 const callAs = (groups: string[] | null = ['admin'], sub = 'admin-1') =>
@@ -651,6 +661,122 @@ describe('course.requestChanges', () => {
   });
 });
 
+describe('course.takeDown', () => {
+  beforeEach(() => {
+    userGet.mockReturnValue(
+      resolves({ userId: 'admin-1', givenName: 'Ada', familyName: 'Admin' }),
+    );
+    courseGet.mockReturnValue(resolves(aStoredCourse({ status: 'published' })));
+  });
+
+  it('takes the course down as the calling admin with the trimmed reason', async () => {
+    takeDownCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+
+    const result = await callAs().takeDown({
+      courseId: ID_1,
+      reason: '  Plagiarised material.  ',
+    });
+
+    expect(takeDownCourse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        courseId: ID_1,
+        message: 'Plagiarised material.',
+        actor: { id: 'admin-1', name: 'Ada Admin', role: 'admin' },
+      }),
+    );
+    expect(result.courseId).toBe(ID_1);
+  });
+
+  it('takes down an archived course that was published once', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({
+          status: 'archived',
+          publishedAt: '2026-11-03T00:00:00.000Z',
+        }),
+      ),
+    );
+    takeDownCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+
+    await callAs().takeDown({ courseId: ID_1, reason: 'Reason' });
+
+    expect(takeDownCourse).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires a reason of 1 to 5,000 characters', async () => {
+    takeDownCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+    for (const reason of ['', '   ', 'x'.repeat(5001)]) {
+      await expect(
+        callAs().takeDown({ courseId: ID_1, reason }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
+    expect(takeDownCourse).not.toHaveBeenCalled();
+  });
+
+  it('refuses an archived course that was never published', async () => {
+    courseGet.mockReturnValue(resolves(aStoredCourse({ status: 'archived' })));
+    await expect(
+      callAs().takeDown({ courseId: ID_1, reason: 'Reason' }),
+    ).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message: 'Only a course that was published can be taken down',
+    });
+    expect(takeDownCourse).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['not_found', 'NOT_FOUND', undefined],
+    ['teaches_course', 'FORBIDDEN', "You can't review a course you teach"],
+    ['wrong_state', 'CONFLICT', 'The course is no longer published'],
+    ['already_decided', 'CONFLICT', 'The course is no longer published'],
+  ] as const)('refuses %s as %s', async (outcome, code, message) => {
+    takeDownCourse.mockResolvedValue({ outcome });
+    await expect(
+      callAs().takeDown({ courseId: ID_1, reason: 'Reason' }),
+    ).rejects.toMatchObject({ code, ...(message && { message }) });
+  });
+});
+
+describe('course.restore', () => {
+  beforeEach(() => {
+    userGet.mockReturnValue(
+      resolves({ userId: 'admin-1', givenName: 'Ada', familyName: 'Admin' }),
+    );
+    courseGet.mockReturnValue(resolves(aStoredCourse({ status: 'published' })));
+  });
+
+  it('restores as the calling admin and returns the course', async () => {
+    restoreTakenDownCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+
+    const result = await callAs().restore({ courseId: ID_1 });
+
+    expect(restoreTakenDownCourse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        courseId: ID_1,
+        actor: { id: 'admin-1', name: 'Ada Admin', role: 'admin' },
+      }),
+    );
+    expect(result.courseId).toBe(ID_1);
+  });
+
+  it.each([
+    ['not_found', 'NOT_FOUND', undefined],
+    ['teaches_course', 'FORBIDDEN', "You can't review a course you teach"],
+    ['wrong_state', 'CONFLICT', 'The course is no longer taken down'],
+    [
+      'no_visible_content',
+      'PRECONDITION_FAILED',
+      'Add at least one visible content item before publishing the course',
+    ],
+  ] as const)('refuses %s as %s', async (outcome, code, message) => {
+    restoreTakenDownCourse.mockResolvedValue({ outcome });
+    await expect(callAs().restore({ courseId: ID_1 })).rejects.toMatchObject({
+      code,
+      ...(message && { message }),
+    });
+  });
+});
+
 describe('access', () => {
   it.each([
     ['an instructor who is not an admin', ['instructor']],
@@ -672,8 +798,16 @@ describe('access', () => {
     await expect(
       caller.requestChanges({ courseId: ID_1, feedback: 'Fix it' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      caller.takeDown({ courseId: ID_1, reason: 'Reason' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(caller.restore({ courseId: ID_1 })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
     expect(approveCourse).not.toHaveBeenCalled();
     expect(requestCourseChanges).not.toHaveBeenCalled();
+    expect(takeDownCourse).not.toHaveBeenCalled();
+    expect(restoreTakenDownCourse).not.toHaveBeenCalled();
   });
 
   it('refuses an anonymous caller', async () => {

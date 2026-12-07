@@ -62,6 +62,7 @@ describe('the Payments page', () => {
             currency: 'USD',
             paymentIntentId: 'pi_1',
             refundFailedAt: '2026-11-28T00:19:25.000Z',
+            operatorRefund: false,
           },
         ],
       }),

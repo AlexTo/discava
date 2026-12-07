@@ -56,6 +56,7 @@ type CourseStatusActionsProps = {
     state: 'draft' | 'in_review' | 'published' | 'taken_down' | 'archived';
     required: boolean;
     submittedAt?: string;
+    takenDown?: boolean;
   };
 };
 
@@ -77,7 +78,15 @@ function StatusActions({
         <PublishCourseDialog courseId={courseId} title={title} />
       );
     case 'taken_down':
-      return <SubmitForReviewDialog courseId={courseId} />;
+      return (
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            An administrator took this course down. Fix what the reason says,
+            then submit it for review to bring it back.
+          </p>
+          <SubmitForReviewDialog courseId={courseId} />
+        </div>
+      );
     case 'in_review':
       return (
         <div className="space-y-2">

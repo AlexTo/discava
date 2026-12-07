@@ -89,6 +89,7 @@ export function BrandingForm({
   onReload,
   onSaved,
   onEdited,
+  onUnsavedChange,
   focusSave = false,
 }: {
   saved: SavedBrand;
@@ -97,6 +98,10 @@ export function BrandingForm({
   onSaved: (result: SavedBrand) => void;
   /** Called when the form has unsaved changes. */
   onEdited: () => void;
+  /** Called whenever the form gains or loses unsaved changes (or an upload
+   * in flight), so the page knows when it may start the form again from a
+   * newer revision. */
+  onUnsavedChange: (unsaved: boolean) => void;
   /** Focus Save on mount: the form restarts after a save, replacing the
    * button that was pressed. */
   focusSave?: boolean;
@@ -154,6 +159,18 @@ export function BrandingForm({
   const [confirmingReset, setConfirmingReset] = useState(false);
   // Counts presses of Save with nothing to save, so each one is announced.
   const [nothingToSave, setNothingToSave] = useState(0);
+  // The page hands over a different `saved` without restarting the form only
+  // while nothing is unsaved: take its values in place, so a field the admin
+  // is in keeps focus.
+  const [syncedFrom, setSyncedFrom] = useState(saved);
+  if (saved !== syncedFrom) {
+    setSyncedFrom(saved);
+    setForm(saved.brand);
+    setColourText(saved.brand.colour ?? '');
+    setPreviews({});
+    setServerError(undefined);
+    setNothingToSave(0);
+  }
   const nameField = useRef<HTMLInputElement>(null);
   const colourField = useRef<HTMLInputElement>(null);
   const resetFocus = useReturnFocus(confirmingReset);
@@ -191,6 +208,10 @@ export function BrandingForm({
       onEdited();
     }
   }, [dirty, onEdited]);
+  const unsaved = dirty || uploadRunning;
+  useEffect(() => {
+    onUnsavedChange(unsaved);
+  }, [unsaved, onUnsavedChange]);
 
   const shown = resolveBrand(form, mediaBase);
   const logoUrl = previews.logo ?? shown.logoUrl;

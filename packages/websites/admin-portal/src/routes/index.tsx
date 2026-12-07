@@ -2,13 +2,17 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '@discava/common-shadcn/components/ui/card';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
+import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useAdminApi } from '../api';
@@ -17,12 +21,33 @@ export const Route = createFileRoute('/')({
   component: AdminHome,
 });
 
+const MINUTE = 60_000;
+const DURATIONS: [string, number][] = [
+  ['day', 24 * 60 * MINUTE],
+  ['hour', 60 * MINUTE],
+  ['minute', MINUTE],
+];
+
+// "3 days", "1 hour", or "less than a minute".
+const durationInWords = (since: string, now = Date.now()): string => {
+  const elapsed = now - new Date(since).getTime();
+  for (const [unit, size] of DURATIONS) {
+    if (elapsed >= size) {
+      const count = Math.floor(elapsed / size);
+      return `${count} ${unit}${count === 1 ? '' : 's'}`;
+    }
+  }
+  return 'less than a minute';
+};
+
 const areaId = (to: string) => `area${to.replace(/\//g, '-')}`;
 
 function AdminHome() {
   usePageTitle('Home');
   const trpc = useAdminApi();
   const categories = useQuery(trpc.category.list.queryOptions());
+
+  const queue = useQuery(trpc.course.queueSummary.queryOptions());
 
   // A figure shows once its query has answered; a failed one shows none.
   const activeCategories = categories.data?.filter(
@@ -78,6 +103,35 @@ function AdminHome() {
       <p className="text-sm text-muted-foreground">
         Manage the catalogue and moderate what learners post.
       </p>
+      <Card>
+        <CardHeader>
+          <CardTitle>Course review</CardTitle>
+          {queue.data ? (
+            <CardDescription>
+              {queue.data.waiting === 0 || !queue.data.oldestSubmittedAt
+                ? 'No courses are waiting for review.'
+                : `${queue.data.waiting} ${queue.data.waiting === 1 ? 'course' : 'courses'} waiting for review. The oldest has waited ${durationInWords(queue.data.oldestSubmittedAt)}.`}
+            </CardDescription>
+          ) : null}
+        </CardHeader>
+        <CardContent>
+          {queue.isError ? (
+            <ErrorAlert
+              type="error"
+              header="Couldn't load the review queue"
+              onRetry={() => queue.refetch()}
+            >
+              {apiErrorMessage(queue.error)}
+            </ErrorAlert>
+          ) : (
+            <Button asChild variant="outline">
+              <Link to="/courses" search={{ state: 'in_review' }}>
+                Review courses
+              </Link>
+            </Button>
+          )}
+        </CardContent>
+      </Card>
       <ul className="grid gap-4 sm:grid-cols-2">
         {areas.map((area) => (
           <li key={area.to}>
