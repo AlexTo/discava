@@ -31,14 +31,14 @@ import {
 } from '@tanstack/react-router';
 import { BookOpen, CirclePlus, Search, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useAuth } from 'react-oidc-context';
-import { useCoreApi, useInstructorApi } from '../../../api';
+import { useInstructorApi } from '../../../api';
 import { CreateCourseDialog } from '../../../components/create-course-dialog';
 import { correctSearch } from '../../../lib/canonical-search';
 import {
   courseStatusStyles,
   reviewStateLabels,
 } from '../../../lib/course-status';
+import { useInstructorCourses } from '../../../lib/use-instructor-courses';
 
 const statuses = [
   'all',
@@ -121,17 +121,9 @@ function RouteComponent() {
     return () => clearTimeout(timer);
   }, [query, q, navigate]);
 
-  const auth = useAuth();
-  const instructorId = auth.user?.profile.sub;
-  const trpc = useCoreApi();
   const instructorTrpc = useInstructorApi();
   const publicMediaUrl = usePublicMediaUrl();
-  const coursesQuery = useQuery(
-    trpc.course.listByInstructor.queryOptions(
-      { instructorId: instructorId ?? '', limit: 100 },
-      { enabled: Boolean(instructorId) },
-    ),
-  );
+  const coursesQuery = useInstructorCourses();
 
   // Enrolments come from the dashboard's analytics aggregates; until they
   // load (or if they fail) the figure is shown as unavailable, not as zero.
@@ -145,7 +137,7 @@ function RouteComponent() {
     ]),
   );
 
-  const courses = (coursesQuery.data?.items ?? []).map((course) => ({
+  const courses = coursesQuery.items.map((course) => ({
     courseId: course.courseId,
     title: course.title,
     description: course.description,
@@ -289,7 +281,7 @@ function RouteComponent() {
           </div>
         </div>
 
-        {coursesQuery.isLoading ? (
+        {coursesQuery.isPending ? (
           <div className="py-12">
             <LoadingState label="Loading your courses…" />
           </div>
