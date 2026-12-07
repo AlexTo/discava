@@ -167,4 +167,20 @@ describe('findInvalidCueTiming', () => {
   it('refuses a cue that ends before it starts', () => {
     expect(findInvalidCueTiming(file('00:05.000 --> 00:01.000'))).toBeDefined();
   });
+
+  it.each(['-->', ' --> ', '-->  ', '\t-->'])(
+    'checks a cue whatever the spacing around the arrow (%j)',
+    (arrow) => {
+      const huge = `1${'0'.repeat(40)}:00:00.000`;
+      expect(
+        findInvalidCueTiming(file(`${huge}${arrow}00:00:01.000`)),
+      ).toContain(huge);
+      expect(
+        findInvalidCueTiming(file(`00:00:09.000${arrow}00:00:02.000`)),
+      ).toBeDefined();
+      expect(
+        findInvalidCueTiming(file(`00:00:01.000${arrow}00:00:02.000`)),
+      ).toBeUndefined();
+    },
+  );
 });

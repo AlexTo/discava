@@ -103,7 +103,7 @@ export const isWebVtt = (bytes: Uint8Array): boolean => {
 };
 
 const CUE_TIMING =
-  /^\s*(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})\s+-->\s+(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})(?:\s|$)/;
+  /^\s*(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{3})(?:\s|$)/;
 
 const toSeconds = (h: string | undefined, m: string, s: string, ms: string) =>
   Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s) + Number(ms) / 1000;

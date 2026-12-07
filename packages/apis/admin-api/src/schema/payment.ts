@@ -69,6 +69,9 @@ export const RefundFailureSchema = z.object({
   currency: z.string(),
   paymentIntentId: z.string().optional(),
   refundFailedAt: z.string(),
+  // An operator's refund in Stripe that failed: the order is `paid` again and
+  // the student has access.
+  operatorRefund: z.boolean(),
 });
 
 export const RefundFailuresOutputSchema = z.object({

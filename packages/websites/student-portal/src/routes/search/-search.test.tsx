@@ -143,6 +143,14 @@ describe('/search', () => {
     expect(calls.map(({ path }) => path)).not.toContain('course.publicSearch');
   });
 
+  it('cuts a long query in the title between whole characters', async () => {
+    search(`a${'😀'.repeat(30)}`);
+    // 60 units hold the "a" and 29 emoji; the 30th would be split.
+    await waitFor(() =>
+      expect(document.title).toContain(`Search: a${'😀'.repeat(29)}…`),
+    );
+  });
+
   it('shows the query in the top bar', async () => {
     search('linear');
     expect(
