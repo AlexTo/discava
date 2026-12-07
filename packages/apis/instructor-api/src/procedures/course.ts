@@ -40,6 +40,8 @@ import {
   SetCourseFirstLessonPromptOutputSchema,
   SetCoursePriceInputSchema,
   SetCoursePriceOutputSchema,
+  UpdateCourseInputSchema,
+  UpdateCourseOutputSchema,
   ViewCourseInputSchema,
   ViewCourseOutputSchema,
 } from '../schema/index.js';
@@ -110,6 +112,37 @@ export const createCourse = courseProcedure
         .set({ courseUpdatedAt: course.updatedAt })
         .go();
     }
+
+    return course;
+  });
+
+// Changes a course's title and summary; a field left out is kept, and a blank
+// description removes it. The public page and the search entry follow through
+// the stream, as for the other course edits. Allowed in any course status.
+export const updateCourse = courseInstructorProcedure(UpdateCourseInputSchema)
+  .output(UpdateCourseOutputSchema)
+  .mutation(async ({ ctx, input }) => {
+    const coreTable = ctx.coreTable;
+    const { courseId, title } = input;
+    const description = input.description?.trim();
+
+    const patch = coreTable.entities.course.patch({ courseId });
+    const set = {
+      ...(title === undefined ? {} : { title }),
+      ...(description ? { description } : {}),
+    };
+    const { data: course } = await (Object.keys(set).length === 0
+      ? patch.remove(['description'])
+      : description === ''
+        ? patch.set(set).remove(['description'])
+        : patch.set(set)
+    ).go({ response: 'all_new' });
+
+    await refreshInstructorCourseUpdatedAt(
+      coreTable,
+      courseId,
+      course.updatedAt,
+    );
 
     return course;
   });
