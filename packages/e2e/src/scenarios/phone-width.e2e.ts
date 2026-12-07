@@ -1299,6 +1299,10 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
           .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
       )
       .toBe(true);
+    await screenshot(
+      page,
+      'admin request changes dialog with 5,000 characters, Send on screen at phone width',
+    );
     await screenshot(page, 'admin request changes dialog at phone width');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
