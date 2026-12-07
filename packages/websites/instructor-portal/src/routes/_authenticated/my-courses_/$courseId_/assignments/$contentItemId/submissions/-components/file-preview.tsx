@@ -24,15 +24,19 @@ export interface PreviewFile {
 // The submitted file: shown in the page when it's a PDF or an image, and
 // always with its details and a Download button. The signed URL is fetched
 // when the preview is shown (it expires in minutes), and again on Download.
+// A resubmission stores a new file, possibly under the same name, so the
+// fetch is keyed on the submission version too.
 export function FilePreview({
   courseId,
   contentItemId,
   userId,
+  version,
   file,
 }: {
   courseId: string;
   contentItemId: string;
   userId: string;
+  version: number;
   file: PreviewFile;
 }) {
   const trpc = useInstructorApi();
@@ -48,7 +52,15 @@ export function FilePreview({
     if (previewable) {
       mutate({ courseId, contentItemId, userId });
     }
-  }, [mutate, previewable, courseId, contentItemId, userId, file.fileName]);
+  }, [
+    mutate,
+    previewable,
+    courseId,
+    contentItemId,
+    userId,
+    version,
+    file.fileName,
+  ]);
 
   const download = async () => {
     const { url } = await fileUrl.mutateAsync({

@@ -508,6 +508,50 @@ describe('the Branding page', () => {
     );
   });
 
+  it('keeps unsaved edits when a refetch brings a newer revision, and says so', async () => {
+    let revision = 1;
+    const { user, calls } = open({
+      'branding.get': () => ({
+        ...none,
+        brand: { ...none.brand, name: revision === 1 ? 'Discava' : 'Theirs' },
+        revision,
+      }),
+    });
+    const name = await screen.findByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'Unsaved sweep name');
+
+    // Another admin saves, then this window regains focus.
+    revision = 2;
+    const before = calls.filter((c) => c.path === 'branding.get').length;
+    window.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === 'branding.get').length).toBe(
+        before + 1,
+      ),
+    );
+
+    expect(
+      await screen.findByText('The branding was changed elsewhere'),
+    ).toBeInTheDocument();
+    // Announced by a live region that was already mounted, not by the notice.
+    expect(
+      await screen.findByText(
+        'The branding was changed elsewhere. Your edits stay here until you reload.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Unsaved sweep name');
+
+    // Reload starts again from what is saved.
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).toHaveValue('Theirs'),
+    );
+    expect(
+      screen.queryByText('The branding was changed elsewhere'),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows the server’s message for an image beside that image', async () => {
     const { user } = open({
       'branding.save': () => {

@@ -255,6 +255,19 @@ describe('payments: price, orders and the connection', () => {
       expect(violationsOf('order-shape')).toEqual([]);
     });
 
+    it('accepts a refunded operator refund (no request) with refundFailedAt', () => {
+      paidTable();
+      Object.assign(table.orders[0], {
+        status: 'refunded',
+        refundedAt: LATER,
+        refundedAmount: 1999,
+        refundReason: 'requested',
+        refundFailedAt: LATER,
+      });
+      table.enrolments[0].status = 'dropped';
+      expect(violationsOf('order-shape')).toEqual([]);
+    });
+
     it('accepts a refunded order with refundFailedAt after refundRequestedAt', () => {
       paidTable();
       Object.assign(table.orders[0], {

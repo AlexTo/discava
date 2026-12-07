@@ -153,6 +153,28 @@ describe('applyTranscribeOutcome on COMPLETED', () => {
     expect(patchRemove).toHaveBeenCalledWith(['captionsPendingSince']);
   });
 
+  it('adds the automatic track beside an upload in another language attached while pending', async () => {
+    const uploadedSpanish = {
+      ...uploadedEnglish,
+      trackId: 'u2',
+      language: 'es-ES',
+      label: 'Spanish',
+    };
+    get.mockReturnValue({
+      go: async () => ({
+        data: pendingItem({ captionTracks: [uploadedSpanish] }),
+      }),
+    });
+
+    await applyTranscribeOutcome(logger, outcome('COMPLETED'));
+
+    expect(patchSet.mock.calls[0][0].captionTracks).toMatchObject([
+      { trackId: 'u2', language: 'es-ES', source: 'uploaded' },
+      { language: 'en-US', source: 'auto' },
+    ]);
+    expect(patchSet.mock.calls[0][0].captionsStatus).toBe('ready');
+  });
+
   it("labels the track with the job's language", async () => {
     await applyTranscribeOutcome(logger, {
       ...outcome('COMPLETED'),

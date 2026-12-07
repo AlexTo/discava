@@ -460,6 +460,39 @@ describe('AttachLessonVideoDialog', () => {
         queryKey: optionsProxy.course.view.queryKey({ courseId: 'course-1' }),
       });
     });
+
+    it('sends an emptied description as an empty string, so it is cleared', async () => {
+      const { calls, user } = renderWithInstructorApi(
+        <AttachLessonVideoDialog
+          {...lesson}
+          contentItemId="item-1"
+          title="Lecture 1"
+          description="Welcome"
+          status="pending"
+          trigger={<Button type="button">Edit</Button>}
+        />,
+        { handlers: { 'contentItem.updateVideo': () => ({}) } },
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+      await user.clear(screen.getByLabelText('Description'));
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(calls).toContainEqual({
+        path: 'contentItem.updateVideo',
+        input: {
+          courseId: 'course-1',
+          moduleId: 'module-1',
+          lessonId: 'l1',
+          contentItemId: 'item-1',
+          title: 'Lecture 1',
+          description: '',
+        },
+      });
+    });
   });
 });
 

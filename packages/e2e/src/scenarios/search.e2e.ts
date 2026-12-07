@@ -596,3 +596,77 @@ test('a long description is cut to three lines, and a card opens from its title'
     await expect(page).toHaveURL(new RegExp(`/learn/${long.courseId}`));
   });
 });
+
+// course.publicSearch refuses more than 8 tags, and the answer to that used to
+// replace the catalogue and its filters with an error (#1568). The facets are
+// canned so a page of ten tags doesn't need ten courses.
+test('the tag filter stops at what the search accepts, and a failed search keeps the filters', async ({
+  page,
+}) => {
+  const tags = Array.from({ length: 10 }, (_, index) => `tag${index}`);
+  const answer = (data: unknown) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ result: { data } }),
+  });
+  const found = {
+    items: [],
+    cursor: null,
+    total: 0,
+    facets: {
+      categories: [],
+      tags: tags.map((value) => ({ value, count: 1 })),
+      levels: [{ value: 'beginner', count: 1 }],
+      languages: [],
+      durationBands: [],
+    },
+  };
+  await page.route('**/course.publicSearch*', (route) => {
+    const input = new URL(route.request().url()).searchParams.get('input');
+    if (input?.includes('beginner')) {
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: {
+            message: 'Something in what you entered isn’t valid.',
+            code: -32600,
+            data: {
+              code: 'BAD_REQUEST',
+              httpStatus: 400,
+              path: 'course.publicSearch',
+            },
+          },
+        }),
+      });
+    }
+    return route.fulfill(answer(found));
+  });
+
+  await test.step('the ninth tag cannot be ticked', async () => {
+    await page.goto(
+      `${PORTALS.student}/courses?tags=${encodeURIComponent(
+        JSON.stringify(tags.slice(0, 8)),
+      )}`,
+    );
+    await expect(page.getByText('Up to 8 at a time.')).toBeVisible();
+    await expect(
+      page.getByRole('checkbox', { name: 'tag8 (1)', exact: true }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('checkbox', { name: 'tag0 (1)', exact: true }),
+    ).toBeEnabled();
+    await screenshot(page, 'tag-limit-reached');
+  });
+
+  await test.step('a failed search keeps the filters', async () => {
+    await page
+      .getByRole('checkbox', { name: 'Beginner (1)', exact: true })
+      .click();
+    await expect(page.getByText("Couldn't search courses")).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Clear filters' }),
+    ).toBeVisible();
+    await screenshot(page, 'failed-search-keeps-filters');
+  });
+});

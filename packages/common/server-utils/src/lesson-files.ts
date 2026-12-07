@@ -70,8 +70,14 @@ const extensionOf = (fileName: string) =>
     : '';
 
 // The content type a file name's extension allows, if it's allowed at all.
-export const lessonFileType = (fileName: string): string | undefined =>
-  LESSON_FILE_TYPES[extensionOf(fileName)];
+// An own-property lookup: the extension is user-supplied, and `constructor`
+// or `__proto__` would otherwise find Object.prototype members.
+export const lessonFileType = (fileName: string): string | undefined => {
+  const extension = extensionOf(fileName);
+  return Object.hasOwn(LESSON_FILE_TYPES, extension)
+    ? LESSON_FILE_TYPES[extension]
+    : undefined;
+};
 
 // The name a file is stored under: its own, in characters that are safe in
 // any URL, keeping the extension. Downloads are still saved under the

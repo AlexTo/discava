@@ -167,6 +167,14 @@ describe('UpdateVideoQuestionsInputSchema', () => {
     );
   });
 
+  it('refuses question ids that differ only in letter case', () => {
+    const questions = [
+      { ...videoQuestion(1), questionId: 'q1' },
+      { ...videoQuestion(2), questionId: 'Q1' },
+    ];
+    expect(parse(questions).success).toBe(false);
+  });
+
   it('refuses an option id naming an Object.prototype member', () => {
     const question = videoQuestion(1);
     question.options[0] = { optionId: 'constructor', text: 'Yes' };
@@ -245,6 +253,37 @@ describe('CreateContentItemQuizInputSchema reveal setting', () => {
       quizInput({ ...plain, revealAnswers: 'never' }),
     );
     expect(parsed.settings.revealAnswers).toBe('never');
+  });
+
+  it('refuses unlimited attempts with after_final_attempt', () => {
+    const result = CreateContentItemQuizInputSchema.safeParse(
+      quizInput({
+        ...plain,
+        attemptsAllowed: null,
+        revealAnswers: 'after_final_attempt',
+      }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([
+      'settings',
+      'revealAnswers',
+    ]);
+  });
+
+  it('allows after_final_attempt with a limited number of attempts', () => {
+    expect(
+      CreateContentItemQuizInputSchema.safeParse(
+        quizInput({ ...plain, revealAnswers: 'after_final_attempt' }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('allows unlimited attempts with after_each_attempt', () => {
+    expect(
+      CreateContentItemQuizInputSchema.safeParse(
+        quizInput({ ...plain, attemptsAllowed: null }),
+      ).success,
+    ).toBe(true);
   });
 });
 

@@ -5,7 +5,10 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
@@ -56,7 +59,7 @@ export function AnnouncementForm({
   // Remounts the editor, which reads its value only once, after a post.
   const [editorKey, setEditorKey] = useState(0);
   const [conflict, setConflict] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useStatusMessage();
   const titleRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   // Set by a submit with problems; the errors then follow what is typed.
@@ -226,7 +229,7 @@ export function AnnouncementForm({
         )}
       </div>
 
-      {!announcement && <StatusMessage message={status} />}
+      {!announcement && <StatusMessage {...status} />}
 
       <div className="flex justify-end gap-2">
         {announcement && (

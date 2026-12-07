@@ -242,6 +242,12 @@ describe('updateContentItemVideo', () => {
     expect(bestEffortCancelTranscodeJobs).not.toHaveBeenCalled();
   });
 
+  it('clears the description when sent empty', async () => {
+    await callAs().updateContentItemVideo({ ...input, description: '' });
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith({ description: '' });
+  });
+
   it('throws BAD_REQUEST when a replacement objectKey does not match the lesson and content item', async () => {
     await expect(
       callAs().updateContentItemVideo({

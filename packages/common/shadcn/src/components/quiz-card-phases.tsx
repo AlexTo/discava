@@ -261,7 +261,9 @@ export function ResultPhase({
       />
       {!reveal && settings.revealAnswers !== 'never' ? (
         <p className="text-sm text-muted-foreground">
-          The correct answers are shown once you've used all your attempts.
+          {settings.attemptsAllowed === null
+            ? 'This quiz has unlimited attempts, so the correct answers are not shown.'
+            : "The correct answers are shown once you've used all your attempts."}
         </p>
       ) : null}
       <div className="flex justify-end gap-3">

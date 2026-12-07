@@ -133,6 +133,7 @@ export const SiteSearch = () => {
             : undefined
         }
         autoComplete="off"
+        maxLength={200}
         aria-label="Search courses"
         placeholder="What do you want to learn?"
         className="h-10 rounded-full bg-muted/40 pl-10"

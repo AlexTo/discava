@@ -49,7 +49,57 @@ describe('EditAssignmentDialog', () => {
       '2030-06-07T18:05',
     );
     expect(screen.getByText('Old instructions')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Assignment title')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Assignment title')).toHaveValue('Essay');
+  });
+
+  it('renames the lesson with lesson.update when the title changes', async () => {
+    const { calls, user } = renderDialog({
+      'contentItem.updateAssignment': () => ({ contentItemId: 'ci1' }),
+      'lesson.update': () => ({ lessonId: 'l1' }),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.clear(screen.getByLabelText('Assignment title'));
+    await user.type(screen.getByLabelText('Assignment title'), '  Essay 1 ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    const rename = calls.find((call) => call.path === 'lesson.update');
+    expect(rename?.input).toEqual({
+      courseId: 'course-1',
+      moduleId: 'm1',
+      lessonId: 'l1',
+      title: 'Essay 1',
+    });
+  });
+
+  it('does not call lesson.update when the title is unchanged', async () => {
+    const { calls, user } = renderDialog({
+      'contentItem.updateAssignment': () => ({ contentItemId: 'ci1' }),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(calls.map((call) => call.path)).toEqual([
+      'contentItem.updateAssignment',
+    ]);
+  });
+
+  it('does not save an empty title', async () => {
+    const { calls, user } = renderDialog();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.clear(screen.getByLabelText('Assignment title'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText('Assignment title is required')).toBeVisible();
+    expect(calls).toEqual([]);
   });
 
   it('saves the new points with updateAssignment and closes', async () => {

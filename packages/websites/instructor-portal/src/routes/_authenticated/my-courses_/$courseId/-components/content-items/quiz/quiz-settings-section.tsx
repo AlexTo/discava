@@ -118,9 +118,18 @@ export function QuizSettingsSection({
                     id={`${ids}-unlimited`}
                     checked={quiz.settings.attemptsAllowed === null}
                     onCheckedChange={(checked) =>
-                      onChangeSettings({
-                        attemptsAllowed: checked === true ? null : 3,
-                      })
+                      onChangeSettings(
+                        checked === true
+                          ? {
+                              attemptsAllowed: null,
+                              // Unlimited attempts have no last attempt.
+                              ...(quiz.settings.revealAnswers ===
+                                'after_final_attempt' && {
+                                revealAnswers: 'after_each_attempt',
+                              }),
+                            }
+                          : { attemptsAllowed: 3 },
+                      )
                     }
                     disabled={readOnly}
                   />
@@ -167,8 +176,19 @@ export function QuizSettingsSection({
                 </SelectTrigger>
                 <SelectContent>
                   {Object.entries(REVEAL_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
+                    <SelectItem
+                      key={value}
+                      value={value}
+                      disabled={
+                        value === 'after_final_attempt' &&
+                        quiz.settings.attemptsAllowed === null
+                      }
+                    >
                       {label}
+                      {value === 'after_final_attempt' &&
+                      quiz.settings.attemptsAllowed === null
+                        ? ' (needs a limited number of attempts)'
+                        : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>

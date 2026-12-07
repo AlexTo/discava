@@ -118,6 +118,7 @@ function RouteComponent() {
               courseId={courseId}
               contentItemId={contentItemId}
               userId={userId}
+              version={submission.version}
               file={submission.file}
             />
           </section>

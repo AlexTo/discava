@@ -191,6 +191,22 @@ describe('EditLessonTextDialog', () => {
         queryKey: optionsProxy.course.view.queryKey({ courseId: COURSE_ID }),
       });
     });
+
+    it('sends an emptied description as an empty string, so it is cleared', async () => {
+      const { calls, user } = renderEditDialog({
+        'contentItem.updateText': () => ({ contentItemId: CONTENT_ITEM_ID }),
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Edit text' }));
+      await user.clear(screen.getByLabelText('Description'));
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(calls).toHaveLength(1);
+      expect(calls[0].input).toHaveProperty('description', '');
+    });
   });
 });
 

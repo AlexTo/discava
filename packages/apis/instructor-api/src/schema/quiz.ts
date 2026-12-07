@@ -116,21 +116,44 @@ export const refineQuizDefinition = (
   {
     questions,
     answerKey,
+    settings,
   }: {
     questions: IQuizQuestion[] | IVideoQuestionInput[];
     answerKey: IQuizAnswerKey;
+    // Absent for a video's questions, which have no settings.
+    settings?: IQuizSettings;
   },
   ctx: z.RefinementCtx,
 ) => {
   const issue = (message: string, path: (string | number)[]) =>
     ctx.addIssue({ code: 'custom', message, path });
 
+  // With unlimited attempts there is no last attempt, so the answers would
+  // never be shown.
+  if (
+    settings?.attemptsAllowed === null &&
+    settings.revealAnswers === 'after_final_attempt'
+  ) {
+    issue(
+      'unlimited attempts never reach a last attempt; show the answers after each attempt or limit the attempts',
+      ['settings', 'revealAnswers'],
+    );
+  }
+
   const questionIds = new Set<string>();
+  const foldedQuestionIds = new Set<string>();
   questions.forEach((question, questionIndex) => {
     const questionPath = ['questions', questionIndex];
-    if (questionIds.has(question.questionId)) {
-      issue('questionId must be unique', [...questionPath, 'questionId']);
+    // Case-insensitive: the quizQuestionStats sort key is lowercased by
+    // ElectroDB, so 'q1' and 'Q1' would share one stats item.
+    const foldedId = question.questionId.toLowerCase();
+    if (foldedQuestionIds.has(foldedId)) {
+      issue('questionId must be unique, ignoring letter case', [
+        ...questionPath,
+        'questionId',
+      ]);
     }
+    foldedQuestionIds.add(foldedId);
     questionIds.add(question.questionId);
 
     const optionIds = new Set<string>();

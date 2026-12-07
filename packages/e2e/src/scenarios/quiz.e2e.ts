@@ -46,6 +46,20 @@ test('a student fails a quiz, retakes it and passes', async ({ browser }) => {
       title: 'Quiz one',
       attempts: 2,
       settingsScreenshot: 'new quiz reveal setting',
+      // With unlimited attempts there is no last attempt to reveal after.
+      whileUnlimited: async (page, dialog) => {
+        await dialog
+          .getByRole('combobox', { name: 'Show the correct answers' })
+          .click();
+        await expect(
+          page.getByRole('option', { name: /After the last attempt/ }),
+        ).toBeDisabled();
+        await screenshot(
+          page,
+          'unlimited attempts cannot reveal after the last',
+        );
+        await page.keyboard.press('Escape');
+      },
       question: 'What is 2 + 2?',
       options: ['3', '4'],
       correct: '4',

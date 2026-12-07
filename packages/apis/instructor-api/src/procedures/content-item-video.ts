@@ -72,6 +72,14 @@ export const ALLOWED_VIDEO_TYPES: Record<string, string> = {
   mov: 'video/quicktime',
 };
 
+// The content type an extension allows, if any. An own-property lookup: the
+// extension is user-supplied, and `constructor` or `__proto__` would
+// otherwise find Object.prototype members.
+export const videoContentType = (ext: string): string | undefined =>
+  Object.hasOwn(ALLOWED_VIDEO_TYPES, ext)
+    ? ALLOWED_VIDEO_TYPES[ext]
+    : undefined;
+
 export const UPLOAD_URL_EXPIRY_SECONDS = 15 * 60;
 
 export const createContentItemVideoUploadUrl = courseProcedure
@@ -107,7 +115,7 @@ export const createContentItemVideoUploadUrl = courseProcedure
     await requireAncestorsNotArchived(coreTable, { courseId, moduleId });
 
     const ext = extname(fileName).slice(1).toLowerCase();
-    const contentType = ALLOWED_VIDEO_TYPES[ext];
+    const contentType = videoContentType(ext);
     if (!contentType) {
       throw new TRPCError({
         code: 'BAD_REQUEST',
