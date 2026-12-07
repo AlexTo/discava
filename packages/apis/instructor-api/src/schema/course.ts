@@ -215,6 +215,9 @@ export const CourseReviewSummarySchema = z.object({
   required: z.boolean(),
   // When the course was submitted; only while it is waiting.
   submittedAt: z.string().optional(),
+  // Set while an administrator's takedown stands, including once the course
+  // is resubmitted: the course is archived but stays editable.
+  takenDown: z.boolean().optional(),
   // The newest decision an administrator made on the course.
   latestDecision: CourseReviewDecisionSchema.optional(),
 });

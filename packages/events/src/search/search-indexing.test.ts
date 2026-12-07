@@ -270,6 +270,26 @@ describe('searchIndexing', () => {
     },
   );
 
+  it('deletes a course an administrator took down, which the table holds as archived', async () => {
+    stub({
+      c1: stored({
+        status: 'archived',
+        takedown: {
+          at: '2026-02-10T00:00:00.000Z',
+          byUserId: 'admin-1',
+          byName: 'Ada Admin',
+          reason: 'Copied content',
+          priorStatus: 'published',
+        },
+      }),
+    });
+
+    await searchIndexing(event(courseChange()));
+
+    expect(client.delete).toHaveBeenCalledWith({ index: 'courses', id: 'c1' });
+    expect(client.index).not.toHaveBeenCalled();
+  });
+
   it('deletes a removed course the table no longer holds', async () => {
     stub({ c1: null });
 

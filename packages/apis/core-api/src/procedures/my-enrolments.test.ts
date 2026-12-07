@@ -7,6 +7,7 @@ import { buildCourseOutline } from '@discava/core-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../init.js';
 import { myEnrolments } from './my-enrolments.js';
+import { takenDown } from './taken-down-course.fixtures.js';
 
 // Per course: its record and curriculum, from which its outline is built.
 // Per user: enrolments, progress and
@@ -335,6 +336,13 @@ describe('course.myEnrolments', () => {
 
   it('keeps archived courses, which stay readable', async () => {
     addCourse('c1', { status: 'archived' });
+    enrol('c1');
+
+    expect((await call()).items[0].courseStatus).toBe('archived');
+  });
+
+  it('keeps a taken-down course, read-only like an archived one', async () => {
+    addCourse('c1', takenDown({}));
     enrol('c1');
 
     expect((await call()).items[0].courseStatus).toBe('archived');

@@ -56,6 +56,7 @@ export const reviewSummary = async (
     ...(course.submittedForReviewAt && {
       submittedAt: course.submittedForReviewAt,
     }),
+    ...(course.takedown && { takenDown: true }),
     ...(latest && {
       latestDecision: {
         type: latest.type as 'approved',

@@ -62,12 +62,17 @@ export const requireNotArchived = (
 };
 
 // An archived course is read-only: nothing in it can be added, edited,
-// published, hidden, archived or restored until the course is restored. What
+// published, hidden, archived or restored until the course is restored. A
+// course an administrator took down is archived too, but stays editable so
+// the instructor can fix it and resubmit it for review. What
 // stays possible is permanently deleting records that are already archived,
 // so an archived course can be cleaned up without restoring it (which would
 // show it to students again).
-export const requireCourseNotArchived = (course: { status: string }) => {
-  if (course.status === 'archived') {
+export const requireCourseNotArchived = (course: {
+  status: string;
+  takedown?: unknown;
+}) => {
+  if (course.status === 'archived' && !course.takedown) {
     throw new TRPCError({
       code: 'PRECONDITION_FAILED',
       message: 'Restore the course first',

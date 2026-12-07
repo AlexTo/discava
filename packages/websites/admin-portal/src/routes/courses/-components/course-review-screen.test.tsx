@@ -338,4 +338,181 @@ describe('the course review screen', () => {
       ).toBeNull();
     });
   });
+
+  describe('Take down', () => {
+    const published = { ...course, state: 'published' };
+    const open = async (rendered: Awaited<ReturnType<typeof render>>) => {
+      await rendered.user.click(
+        await screen.findByRole('button', { name: 'Take down' }),
+      );
+      return screen.findByRole('dialog');
+    };
+
+    it('says what happens, then takes the course down with the trimmed reason', async () => {
+      const rendered = await render({
+        'course.get': () => published,
+        'course.takeDown': () => ({ ...published, state: 'taken_down' }),
+      });
+      const dialog = await open(rendered);
+      expect(dialog).toHaveTextContent(/archived/);
+
+      await rendered.user.type(
+        within(dialog).getByLabelText('Reason'),
+        '  Copied content.  ',
+      );
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Take down course' }),
+      );
+
+      expect(await screen.findByText('Course taken down.')).toBeInTheDocument();
+      expect(
+        rendered.calls.find((c) => c.path === 'course.takeDown')?.input,
+      ).toEqual({ courseId: ID, reason: 'Copied content.' });
+    });
+
+    it('requires a reason, focusing the field, and sends nothing', async () => {
+      const rendered = await render({ 'course.get': () => published });
+      const dialog = await open(rendered);
+
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Take down course' }),
+      );
+
+      const field = within(dialog).getByLabelText('Reason');
+      expect(field).toHaveFocus();
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(rendered.calls.map((c) => c.path)).not.toContain(
+        'course.takeDown',
+      );
+    });
+
+    it('counts the characters and asks before Escape discards the text', async () => {
+      const rendered = await render({ 'course.get': () => published });
+      const dialog = await open(rendered);
+      const field = within(dialog).getByLabelText('Reason');
+      await rendered.user.type(field, 'Hello');
+      expect(field).toHaveAccessibleDescription('5 / 5,000 characters');
+
+      await rendered.user.keyboard('{Escape}');
+
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+        'Discard unsaved changes?',
+      );
+    });
+
+    it('shows a refusal in the dialog and keeps the text', async () => {
+      const rendered = await render({
+        'course.get': () => ({ ...published, state: 'archived' }),
+        'course.takeDown': () => {
+          throw new ApiError(
+            'PRECONDITION_FAILED',
+            'Only a course that was published can be taken down',
+          );
+        },
+      });
+      const dialog = await open(rendered);
+      await rendered.user.type(within(dialog).getByLabelText('Reason'), 'Bad');
+
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Take down course' }),
+      );
+
+      expect(
+        await within(dialog).findByText(
+          'Only a course that was published can be taken down',
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Reason')).toHaveValue('Bad');
+    });
+
+    it('is not offered for a draft, or to an administrator who teaches the course', async () => {
+      await render({ 'course.get': () => ({ ...course, state: 'draft' }) });
+      await screen.findByRole('heading', { level: 1, name: 'Physics' });
+      expect(screen.queryByRole('button', { name: 'Take down' })).toBeNull();
+    });
+
+    it('is not offered to an administrator who teaches the course', async () => {
+      await render({
+        'course.get': () => ({ ...published, teachesCourse: true }),
+      });
+      await screen.findByRole('heading', { level: 1, name: 'Physics' });
+      expect(screen.queryByRole('button', { name: 'Take down' })).toBeNull();
+    });
+  });
+
+  describe('Restore', () => {
+    const down = {
+      ...course,
+      state: 'taken_down',
+      takenDown: true,
+      takedown: {
+        at: '2026-11-22T10:00:00.000Z',
+        byName: 'Ada Admin',
+        reason: 'Copied content',
+      },
+    };
+
+    it('shows the reason and restores after a confirmation', async () => {
+      const rendered = await render({
+        'course.get': () => down,
+        'course.restore': () => ({ ...down, state: 'published' }),
+      });
+      expect(await screen.findByText(/Copied content/)).toBeInTheDocument();
+
+      await rendered.user.click(
+        await screen.findByRole('button', { name: 'Restore' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Restore course' }),
+      );
+
+      expect(await screen.findByText('Course restored.')).toBeInTheDocument();
+      expect(
+        rendered.calls.find((c) => c.path === 'course.restore')?.input,
+      ).toEqual({ courseId: ID });
+    });
+
+    it('is offered to a resubmitted course beside Approve', async () => {
+      await render({
+        'course.get': () => ({ ...down, state: 'in_review' }),
+      });
+
+      expect(
+        await screen.findByRole('button', { name: 'Restore' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Approve' }),
+      ).toBeInTheDocument();
+    });
+
+    it('shows a refusal in the dialog', async () => {
+      const rendered = await render({
+        'course.get': () => down,
+        'course.restore': () => {
+          throw new ApiError(
+            'PRECONDITION_FAILED',
+            'Add at least one visible content item before publishing the course',
+          );
+        },
+      });
+      await rendered.user.click(
+        await screen.findByRole('button', { name: 'Restore' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      await rendered.user.click(
+        within(dialog).getByRole('button', { name: 'Restore course' }),
+      );
+
+      expect(
+        await within(dialog).findByText(/Add at least one visible content/),
+      ).toBeInTheDocument();
+    });
+
+    it('is not offered for a published course', async () => {
+      await render({ 'course.get': () => ({ ...course, state: 'published' }) });
+      await screen.findByRole('heading', { level: 1, name: 'Physics' });
+      expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+    });
+  });
 });

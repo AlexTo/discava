@@ -11,6 +11,8 @@ import {
   courseReviewState,
   filterEffectivelyVisible,
   requestCourseChanges,
+  restoreTakenDownCourse,
+  takeDownCourse,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import { adminReviewActor } from '../helpers/course-review-actor.js';
@@ -24,6 +26,7 @@ import {
   ListAdminCoursesInputSchema,
   ListAdminCoursesOutputSchema,
   RequestCourseChangesInputSchema,
+  TakeDownCourseInputSchema,
 } from '../schema/index.js';
 
 // The admin course review screens (specs/20261130-002921-admin-course-review/
@@ -332,4 +335,58 @@ const requestChanges = adminProcedure
     return loadCourse(ctx.coreTable, input.courseId, sub);
   });
 
-export { approve, getCourse, listCourses, queueSummary, requestChanges };
+const takeDown = adminProcedure
+  .input(TakeDownCourseInputSchema)
+  .output(GetAdminCourseOutputSchema)
+  .mutation(async ({ ctx, input }) => {
+    const { sub } = ctx.user;
+    const { data: stored } = await ctx.coreTable.entities.course
+      .get({ courseId: input.courseId })
+      .go();
+    if (
+      stored?.status === 'archived' &&
+      stored.publishedAt === undefined &&
+      !stored.takedown
+    ) {
+      throw new TRPCError({
+        code: 'PRECONDITION_FAILED',
+        message: 'Only a course that was published can be taken down',
+      });
+    }
+    const result = await takeDownCourse({
+      coreTable: ctx.coreTable,
+      courseId: input.courseId,
+      message: input.reason,
+      actor: await adminReviewActor(ctx.coreTable, ctx.user),
+    });
+    if (result.outcome !== 'ok') {
+      return refuse(result.outcome, 'The course is no longer published');
+    }
+    return loadCourse(ctx.coreTable, input.courseId, sub);
+  });
+
+const restore = adminProcedure
+  .input(CourseIdInputSchema)
+  .output(GetAdminCourseOutputSchema)
+  .mutation(async ({ ctx, input }) => {
+    const { sub } = ctx.user;
+    const result = await restoreTakenDownCourse({
+      coreTable: ctx.coreTable,
+      courseId: input.courseId,
+      actor: await adminReviewActor(ctx.coreTable, ctx.user),
+    });
+    if (result.outcome !== 'ok') {
+      return refuse(result.outcome, 'The course is no longer taken down');
+    }
+    return loadCourse(ctx.coreTable, input.courseId, sub);
+  });
+
+export {
+  approve,
+  getCourse,
+  listCourses,
+  queueSummary,
+  requestChanges,
+  restore,
+  takeDown,
+};

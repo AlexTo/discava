@@ -62,7 +62,7 @@ export function QuizBuilderDialog({
 
   // An archived course, module, lesson or quiz is frozen until restored.
   const readOnlyReason =
-    view?.status === 'archived'
+    view?.status === 'archived' && !view.review.takenDown
       ? 'The course is archived. Restore the course to edit its quizzes.'
       : module?.archivedAt
         ? `Its module, "${module.title}", is archived. Restore the module first.`

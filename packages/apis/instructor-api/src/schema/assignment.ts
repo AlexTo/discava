@@ -2,8 +2,9 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { isValidTiptapDocument } from '@discava/common-tiptap';
+
 import { entityId } from '@discava/common-server-utils/entity-id';
+import { isValidTiptapDocument } from '@discava/common-tiptap';
 import { z } from 'zod';
 import {
   AssignmentContentItemSchema,
