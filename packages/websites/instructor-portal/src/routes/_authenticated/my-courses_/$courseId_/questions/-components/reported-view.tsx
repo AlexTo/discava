@@ -4,7 +4,10 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
-import { StatusMessage } from '@discava/common-shadcn/components/status-message';
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { PostText } from '@discava/common-shadcn/discussion/post-text';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
@@ -32,7 +35,7 @@ export function ReportedView({ courseId }: { courseId: string }) {
   const trpc = useInstructorApi();
   const lessons = useCourseLessons(courseId);
   const [actionError, setActionError] = useState<unknown>();
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useStatusMessage();
   // The row acted on, and the one after it: focus goes there once the first
   // has left the list.
   const [moved, setMoved] = useState<{ removed: string; next?: string }>();
@@ -72,7 +75,7 @@ export function ReportedView({ courseId }: { courseId: string }) {
       <h2 ref={heading} tabIndex={-1} className="sr-only">
         Reported posts
       </h2>
-      <StatusMessage message={status} visuallyHidden />
+      <StatusMessage {...status} visuallyHidden />
       {actionError ? (
         <ErrorAlert type="error" header="That didn't work">
           {apiErrorMessage(actionError)}
