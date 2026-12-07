@@ -1286,6 +1286,31 @@ describe('viewCourse review', () => {
     expect((await view()).review).toEqual({ state: 'draft', required: true });
   });
 
+  it('flags a taken-down course, resubmitted or not, so the editor stays editable', async () => {
+    const takedown = {
+      at: '2024-02-01T00:00:00.000Z',
+      byUserId: 'admin-1',
+      byName: 'Grace Hopper',
+      reason: 'Copied',
+      priorStatus: 'published',
+    };
+    givenCourseRecord({ status: 'archived', takedown });
+    expect((await view()).review).toMatchObject({
+      state: 'taken_down',
+      takenDown: true,
+    });
+
+    givenCourseRecord({
+      status: 'archived',
+      takedown,
+      submittedForReviewAt: '2024-02-02T00:00:00.000Z',
+    });
+    expect((await view()).review).toMatchObject({
+      state: 'in_review',
+      takenDown: true,
+    });
+  });
+
   it('shows a course waiting for review, and since when', async () => {
     givenCourseRecord({ submittedForReviewAt: '2024-02-01T00:00:00.000Z' });
 
