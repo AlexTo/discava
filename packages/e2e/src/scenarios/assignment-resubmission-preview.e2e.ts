@@ -57,8 +57,9 @@ test('the submission preview follows a same-named resubmission', async ({
   );
 
   // The tab regains focus: the page refetches the submission.
+  // React Query listens for visibilitychange on the window.
   await page.evaluate(() =>
-    document.dispatchEvent(new Event('visibilitychange')),
+    window.dispatchEvent(new Event('visibilitychange')),
   );
   await expect(page.getByText('Version 2')).toBeVisible();
   await expect
