@@ -626,7 +626,7 @@ test('a newer revision saved elsewhere leaves unsaved edits alone and says so', 
     );
 
     await expect(
-      page.getByText('The branding was changed elsewhere'),
+      page.getByText('The branding was changed elsewhere', { exact: true }),
     ).toBeVisible();
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue(typed);
     await screenshot(page, 'branding changed elsewhere, edits kept');
@@ -635,10 +635,42 @@ test('a newer revision saved elsewhere leaves unsaved edits alone and says so', 
   await test.step('Reload starts again from what is saved', async () => {
     await page.getByRole('button', { name: 'Reload' }).click();
     await expect(
-      page.getByText('The branding was changed elsewhere'),
+      page.getByText('The branding was changed elsewhere', { exact: true }),
     ).toHaveCount(0);
     await expect(page.getByLabel('Name', { exact: true })).not.toHaveValue(
       typed,
     );
+  });
+});
+
+test('opening Branding after another admin saved starts from the latest brand, without a notice', async ({
+  browser,
+}) => {
+  const page = await browser.newPage();
+  const theirs = uniqueName('Their name').slice(0, 50);
+
+  await test.step('another admin saves while this one is on another page', async () => {
+    await page.goto(PORTALS.admin);
+    await signIn(page, newUser('Cara', ['admin']));
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+
+    const now = await currentBrand(admin);
+    await admin.admin.branding.save.mutate({
+      expectedRevision: now.revision,
+      ...now.brand,
+      name: theirs,
+    });
+  });
+
+  await test.step('Branding shows the new brand and no notice, with nothing typed', async () => {
+    await page.getByRole('link', { name: 'Branding' }).first().click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Branding' }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(theirs);
+    await expect(
+      page.getByText('The branding was changed elsewhere', { exact: true }),
+    ).toHaveCount(0);
+    await screenshot(page, 'branding opened after another admin saved');
   });
 });
