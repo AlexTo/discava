@@ -2,9 +2,13 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+
+import {
+  parseSearch,
+  stringifySearch,
+} from '@discava/common-web-utils/search-text';
 import { createRouter } from '@tanstack/react-router';
 import { NotFoundPage } from './components/not-found-page';
-import { parseSearch, stringifySearch } from './lib/search-text';
 import { routeTree } from './routeTree.gen';
 
 export const router = createRouter({
