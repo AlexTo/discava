@@ -480,7 +480,7 @@ describe('the course review screen', () => {
       expect(await screen.findByText('Course restored.')).toBeInTheDocument();
       expect(
         rendered.calls.find((c) => c.path === 'course.restore')?.input,
-      ).toEqual({ courseId: ID, reviewedUpTo: course.updatedAt });
+      ).toEqual({ courseId: ID });
     });
 
     it('is offered to a resubmitted course beside Approve', async () => {
