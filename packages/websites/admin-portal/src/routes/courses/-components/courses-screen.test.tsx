@@ -196,6 +196,19 @@ describe('the Courses screen', () => {
     ).toBeInTheDocument();
   });
 
+  it('says when no course waiting for review has the title', async () => {
+    await render(
+      { 'course.list': () => ({ items: [], cursor: null }) },
+      '/courses?title=zzz',
+    );
+
+    expect(
+      await screen.findByText(
+        'No courses waiting for review have a title containing "zzz".',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('says when no course is waiting for review', async () => {
     await render({ 'course.list': () => ({ items: [], cursor: null }) });
 

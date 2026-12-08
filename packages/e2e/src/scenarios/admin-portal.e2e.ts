@@ -97,6 +97,16 @@ test('the admin home page leads to every area, and a missing page leads home', a
     );
   });
 
+  await test.step('a title search with no match on the queue reads as a sentence', async () => {
+    await page.goto(`${PORTALS.admin}/courses?title=zzzqx-no-such-course`);
+    await expect(
+      page.getByText(
+        'No courses waiting for review have a title containing "zzzqx-no-such-course".',
+      ),
+    ).toBeVisible();
+    await screenshot(page, 'admin courses queue with no title match');
+  });
+
   await test.step('a course that cannot be loaded keeps "Course" as its crumb, never the id', async () => {
     const missingId = '01a24e08-0000-7000-8000-000000000000';
     await page.goto(`${PORTALS.admin}/courses/${missingId}`);

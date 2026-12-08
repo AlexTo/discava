@@ -222,7 +222,9 @@ export function CoursesScreen() {
       {query.data && items.length === 0 && !looking && (
         <p className="text-sm text-muted-foreground">
           {title !== undefined
-            ? `No ${STATE_LABELS[state].toLowerCase()} courses have a title containing "${title}".`
+            ? queue
+              ? `No courses waiting for review have a title containing "${title}".`
+              : `No ${STATE_LABELS[state].toLowerCase()} courses have a title containing "${title}".`
             : queue
               ? 'No courses are waiting for review'
               : `No ${STATE_LABELS[state].toLowerCase()} courses.`}
