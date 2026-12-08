@@ -2,7 +2,7 @@
 
 **Branch**: `20261120-154551-first-lesson-start` | **Date**: 2026-11-20 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261120-154551-first-lesson-start/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261120-154551-first-lesson-start/spec.md`
 
 ## Summary
 
@@ -82,7 +82,7 @@ Enrolling, free or paid, takes the learner straight to the lesson the course wou
 ### Documentation (this feature)
 
 ```text
-specs/20261120-154551-first-lesson-start/
+specs/_archive/20261120-154551-first-lesson-start/
 ├── plan.md              # This file
 ├── research.md          # Phase 0: decisions R-1 to R-10
 ├── data-model.md        # Phase 1: attributes, rules, invariants, access patterns
