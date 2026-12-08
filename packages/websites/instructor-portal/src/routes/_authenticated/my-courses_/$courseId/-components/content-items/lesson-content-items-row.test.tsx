@@ -278,6 +278,32 @@ describe('LessonContentItemsRow', () => {
     expect(screen.queryByRole('button', { name: 'Quiz' })).toBeNull();
   });
 
+  // On a touch tablet (`hover: none`, 768px or wider) the buttons can be
+  // tapped but not seen, so the fade may only apply where a pointer can hover.
+  it.each([
+    ['text', {}],
+    ['video', { status: 'ready' }],
+    ['file', { fileName: 'a.pdf', fileSize: 10 }],
+    ['quiz', { questionCount: 2 }],
+  ])(
+    "never hides a %s item's buttons outside a hover media query",
+    (type, extra) => {
+      renderRow({
+        contentItems: [{ ...item('x', 'Thing'), type, ...extra }],
+      });
+
+      const buttons = screen.getAllByRole('button', {
+        name: /^(Publish|Hide|Edit|Remove)\b.*Thing$/,
+      });
+      expect(buttons.length).toBeGreaterThanOrEqual(3);
+      for (const button of buttons) {
+        const classes = button.className.split(/\s+/);
+        expect(classes).not.toContain('opacity-0');
+        expect(classes).not.toContain('sm:opacity-0');
+      }
+    },
+  );
+
   describe('a file (#102)', () => {
     const file = {
       contentItemId: 'f',

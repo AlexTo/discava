@@ -21,6 +21,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
+  BreadcrumbText,
 } from './ui/breadcrumb';
 import { Separator } from './ui/separator';
 import {
@@ -343,10 +344,12 @@ export const PortalShell = ({
                 {activeBreadcrumbs.map((crumb, index) => (
                   <React.Fragment key={crumb.href ?? `${index}-${crumb.text}`}>
                     <BreadcrumbItem className="min-w-0 max-w-full">
-                      {index === activeBreadcrumbs.length - 1 || !crumb.href ? (
+                      {index === activeBreadcrumbs.length - 1 ? (
                         <BreadcrumbPage className="min-w-0 [overflow-wrap:anywhere]">
                           {crumb.text}
                         </BreadcrumbPage>
+                      ) : !crumb.href ? (
+                        <BreadcrumbText>{crumb.text}</BreadcrumbText>
                       ) : (
                         <BreadcrumbLink asChild>
                           <Link

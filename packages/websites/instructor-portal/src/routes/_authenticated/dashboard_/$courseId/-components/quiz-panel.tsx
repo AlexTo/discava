@@ -97,7 +97,12 @@ export function QuizPanel({
             </p>
           ) : (
             <div className="grid gap-6 lg:grid-cols-2">
-              <div className="overflow-x-auto">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={`Most-missed questions for ${quiz.title}`}
+                className="overflow-x-auto"
+              >
                 <table className="w-full text-sm">
                   <caption className="sr-only">
                     Most-missed questions for {quiz.title}
@@ -107,7 +112,10 @@ export function QuizPanel({
                       <th scope="col" className="py-2 pr-2 font-medium">
                         Rank
                       </th>
-                      <th scope="col" className="py-2 pr-2 font-medium">
+                      <th
+                        scope="col"
+                        className="min-w-40 py-2 pr-2 font-medium"
+                      >
                         Question
                       </th>
                       <th scope="col" className="py-2 pr-2 font-medium">
@@ -127,8 +135,10 @@ export function QuizPanel({
                         <td className="py-2 pr-2 tabular-nums">
                           {question.ranked ? ++rank : '–'}
                         </td>
-                        <td className="py-2 pr-2 [overflow-wrap:anywhere]">
-                          {question.text || question.questionId}
+                        <td className="min-w-40 py-2 pr-2">
+                          <div className="max-w-xs break-words">
+                            {question.text || 'Untitled question'}
+                          </div>
                         </td>
                         <td className="py-2 pr-2 tabular-nums">
                           {question.attempts}

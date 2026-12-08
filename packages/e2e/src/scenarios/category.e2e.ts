@@ -38,7 +38,11 @@ test('an admin creates, renames and archives a category', async ({
     await admin.getByRole('button', { name: 'Add category' }).click();
     await expect(row(name)).toBeVisible();
     await expect(row(name)).toContainText('Active');
-    await screenshot(admin, 'category-added');
+    // Sighted admins get a visible confirmation, not only a screen-reader one.
+    await expect(
+      admin.getByRole('status').filter({ hasText: `${name} added.` }),
+    ).toBeVisible();
+    await screenshot(admin, 'category-added-with-visible-confirmation');
   });
 
   await test.step('a duplicate name, ignoring case, is refused', async () => {
@@ -77,7 +81,10 @@ test('an admin creates, renames and archives a category', async ({
     await row(renamed)
       .getByRole('button', { name: `Archive ${renamed}` })
       .click();
-    await screenshot(admin, 'category-archive-confirmation');
+    await expect(admin.getByRole('alertdialog')).toContainText(
+      "This can't be undone",
+    );
+    await screenshot(admin, 'category-archive-says-it-cannot-be-undone');
     await admin
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Archive' })

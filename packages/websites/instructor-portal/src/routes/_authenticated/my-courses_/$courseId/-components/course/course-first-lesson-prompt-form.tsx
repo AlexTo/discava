@@ -100,7 +100,6 @@ export function CourseFirstLessonPromptForm({
           placeholder={defaultFirstLessonPrompt}
           maxLength={PROMPT_MAX}
           rows={3}
-          disabled={isPending}
           aria-describedby={`${fieldId}-help ${fieldId}-count`}
           onChange={(event) => {
             setText(event.target.value);

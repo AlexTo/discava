@@ -198,6 +198,42 @@ describe('CourseModules', () => {
     );
   });
 
+  it('moves focus to "New lesson" when the last lesson of a module goes', async () => {
+    let drop: () => void = () => {};
+    function Harness() {
+      const [gone, setGone] = useState(false);
+      drop = () => setGone(true);
+      return (
+        <CourseModules
+          courseId={COURSE_ID}
+          archive={false}
+          readOnly={false}
+          draft={false}
+          modules={[
+            modules[0],
+            module('m2', 'Module B', gone ? [] : modules[1].lessons),
+            modules[2],
+          ]}
+        />
+      );
+    }
+    renderWithInstructorApi(<Harness />, { handlers: {} });
+
+    screen.getByRole('button', { name: 'Remove lesson Lesson B1' }).focus();
+    (document.activeElement as HTMLElement).blur();
+    act(() => drop());
+
+    const empty = (await screen.findAllByText('No lessons yet'))[0].closest(
+      'div',
+    ) as HTMLElement;
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(empty).getByRole('button', { name: 'New lesson' }),
+      ),
+    );
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   it('has no module handle when there is only one module', () => {
     renderModules({ modules: [modules[0]] });
 

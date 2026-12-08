@@ -183,6 +183,26 @@ test('an instructor keeps their place in the quiz builder and the course editor'
     await dialog.getByLabel(`Question ${n}`, { exact: true }).fill(`Q${n}?`);
   }
 
+  await test.step('moving and removing an option keeps focus on the option', async () => {
+    const button = (name: string) =>
+      dialog.getByRole('button', { name }).first();
+    await button('Add option').click();
+    await button('Move option 1 down').focus();
+    await page.keyboard.press('Enter');
+    await expect(button('Move option 2 down')).toBeFocused();
+    // At the end of the list the used button is disabled, so the other one
+    // takes focus.
+    await page.keyboard.press('Enter');
+    await expect(button('Move option 3 up')).toBeFocused();
+    await screenshot(page, 'quiz option moved by keyboard');
+    await button('Remove option 3').focus();
+    await page.keyboard.press('Enter');
+    await expect(
+      dialog.getByLabel('Option 2', { exact: true }).first(),
+    ).toBeFocused();
+    await screenshot(page, 'quiz option removed by keyboard');
+  });
+
   await test.step('reordering with the keyboard keeps focus on the handle', async () => {
     const handle = dialog.getByRole('button', { name: 'Reorder Question 1' });
     await handle.focus();
@@ -256,5 +276,20 @@ test('an instructor keeps their place in the quiz builder and the course editor'
         lessonTwo.evaluate((row) => row.contains(document.activeElement)),
       )
       .toBe(true);
+  });
+
+  await test.step('deleting the last lesson focuses "New lesson" in the empty module', async () => {
+    await page
+      .getByRole('button', { name: 'Remove lesson Lesson two' })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Delete lesson' })
+      .getByRole('button', { name: 'Delete lesson' })
+      .click();
+    await expect(page.getByText('No lessons yet')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'New lesson' }),
+    ).toBeFocused();
+    await screenshot(page, 'last lesson deleted focus on new lesson');
   });
 });

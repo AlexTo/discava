@@ -17,12 +17,13 @@ const router = {
     {},
     {
       get: (_target, id: string) => ({
-        fullPath: id === '/my-courses/c1/assignments/a1' ? '/x' : id,
+        fullPath: noPage.includes(id) ? '/x/y' : id,
       }),
     },
   ),
 };
 const location = { pathname: `${base}/u1` };
+const noPage = ['/my-courses/c1/assignments/a1', '/settings'];
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const { mockRouter } = await import('@discava/common-web-utils/testing');
@@ -104,5 +105,21 @@ describe('PortalShell breadcrumb options', () => {
       await within(trail).findByRole('link', { name: 'Walk assignment' }),
     ).toHaveAttribute('href', base);
     expect(within(trail).queryByText('submissions')).toBeNull();
+  });
+
+  it('marks only the last crumb as the current page', async () => {
+    location.pathname = '/settings/branding';
+    try {
+      render(shell(<h1>Branding</h1>));
+      const trail = await screen.findByRole('navigation', {
+        name: 'breadcrumb',
+      });
+      await within(trail).findByText('settings');
+      const current = trail.querySelectorAll('[aria-current="page"]');
+      expect(current).toHaveLength(1);
+      expect(current[0]).toHaveTextContent('branding');
+    } finally {
+      location.pathname = `${base}/u1`;
+    }
   });
 });

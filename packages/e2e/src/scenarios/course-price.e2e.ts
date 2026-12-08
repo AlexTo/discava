@@ -55,6 +55,14 @@ test('an instructor sets, changes and clears a course price', async ({
     await expect(instructor.getByLabel('Currency')).toHaveValue('EUR');
   });
 
+  await test.step('Enter in Price saves and keeps focus in the field', async () => {
+    await price.fill('21');
+    await price.press('Enter');
+    await expect(saved).toBeVisible();
+    await expect(price).toBeFocused();
+    await screenshot(instructor, 'price-form-saved-with-enter');
+  });
+
   await test.step('the instructor changes it, then clears it', async () => {
     await price.fill('25');
     await save.click();

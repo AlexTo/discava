@@ -12,6 +12,7 @@ import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useInstructorApi } from '../../../../../../../api';
+import { formatDateTime } from '../../../../../../../lib/date-time';
 import { SubmissionsTable } from './-components/submissions-table';
 
 // `$courseId_` keeps this route out of the course page's layout.
@@ -61,7 +62,7 @@ function RouteComponent() {
             <p className="mt-2 text-sm text-muted-foreground">
               Out of {first.assignment.maxPoints} points
               {first.assignment.dueAt
-                ? ` · Due ${new Date(first.assignment.dueAt).toLocaleString()}`
+                ? ` · Due ${formatDateTime(first.assignment.dueAt)}`
                 : ''}
             </p>
           ) : null}

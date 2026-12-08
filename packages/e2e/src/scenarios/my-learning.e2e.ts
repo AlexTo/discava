@@ -79,6 +79,17 @@ test('a student keeps track of their courses, then signs out', async ({
     await expect(
       student.getByRole('link', { name: `Review: ${finished}` }),
     ).toBeVisible();
+
+    // Back on In progress after the Completed tab was opened, the counts are
+    // still the ones the In progress page loaded.
+    await student.getByRole('tab', { name: 'In progress (1)' }).click();
+    await expect(
+      student.getByRole('link', { name: `Continue: ${unfinished}` }),
+    ).toBeVisible();
+    await expect(
+      student.getByRole('tab', { name: 'Completed (1)' }),
+    ).toBeVisible();
+    await screenshot(student, 'my learning in progress after completed opened');
   });
 
   await test.step('the home page offers to continue the unfinished one', async () => {

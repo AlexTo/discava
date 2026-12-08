@@ -11,6 +11,7 @@ import {
   renderWithAdminApi,
 } from '../../../test/render-with-admin-api';
 import { routerFor } from '../../../test/router-for';
+import { courseSearch } from '../../-search';
 import { CourseReviewScreen } from './course-review-screen';
 
 const ID = '3f2b8c1e-5a47-4d0e-9b61-0c2d7e9a1f34';
@@ -42,11 +43,14 @@ const course = {
   ],
 };
 
-const render = async (handlers: Record<string, Handler> = {}) => {
+const render = async (
+  handlers: Record<string, Handler> = {},
+  entry = `/courses/${ID}`,
+) => {
   const router = routerFor(
     '/courses/$courseId',
-    { component: CourseReviewScreen, validateSearch: () => ({}) },
-    `/courses/${ID}`,
+    { component: CourseReviewScreen, validateSearch: courseSearch },
+    entry,
   );
   await router.load();
   return renderWithAdminApi(<RouterProvider router={router} />, {
@@ -56,6 +60,20 @@ const render = async (handlers: Record<string, Handler> = {}) => {
 };
 
 describe('the course review screen', () => {
+  it('goes back to the list the admin came from', async () => {
+    await render({}, `/courses/${ID}?state=published&title=a`);
+
+    const back = await screen.findByRole('link', { name: 'Back to courses' });
+    expect(back).toHaveAttribute('href', '/courses?state=published&title=a');
+  });
+
+  it('goes back to the queue when opened directly', async () => {
+    await render();
+
+    const back = await screen.findByRole('link', { name: 'Back to courses' });
+    expect(back).toHaveAttribute('href', '/courses?state=in_review');
+  });
+
   it('shows the summary, the history and a link to open it as a learner', async () => {
     await render();
 

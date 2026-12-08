@@ -131,7 +131,9 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
 
   await test.step('a certificate with long names and notes fits, with Revoke on screen', async () => {
     await page.goto(`${PORTALS.admin}/certificates?id=${certificateId}`);
-    await expect(page.getByLabel('Certificate ID')).toHaveValue(certificateId);
+    await expect(page.getByLabel('Certificate link or ID')).toHaveValue(
+      certificateId,
+    );
     await expect(page.getByText(courseTitle, { exact: false })).toBeVisible();
     await expectNoSidewaysScroll(page);
     await expectOnScreen(page.getByRole('button', { name: 'Revoke' }));
@@ -142,17 +144,19 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
 
   await test.step('the certificate looked up comes back on reload, and Back returns to the one before', async () => {
     await page.goto(`${PORTALS.admin}/certificates`);
-    await page.getByLabel('Certificate ID').fill(certificateId);
+    await page.getByLabel('Certificate link or ID').fill(certificateId);
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page).toHaveURL(
       `${PORTALS.admin}/certificates?id=${certificateId}`,
     );
     await page.reload();
-    await expect(page.getByLabel('Certificate ID')).toHaveValue(certificateId);
+    await expect(page.getByLabel('Certificate link or ID')).toHaveValue(
+      certificateId,
+    );
     await expect(page.getByText(courseTitle, { exact: false })).toBeVisible();
     await screenshot(page, 'admin certificate restored after a reload');
     await page.goBack();
-    await expect(page.getByLabel('Certificate ID')).toHaveValue('');
+    await expect(page.getByLabel('Certificate link or ID')).toHaveValue('');
     await expect(page.getByText(courseTitle, { exact: false })).toBeHidden();
     await screenshot(page, 'admin certificates after Back, nothing looked up');
   });

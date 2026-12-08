@@ -107,6 +107,20 @@ test('the admin home page leads to every area, and a missing page leads home', a
     await screenshot(page, 'admin courses queue with no title match');
   });
 
+  await test.step('a pasted certificate link is reduced to its ID before the lookup', async () => {
+    await page.goto(`${PORTALS.admin}/certificates`);
+    await page
+      .getByLabel('Certificate link or ID')
+      .fill('https://discava.app/certificates/ZZZZ-ZZZZ-ZZZZ-ZZZZ');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page).toHaveURL(/\/certificates\?id=ZZZZ-ZZZZ-ZZZZ-ZZZZ$/);
+    await expect(page.getByLabel('Certificate link or ID')).toHaveValue(
+      'ZZZZ-ZZZZ-ZZZZ-ZZZZ',
+    );
+    await expect(page.getByText('No certificate has this ID')).toBeVisible();
+    await screenshot(page, 'admin certificates after pasting a link');
+  });
+
   await test.step('a course that cannot be loaded keeps "Course" as its crumb, never the id', async () => {
     const missingId = '01a24e08-0000-7000-8000-000000000000';
     await page.goto(`${PORTALS.admin}/courses/${missingId}`);
@@ -262,4 +276,32 @@ test('Escape on Remove review with a reason typed asks before discarding', async
 
   await page.getByRole('button', { name: 'Keep editing' }).click();
   await expect(page.getByLabel('Reason')).toHaveValue('Abusive language');
+});
+
+// "Back to courses" returns to the list the admin came from, not the queue.
+test('Back to courses keeps the state and title the list was filtered by', async ({
+  page,
+}) => {
+  const title = uniqueName('E2E back to list');
+  const instructor = await apiUser('Ivy', ['instructor']);
+  await createPublishedCourseViaApi(instructor, title);
+
+  await page.goto(`${PORTALS.admin}/courses?state=published`);
+  await signIn(page, newUser('Cara', ['admin']));
+  await page.getByLabel('Find by title').fill(title);
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('link', { name: title }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: title }),
+  ).toBeVisible();
+  await screenshot(page, 'admin course opened from the Published list');
+  await page.getByRole('link', { name: 'Back to courses' }).click();
+
+  await expect(page).toHaveURL(/\/courses\?state=published&title=/);
+  await expect(page.getByLabel('Show')).toHaveValue('published');
+  await expect(page.getByRole('link', { name: title })).toBeVisible();
+  await screenshot(
+    page,
+    'admin Published list kept its filter after Back to courses',
+  );
 });

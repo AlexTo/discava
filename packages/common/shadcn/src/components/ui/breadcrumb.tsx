@@ -75,6 +75,17 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<'span'>) {
   );
 }
 
+/** A crumb with no page of its own: text, not the current page. */
+function BreadcrumbText({ className, ...props }: React.ComponentProps<'span'>) {
+  return (
+    <span
+      data-slot="breadcrumb-text"
+      className={cn('min-w-0 [overflow-wrap:anywhere]', className)}
+      {...props}
+    />
+  );
+}
+
 function BreadcrumbSeparator({
   children,
   className,
@@ -119,4 +130,5 @@ export {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
+  BreadcrumbText,
 };
