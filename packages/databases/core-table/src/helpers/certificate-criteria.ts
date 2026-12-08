@@ -155,9 +155,11 @@ export const evaluateCertificateCriteria = ({
     // `passedAt` is permanent: a pass stands when the pass mark is raised
     // later. The certificate lists the mark the student actually passed
     // against, which for a raised mark is at most their best score.
+    // An assessed quiz always has a pass mark above 0.
+    const currentMark = settings.passMarkPercent as number;
     const passMark = summary?.passedAt
-      ? Math.min(settings.passMarkPercent ?? 0, summary.bestScore)
-      : (settings.passMarkPercent ?? 0);
+      ? Math.min(currentMark, summary.bestScore)
+      : currentMark;
     const state: QuizRequirementState = summary?.passedAt
       ? 'passed'
       : !summary
