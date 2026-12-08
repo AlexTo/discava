@@ -80,6 +80,8 @@ const callAs = (groups: string[] | null = ['admin'], sub = 'admin-1') =>
 const ID_1 = '0197c0a0-0000-7000-8000-000000000001';
 const ID_2 = '0197c0a0-0000-7000-8000-000000000002';
 
+const SEEN = '2026-11-12T00:00:00.000Z';
+
 const aStoredCourse = (overrides: Record<string, unknown> = {}) => ({
   courseId: ID_1,
   title: 'Course 1',
@@ -690,7 +692,10 @@ describe('course.approve', () => {
       resolves({ userId: 'admin-1', givenName: 'Ada', familyName: 'Admin' }),
     );
 
-    const result = await callAs().approve({ courseId: ID_1 });
+    const result = await callAs().approve({
+      courseId: ID_1,
+      reviewedUpTo: SEEN,
+    });
 
     expect(userGet).toHaveBeenCalledWith({ userId: 'admin-1' });
     expect(approveCourse).toHaveBeenCalledWith(
@@ -707,7 +712,7 @@ describe('course.approve', () => {
     approveCourse.mockResolvedValue({ outcome: 'ok', course: {} });
     userGet.mockReturnValue(resolves(null));
 
-    await callAs().approve({ courseId: ID_1 });
+    await callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN });
 
     expect(approveCourse).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -733,9 +738,50 @@ describe('course.approve', () => {
     ['content_changed', 'CONFLICT', undefined],
   ] as const)('refuses %s as %s', async (outcome, code, message) => {
     approveCourse.mockResolvedValue({ outcome });
-    await expect(callAs().approve({ courseId: ID_1 })).rejects.toMatchObject({
+    await expect(
+      callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN }),
+    ).rejects.toMatchObject({
       code,
       ...(message && { message }),
+    });
+  });
+
+  describe('when the course changed after the administrator opened it', () => {
+    beforeEach(() => {
+      courseGet.mockReturnValue(
+        resolves(
+          aStoredCourse({
+            status: 'draft',
+            submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+          }),
+        ),
+      );
+      approveCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+    });
+
+    it('refuses, naming what changed, and does not approve', async () => {
+      curriculumGo.mockResolvedValue({
+        data: {
+          module: [],
+          lesson: [{ title: 'Intro', updatedAt: '2026-11-15T00:00:00.000Z' }],
+          contentItem: [
+            { title: 'Old', updatedAt: '2026-11-01T00:00:00.000Z' },
+          ],
+        },
+      });
+
+      await expect(
+        callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: expect.stringContaining('"Intro"'),
+      });
+      expect(approveCourse).not.toHaveBeenCalled();
+    });
+
+    it('approves when nothing changed after it', async () => {
+      await callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN });
+      expect(approveCourse).toHaveBeenCalled();
     });
   });
 

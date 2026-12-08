@@ -18,6 +18,7 @@ import { TRPCError } from '@trpc/server';
 import { adminReviewActor } from '../helpers/course-review-actor.js';
 import { adminProcedure } from '../init.js';
 import {
+  ApproveCourseInputSchema,
   CourseIdInputSchema,
   CourseQueueSummaryOutputSchema,
   GetAdminCourseOutputSchema,
@@ -345,11 +346,53 @@ const refuse = (
   }
 };
 
+// Refuses an approval of a waiting course that changed after the
+// administrator last read it, naming what changed. An edit between this read
+// and the approval is not caught; the window is the length of one request.
+const refuseUnseenChanges = async (
+  coreTable: CoreTable,
+  courseId: string,
+  reviewedUpTo: string,
+) => {
+  const { data: course } = await coreTable.entities.course
+    .get({ courseId })
+    .go();
+  if (!course || courseReviewState(course) !== 'in_review') {
+    return;
+  }
+  const { modules, lessons, contentItems } = await readCurriculum(
+    coreTable,
+    courseId,
+  );
+  const changed = [
+    ...(course.updatedAt > reviewedUpTo ? ['the course details'] : []),
+    ...[...modules, ...lessons, ...contentItems]
+      .filter(
+        ({ updatedAt }) => updatedAt !== undefined && updatedAt > reviewedUpTo,
+      )
+      .map(({ title }) => `"${title}"`),
+  ];
+  if (changed.length === 0) {
+    return;
+  }
+  const shown = changed.slice(0, 5).join(', ');
+  const more = changed.length > 5 ? ` and ${changed.length - 5} more` : '';
+  throw new TRPCError({
+    code: 'CONFLICT',
+    message: `The course changed after you opened it: ${shown}${more}. Look through it again, then approve`,
+  });
+};
+
 const approve = adminProcedure
-  .input(CourseIdInputSchema)
+  .input(ApproveCourseInputSchema)
   .output(GetAdminCourseOutputSchema)
   .mutation(async ({ ctx, input }) => {
     const { sub } = ctx.user;
+    await refuseUnseenChanges(
+      ctx.coreTable,
+      input.courseId,
+      input.reviewedUpTo,
+    );
     const result = await approveCourse({
       coreTable: ctx.coreTable,
       courseId: input.courseId,

@@ -69,7 +69,7 @@ An unknown course is `NOT_FOUND`.
 
 | Procedure | Input | From | Errors |
 |---|---|---|---|
-| `course.approve` | `{ courseId }` | `in_review` | see below; `PRECONDITION_FAILED` "Add at least one visible content item before publishing the course" when the course has none |
+| `course.approve` | `{ courseId, reviewedUpTo }` (the course's `updatedAt` as the administrator last read it) | `in_review` | `CONFLICT` "The course changed after you opened it: …" naming what changed when the course changed after `reviewedUpTo`; see below; `PRECONDITION_FAILED` "Add at least one visible content item before publishing the course" when the course has none |
 | `course.requestChanges` | `{ courseId, feedback: MessageSchema }` | `in_review` | see below |
 | `course.takeDown` | `{ courseId, reason: MessageSchema }` | `published`, or `archived` with `publishedAt` | see below; `PRECONDITION_FAILED` "Only a course that was published can be taken down" for an archived course never published |
 | `course.restore` | `{ courseId }` | `taken_down`, or `in_review` with `takenDown` | returns the course to the status it had before the takedown (`published` or `archived`); see below; `PRECONDITION_FAILED` "Add at least one visible content item before publishing the course" when restoring to `published` and the course has none |

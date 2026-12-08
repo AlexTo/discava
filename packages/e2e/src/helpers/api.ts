@@ -232,7 +232,11 @@ export const publishThroughReview = async (
 ) => {
   await instructor.instructor.course.submitForReview.mutate({ courseId });
   const admin = await apiUser('Reviewer', ['admin']);
-  await admin.admin.course.approve.mutate({ courseId });
+  const { updatedAt } = await admin.admin.course.get.query({ courseId });
+  await admin.admin.course.approve.mutate({
+    courseId,
+    reviewedUpTo: updatedAt,
+  });
 };
 
 export const textBody = (text: string) =>

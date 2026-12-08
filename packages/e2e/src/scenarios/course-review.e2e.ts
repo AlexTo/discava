@@ -268,6 +268,27 @@ test('an administrator requests changes, the instructor resubmits, and another c
     await screenshot(admin, 'review screen marking a change after submission');
   });
 
+  await test.step('approving is refused when the course changed after the administrator opened it', async () => {
+    await instructorApi.instructor.contentItem.createText.mutate({
+      courseId,
+      moduleId,
+      lessonId,
+      title: 'Added while reviewing',
+      body: textBody('Added while reviewing'),
+    });
+    await admin.getByRole('button', { name: 'Approve' }).click();
+    const dialog = admin.getByRole('dialog', { name: 'Approve this course' });
+    await dialog.getByRole('button', { name: 'Approve course' }).click();
+    await expect(dialog).toContainText('Added while reviewing');
+    await expect(dialog).toContainText('Look through it again');
+    await screenshot(
+      admin,
+      'approval refused for a change the reviewer has not seen',
+    );
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   await test.step('the administrator requests changes', async () => {
     await admin.getByRole('button', { name: 'Request changes' }).click();
     const dialog = admin.getByRole('dialog', { name: 'Request changes' });
