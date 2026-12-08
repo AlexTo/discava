@@ -615,6 +615,15 @@ test('the instructor pages fit a phone with long content', async ({
     await region.focus();
     await expect(region).toBeFocused();
     await screenshot(page, 'earnings at phone width', { fullPage: true });
+    await screenshot(page, 'earnings table scroll region focused');
+
+    // The Orders table scrolls in its own named, focusable region.
+    await page.getByRole('button', { name: 'Show orders' }).first().click();
+    const orders = page.getByRole('region', { name: /^Orders for / });
+    await expect(orders).toHaveAttribute('tabindex', '0');
+    await orders.focus();
+    await expect(orders).toBeFocused();
+    await screenshot(page, 'earnings orders scroll region focused');
   });
 });
 
