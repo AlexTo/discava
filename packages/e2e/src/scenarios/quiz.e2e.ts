@@ -270,5 +270,6 @@ test('an instructor keeps their place in the quiz builder and the course editor'
     await expect(
       page.getByRole('button', { name: 'New lesson' }),
     ).toBeFocused();
+    await screenshot(page, 'last lesson deleted focus on new lesson');
   });
 });
