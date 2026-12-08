@@ -32,6 +32,9 @@ import { date, price, STATE_LABELS } from './courses-screen';
 import { RequestChangesDialog } from './request-changes-dialog';
 import { TakeDownDialog } from './take-down-dialog';
 
+const count = (n: number, noun: string) =>
+  `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 const EVENT_LABELS = {
   submitted: 'Submitted for review',
   withdrawn: 'Withdrawn from review',
@@ -287,7 +290,7 @@ export function CourseReviewScreen() {
               <dd>{price(course.priceAmount, course.currency)}</dd>
               <dt className="text-muted-foreground">Content</dt>
               <dd>
-                {`${course.moduleCount} modules, ${course.lessonCount} lessons, ${course.itemCount} items`}
+                {`${count(course.moduleCount, 'module')}, ${count(course.lessonCount, 'lesson')}, ${count(course.itemCount, 'item')}`}
               </dd>
               {course.submittedAt && (
                 <>

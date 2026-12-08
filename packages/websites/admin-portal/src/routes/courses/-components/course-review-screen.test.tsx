@@ -81,6 +81,21 @@ describe('the course review screen', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
+  it('says "1 module, 1 lesson, 1 item" for a course with one of each', async () => {
+    await render({
+      'course.get': () => ({
+        ...course,
+        moduleCount: 1,
+        lessonCount: 1,
+        itemCount: 1,
+      }),
+    });
+
+    expect(
+      await screen.findByText('1 module, 1 lesson, 1 item'),
+    ).toBeInTheDocument();
+  });
+
   it('marks a course changed after its submission', async () => {
     await render({
       'course.get': () => ({ ...course, changedAfterSubmission: true }),
