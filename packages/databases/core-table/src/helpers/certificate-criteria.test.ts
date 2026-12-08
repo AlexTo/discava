@@ -395,11 +395,13 @@ describe('graded uploads', () => {
       [
         assignment('none', 1),
         assignment('wait', 2),
-        assignment('low', 3),
-        assignment('ok', 4),
+        assignment('again', 3),
+        assignment('low', 4),
+        assignment('ok', 5),
       ],
       [
         submission('wait', 'submitted'),
+        submission('again', 'resubmission_requested'),
         submission('low', 'returned', 5),
         submission('ok', 'returned', 6),
       ],
@@ -412,6 +414,7 @@ describe('graded uploads', () => {
         uploads: [
           { contentItemId: 'none', state: 'not-submitted' },
           { contentItemId: 'wait', state: 'awaiting-grade' },
+          { contentItemId: 'again', state: 'resubmission-requested' },
           { contentItemId: 'low', state: 'below-score', scorePercent: 50 },
           { contentItemId: 'ok', state: 'met', scorePercent: 60 },
         ],

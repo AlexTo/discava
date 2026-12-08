@@ -122,6 +122,7 @@ describe('CertificateRequirements', () => {
       ['met', 60],
       ['not-submitted'],
       ['awaiting-grade'],
+      ['resubmission-requested'],
       ['below-score', 45],
     ].map(([state, scorePercent], i) => ({
       contentItemId: `w${i}`,
@@ -138,7 +139,7 @@ describe('CertificateRequirements', () => {
             kind: 'graded-uploads',
             met: false,
             done: 1,
-            total: 4,
+            total: 5,
             minScorePercent: 60,
             items,
           },
@@ -148,11 +149,12 @@ describe('CertificateRequirements', () => {
 
     expect(
       await screen.findByText(
-        'Graded assignments returned with at least 60%: 1 of 4',
+        'Graded assignments returned with at least 60%: 1 of 5',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/Not submitted/)).toBeInTheDocument();
     expect(screen.getByText(/Waiting to be graded/)).toBeInTheDocument();
+    expect(screen.getByText(/Resubmission requested/)).toBeInTheDocument();
     expect(
       screen.getByText(/Returned with 45%; 60% needed/),
     ).toBeInTheDocument();
