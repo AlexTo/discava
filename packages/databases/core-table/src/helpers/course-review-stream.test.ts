@@ -20,6 +20,12 @@ describe('matchesCourseReviewStreamFilters', () => {
     ).toBe(true);
   });
 
+  it('leaves out a record with no image', () => {
+    expect(matchesCourseReviewStreamFilters({ eventName: 'INSERT' })).toBe(
+      false,
+    );
+  });
+
   it.each([
     [
       'a course leaving the queue',

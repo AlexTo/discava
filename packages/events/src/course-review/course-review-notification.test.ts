@@ -3,12 +3,29 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EmailPermanentError } from '../notifications/email.js';
-import {
-  buildSubmissionEmail,
-  courseReviewNotification,
-} from './course-review-notification.js';
+
+const { sendEmail } = vi.hoisted(() => ({
+  sendEmail: vi.fn(async () => ({})),
+}));
+const course = vi.hoisted(() => ({ current: null as object | null }));
+
+vi.mock('../notifications/email.js', async (importActual) => ({
+  ...(await importActual<typeof import('../notifications/email.js')>()),
+  sendEmail,
+}));
+vi.mock('@discava/core-table', async (importActual) => ({
+  ...(await importActual<typeof import('@discava/core-table')>()),
+  createCoreTableService: async () => ({
+    entities: {
+      course: { get: () => ({ go: async () => ({ data: course.current }) }) },
+    },
+  }),
+}));
+
+const { buildSubmissionEmail, courseReviewNotification, handler } =
+  await import('./course-review-notification.js');
 
 const settings = {
   fromAddress: 'no-reply@example.com',
@@ -128,5 +145,50 @@ describe('courseReviewNotification', () => {
         send,
       ),
     ).rejects.toThrow('throttled');
+  });
+});
+
+describe('the deployed handler', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    sendEmail.mockClear();
+  });
+
+  it('reads the stage settings from the environment and sends through SES', async () => {
+    vi.stubEnv('NOTIFICATIONS_FROM_ADDRESS', 'no-reply@example.com');
+    vi.stubEnv('COURSE_REVIEW_NOTIFY_EMAILS', ' a@example.com, ,b@example.com');
+    vi.stubEnv('ADMIN_PORTAL_URL', 'https://admin.example.com');
+    course.current = waiting;
+
+    await handler(
+      {
+        Records: [
+          {
+            eventID: '1',
+            eventName: 'INSERT',
+            eventSource: 'aws:dynamodb',
+            eventVersion: '1.1',
+            awsRegion: 'ap-southeast-2',
+            eventSourceARN: 'arn:aws:dynamodb:x:1:table/t/stream/1',
+            dynamodb: {
+              Keys: { pk: { S: 'x' }, sk: { S: 'y' } },
+              NewImage: {
+                __edb_e__: { S: 'courseReviewQueueEntry' },
+                courseId: { S: 'c1' },
+                submittedAt: { S: '2026-12-01T00:00:00.000Z' },
+              },
+              SequenceNumber: '1',
+              SizeBytes: 1,
+              StreamViewType: 'NEW_AND_OLD_IMAGES',
+            },
+          },
+        ],
+      } as never,
+      {} as never,
+    );
+
+    expect(
+      sendEmail.mock.calls.map(([m]) => (m as unknown as { to: string }).to),
+    ).toEqual(['a@example.com', 'b@example.com']);
   });
 });
