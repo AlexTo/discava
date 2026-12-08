@@ -42,6 +42,7 @@ export type UploadRequirementState =
   | 'met'
   | 'not-submitted'
   | 'awaiting-grade'
+  | 'resubmission-requested'
   | 'below-score';
 
 export type CertificateRequirement =
@@ -230,7 +231,9 @@ export const evaluateCertificateCriteria = ({
             const state: UploadRequirementState = !submission
               ? 'not-submitted'
               : scorePercent === undefined
-                ? 'awaiting-grade'
+                ? submission.status === 'resubmission_requested'
+                  ? 'resubmission-requested'
+                  : 'awaiting-grade'
                 : scorePercent >= (minScore ?? 0)
                   ? 'met'
                   : 'below-score';
