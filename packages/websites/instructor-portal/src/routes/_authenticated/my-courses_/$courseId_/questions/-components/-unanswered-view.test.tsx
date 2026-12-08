@@ -109,6 +109,55 @@ describe('UnansweredView', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
+  describe('reply', () => {
+    const openThread = async () => {
+      const rendered = renderQuestions(<UnansweredView courseId="c1" />, {
+        instructor: {
+          'course.view': () => lessonsView([{ lessonId: 'l1' }]),
+          'discussion.unanswered': () => ({ items: [row(1)] }),
+        },
+        core: {
+          'discussion.thread': () => ({
+            question: { ...row(1), replyCount: 0 },
+            replies: [],
+          }),
+        },
+      });
+      await rendered.user.click(
+        await screen.findByRole('button', { name: /^Open question/ }),
+      );
+      await screen.findByLabelText('Your reply');
+      return rendered.user;
+    };
+
+    it('asks before closing with a typed reply, and keeps it on Keep editing', async () => {
+      const user = await openThread();
+      await user.type(screen.getByLabelText('Your reply'), 'Draft');
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByText('Discard unsaved changes?')).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+      expect(screen.getByLabelText('Your reply')).toHaveValue('Draft');
+    });
+
+    it('closes without asking when nothing was typed', async () => {
+      const user = await openThread();
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('flags an empty submit on the field and focuses it', async () => {
+      const user = await openThread();
+      const field = screen.getByLabelText('Your reply');
+      await user.click(screen.getByRole('button', { name: 'Post reply' }));
+
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(field).toHaveAccessibleDescription(/Write a reply/);
+      expect(field).toHaveFocus();
+    });
+  });
+
   it('shows the empty state', async () => {
     render({ 'discussion.unanswered': () => ({ items: [] }) });
     expect(
