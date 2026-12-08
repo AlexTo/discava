@@ -33,4 +33,5 @@
 
 - First pass: the spec named a course "summary", which doesn't exist. The landing page fields were corrected to what the course and the public page hold (title, description, image, preview video, what learners will learn, requirements), and the catalogue details were listed with the edits that apply at once.
 - Second pass: added the size limit on a submission (FR-016) and the enrolled administrator (FR-015) after checking that approval has to reach learners in one step and that reviewer mode depends on the administrator not being enrolled.
+- Analyze pass (a separate reviewer, against the code): added the edge cases for captions while a replacement waits, a video still processing its captions, undo while processing, and removed landing fields.
 - The decisions made without asking are recorded in the spec's Clarifications section and listed for the maintainer in the pull request.

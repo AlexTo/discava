@@ -21,6 +21,8 @@ What the existing code showed that the spec could not:
 4. **Approval must fit DynamoDB's 100-item transaction**, so a submission has a size limit that depends on the number of instructors. That is the same kind of limit instructors meet when publishing a large module (R-4).
 5. **An administrator enrolled in a course is a learner to core-api.** They can't see waiting changes, so they can't review them (R-6).
 6. **A taken-down course is editable and its enrolled learners read it.** Its writes are gated too, or take-down and restore would get round review (R-1).
+7. **The #1733 check is skipped for a published course.** `refuseUnseenChanges` only runs for `in_review`. So approval conditions the course and every changed record on `updatedAt <= reviewedUpTo` in the transaction itself, and the pre-check is extended (R-4).
+8. **Caption processing stamps `updatedAt` after a video is ready.** A video joins the change set only once its automatic captions are done, or every approval would be refused (R-4).
 
 ## Technical Context
 
@@ -59,11 +61,11 @@ What the existing code showed that the spec could not:
 
 **Scale/Scope**:
 - seven new attributes, one new `kind`, four event types, two notification types;
-- four core-table transitions, two extended;
-- two new and six extended invariants;
+- four core-table transitions, two extended, and four shared helpers for the hold rules (R-13);
+- two new and eight extended invariants;
 - eight changed and five new instructor-api procedures;
 - two new and three changed admin-api procedures;
-- 41 core-api call sites given an audience, four outputs extended;
+- about 32 core-api call sites given an audience, four outputs extended;
 - four stream or media handlers changed;
 - three portals.
 
@@ -77,6 +79,7 @@ What the existing code showed that the spec could not:
 | II. Generators first | Pass | No new project, Lambda or construct. T001 confirms no generator applies (R-12) |
 | III. Everything runs locally | Pass | Review is required under `pnpm dev`. The local transcode stand-in runs the same `applyTranscodeOutcome`, so holding a replacement works locally. Notifications and email use the existing local pipeline |
 | IV. Layered tests | Pass, planned | Unit tests for the audience rule, the change set and its limit, each transition and its races, each gated write and undo, the held transcode, and each portal. Two new invariants and six extended, each with a breaking test. A new e2e scenario `course-change-review` and a concurrency test (approve against an instructor's edit or undo). Impact check below |
+| IV (shared writes) | Pass | The hold rules span instructor-api, events and core-table. They are core-table helpers every writer calls (R-13), with invariants |
 | V. Single-table via ElectroDB | Pass | Attributes on existing entities, no new index. Access patterns A1 to A3 are key queries. Stream features: no registration changes, but four handlers' change tests are extended (R-8) |
 | VI. Secure by default | Pass | Learners can't ask to see waiting content. The audience comes from the server's access check, not the request. admin-api procedures are `adminProcedure`. An administrator can't decide on a course they teach or are enrolled in |
 | VII. Change freely before launch | Pass | `courseReviewQueueEntry.kind` is required, and development data is fixed by hand. Outputs change outright |
@@ -134,6 +137,9 @@ packages/databases/core-table/src/
 ├── helpers/curriculum.ts                       # audience
 ├── helpers/course-review.ts                    # change set, limit, change transitions
 ├── helpers/course-landing-change.ts            # new: pendingLanding writes
+├── helpers/course-review-gate.ts, curriculum-publish.ts, media-hold.ts   # new: shared hold rules (R-13)
+├── helpers/caption-tracks.ts                   # per-version track cap
+├── helpers/student-activity.ts, discussion.ts  # learner-write conditions
 ├── helpers/course-landing.ts                   # calls it when gated
 ├── helpers/notification-types.ts               # two types
 ├── helpers/course-outline-stream.ts            # change test

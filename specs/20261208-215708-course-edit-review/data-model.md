@@ -6,10 +6,10 @@ All records are in the core table, through `@discava/core-table` (constitution V
 
 | Attribute | Type | Notes |
 |---|---|---|
-| `pendingLanding` | map, optional | **New.** Proposed landing page values: `{ since: string, title?: string, description?: string, imageKey?: string, learningOutcomes?: string[], requirements?: string[] }`. Written by `course.update`, `updateLanding` and `updateImage` when the write is gated (R-1). Copied to the live attributes and removed by `approveCourseChanges` and by `approveCourse` on a taken-down course's resubmission. Fields removed by `course.undoLandingChange`; the map is removed when its last field is |
+| `pendingLanding` | map, optional | **New.** Proposed landing page values: `{ since: string, title?: string, description?: string \| null, imageKey?: string \| null, learningOutcomes?: string[], requirements?: string[] }`. `null` holds a proposed removal (research R-2). Written by `course.update`, `updateLanding` and `updateImage` when the write is gated (R-1). Copied to the live attributes and removed by `approveCourseChanges` and by `approveCourse` on a taken-down course's resubmission. Fields removed by `course.undoLandingChange`; the map is removed when its last field is |
 | `changesSubmittedAt` | ISO string, optional | **New.** Set by `submitCourseChanges`. Removed by `withdrawCourseChanges`, `approveCourseChanges`, `sendBackCourseChanges` and `takeDownCourse` |
 
-Both are written only through core-table helpers: `helpers/course-review.ts` for `changesSubmittedAt`, and a new `helpers/course-landing-change.ts` for `pendingLanding`, which `courseLandingWrites` and the title, description and image writes call. Neither is part of a key or index.
+Both are written only through core-table helpers (research R-13): `helpers/course-review.ts` for `changesSubmittedAt`, and a new `helpers/course-landing-change.ts` for `pendingLanding`, which `courseLandingWrites` and the title, description and image writes call. Neither is part of a key or index.
 
 `course.updatedAt` changes with them, so the #1733 check sees a landing change made after the administrator opened the course.
 
@@ -20,8 +20,8 @@ Both are written only through core-table helpers: `helpers/course-review.ts` for
 | `awaitingReviewSince` | all three | ISO string, optional | **New.** Set instead of `publishedAt` when a record is published for the first time by a gated write. Removed, and `publishedAt` set, only by approval. Hiding, archiving and restoring leave it as it is (R-2) |
 | `replacementAwaitingReviewSince` | `contentItem` (video, file) | ISO string, optional | **New.** Set by a gated replacement of an item that has an approved version learners can play or download. Removed by approval or `undoReplacement` |
 | `previousS3Key` | `contentItem` (video) | string, optional | Existing. Also kept after the replacement is `ready` while `replacementAwaitingReviewSince` is set |
-| `previousFile` | `contentItem` (file) | map, optional | **New.** `{ s3Key, fileName, fileSize, mimeType }` of the approved file while a replacement waits |
-| `captionTracks` | `contentItem` (video) | existing | While a replacement is held, keeps the approved version's tracks beside the new version's. Each track already names its version's `nonce` |
+| `previousFile` | `contentItem` (file) | map, optional | **New.** `{ s3Key, submissionNonce, fileName, fileSize, mimeType }` of the approved file while a replacement waits |
+| `captionTracks` | `contentItem` (video) | existing | While a replacement is held, keeps the approved version's tracks beside the new version's. Each track already names its version's `nonce`. The 10-track cap becomes per version (research R-2) |
 
 ### Who learners see
 
@@ -74,7 +74,7 @@ type CourseChangeReviewState =
 
 Labels: "Waiting to be submitted", "Waiting for review" and "Changes requested".
 
-`courseChangeSet({ course, curriculum, preview })` returns what approval would change: waiting records shown to a reviewer, held replacements on items shown to a reviewer, the held preview, and the `pendingLanding` fields. `changeSetLimit(instructorCount)` gives the most records it may hold (R-4).
+`courseChangeSet({ course, curriculum, preview })` returns what approval would change: waiting records shown to a reviewer, held replacements on items shown to a reviewer, the held preview, and the `pendingLanding` fields. A video, new or replacing one, is in it only once `ready` with its automatic captions finished (research R-4). `changeSetLimit(instructorCount, base)` gives the most records it may hold: base 4 for `approveCourseChanges`, 6 for `approveCourse` of a taken-down course (R-4).
 
 ## Access patterns
 
@@ -92,7 +92,7 @@ No scan and no new index.
 |---|---|---|---|---|---|
 | Submit changes | set `changesSubmittedAt` | none | `changes_submitted` | put `changes` | none |
 | Withdraw changes | remove `changesSubmittedAt` | none | `changes_withdrawn` | delete | none |
-| Approve changes | copy `pendingLanding` to live, remove it and `changesSubmittedAt` | each record in the change set, conditioned on `updatedAt <= reviewedUpTo` (R-4) | `changes_approved` | delete | `course_review.changes_approved` × instructors |
+| Approve changes | copy `pendingLanding` to live (`null` removes the attribute), remove it and `changesSubmittedAt`; conditioned on `changesSubmittedAt` and `updatedAt <= reviewedUpTo` | each record in the change set, conditioned on `updatedAt <= reviewedUpTo` (R-4) | `changes_approved` | delete | `course_review.changes_approved` × instructors |
 | Send back changes | remove `changesSubmittedAt` | none | `changes_sent_back` | delete | `course_review.changes_sent_back` × instructors |
 | Take down (extended) | also remove `changesSubmittedAt` | none | `taken_down` | delete a `changes` entry if any | as today |
 | Approve a taken-down resubmission (extended) | also copy and remove `pendingLanding` | also approve the change set | `approved` | as today | as today |
@@ -115,7 +115,7 @@ A takedown moves `in_review` back to `unsubmitted`. An administrator's restore o
 
 ## Invariants
 
-See research R-10. New: `awaiting-review-in-live-course`, `held-replacement-has-approved-version`. Extended: `published-at-set`, `video-transcode-state`, `file-item-shape`, `caption-tracks-valid`, `course-preview-shape`, `course-review-queue-matches-course`, `course-review-state-valid`, `course-review-event-actor`.
+See research R-10. Two new and eight extended. New: `awaiting-review-in-live-course`, `held-replacement-has-approved-version`. Extended: `published-at-set`, `video-transcode-state`, `file-item-shape`, `caption-tracks-valid`, `course-preview-shape`, `course-review-queue-matches-course`, `course-review-state-valid`, `course-review-event-actor`.
 
 No new snapshot entity: `courses`, the curriculum, `coursePreviews`, `courseReviewEvents` and `courseReviewQueueEntries` are already in `TableSnapshot`. Their `Pick<...>` types in `invariants/snapshot.ts` gain the new attributes.
 

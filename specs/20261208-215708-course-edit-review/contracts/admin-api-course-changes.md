@@ -39,7 +39,7 @@ enrolledInCourse: boolean,                    // the caller is enrolled; they ca
 
 | Procedure | Input | From | Errors |
 |---|---|---|---|
-| `course.approveChanges` | `{ courseId, reviewedUpTo }` | changes submitted | `CONFLICT` "The course changed after you opened it: …" as `course.approve`; `PRECONDITION_FAILED` "The changes are too many to approve together (<n>, at most <limit>). Request changes so the instructor can split them" |
+| `course.approveChanges` | `{ courseId, reviewedUpTo }` | changes submitted | `CONFLICT` "The course changed after you opened it: …" as `course.approve`: `refuseUnseenChanges` runs for a submission of changes too, and the transaction's `content_changed` maps to the same message; `PRECONDITION_FAILED` "The changes are too many to approve together (<n>, at most <limit>). Request changes so the instructor can split them" |
 | `course.sendBackChanges` | `{ courseId, feedback: MessageSchema }` | changes submitted | as below |
 
 Each returns the course as `course.get` would.
@@ -47,7 +47,7 @@ Each returns the course as `course.get` would.
 Common errors:
 - `NOT_FOUND`: an unknown course.
 - `FORBIDDEN` "You can't review a course you teach" (`teaches_course`).
-- `FORBIDDEN` "You're enrolled in this course, so another administrator must review its changes" (`enrolled_in_course`).
+- `FORBIDDEN` "You're enrolled in this course, so another administrator must review its changes" (`enrolled_in_course`): an enrolment that isn't dropped, as `requireLearnerOrReviewer` decides.
 - `CONFLICT` "The changes are no longer waiting for review": withdrawn, already decided, or ended by a takedown.
 - `BAD_REQUEST`: an empty or over-long message (zod).
 

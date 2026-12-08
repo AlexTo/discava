@@ -115,6 +115,10 @@ A school running Discava with review switched off edits its published courses as
 - **A video replaced after it was submitted, before approval**: the administrator sees the latest version that has finished processing when they open the course. If a newer one finishes after they opened it, approval is refused as above.
 - **A content item with a replacement waiting is archived**: the replacement stays with the item. If the item is restored, the replacement is waiting again; it is never approved by restoring.
 - **A content item with a replacement waiting is deleted permanently**: both versions are removed, as for any permanent delete.
+- **Captions while a replacement waits**: caption edits and new caption languages apply to the replacement. Learners keep the approved video's captions as they were until the decision.
+- **A video still processing its captions**: a new or replacement video is part of a submission once its automatic captions are finished, so the administrator sees it as learners will.
+- **Undo while a replacement is still processing**: the replacement is abandoned and never reaches anyone.
+- **A removed description or image**: waits like a changed one. Learners keep the approved one until approval.
 - **The last approved landing page field is cleared**: a landing page change can't leave a required field empty, as today.
 - **A submission too large to approve at once**: a submission's changes reach learners together, so a submission holds a limited number of changed records (about 80; the plan fixes it). A larger one is refused when submitted, saying how many there are and to hide some new content for a later submission, as publishing a very large module is refused today.
 - **An administrator enrolled in the course**: they can't review its changes, because they would see it as a learner. The review screen says so; another administrator decides.
@@ -201,3 +205,4 @@ A school running Discava with review switched off edits its published courses as
 - Price changes don't need review: they are the instructor's commercial decision, and learners who have paid keep access. Free previews, coupons and payouts are unchanged.
 - Notifying administrators of new submissions is still the follow-up #1722. The admin home's count of waiting courses includes submissions of changes.
 - Courses published before this feature have no waiting changes. Nothing is backfilled for them.
+- A proposed course image is stored like any course image, at an address nobody is given until approval. Keeping it private before approval isn't required.
