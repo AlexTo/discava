@@ -2,7 +2,7 @@
 
 **Branch**: `20261120-002940-in-video-questions` | **Date**: 2026-11-20 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261120-002940-in-video-questions/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261120-002940-in-video-questions/spec.md`
 
 ## Summary
 
@@ -84,7 +84,7 @@ An instructor puts up to 20 questions on a video item, each at a moment or at th
 ### Documentation (this feature)
 
 ```text
-specs/20261120-002940-in-video-questions/
+specs/_archive/20261120-002940-in-video-questions/
 ├── plan.md              # This file
 ├── research.md          # Phase 0: decisions R-1 to R-15
 ├── data-model.md        # Phase 1: the entity, the reused attributes, access patterns, invariants

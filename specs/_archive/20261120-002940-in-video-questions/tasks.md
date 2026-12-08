@@ -5,7 +5,7 @@ description: "Task list for questions inside and straight after videos"
 
 # Tasks: Questions Inside and Straight After Videos
 
-**Input**: Design documents from `/specs/20261120-002940-in-video-questions/`
+**Input**: Design documents from `/specs/_archive/20261120-002940-in-video-questions/`
 
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 
@@ -214,7 +214,7 @@ US6 has no phase of its own: its rules are part of the save (Phase 1), the edito
 **Goal**: The design pages describe the feature, and reviewers confirm by hand what tests can't.
 
 - [x] T045 [P] Update the English design pages, and note in the PR that translations of the other locales are pending:
-  - `docs/src/content/docs/en/design/quizzes.mdx`: a "Questions in videos" section (where they are stored, the versioned save, the per-question hash, the answer sheet, first answer only, the rules after edits as a table like "Quiz edited mid-attempt") and a "Spec" link to `specs/20261120-002940-in-video-questions/` in the style of `video-player.mdx`;
+  - `docs/src/content/docs/en/design/quizzes.mdx`: a "Questions in videos" section (where they are stored, the versioned save, the per-question hash, the answer sheet, first answer only, the rules after edits as a table like "Quiz edited mid-attempt") and a "Spec" link to `specs/_archive/20261120-002940-in-video-questions/` in the style of `video-player.mdx`;
   - `video-player.mdx`: a "Questions" section (when a question is asked, seeking, markers, the end check, resuming before an open question, what is and isn't recorded);
   - `course-analytics.mdx`: "Active learner" gains "or answered a video question", a row for video question results, and the drop-off note;
   - `live-course-editing.mdx`: `studentActivityCount` for a video counts an answer sheet as well as a completion, and an "Edit content item: video questions" row;
