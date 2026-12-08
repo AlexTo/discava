@@ -3,10 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
-  StatusMessage,
-  useStatusMessage,
-} from '@discava/common-shadcn/components/status-message';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Card } from '@discava/common-shadcn/components/ui/card';
@@ -98,7 +94,8 @@ export function QuestionCard({
     onChange({ ...question, ...change });
 
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
-  const [status, announce] = useStatusMessage();
+  // A live region of its own, not role=status: there is one per open card.
+  const [announcement, announce] = useState('');
   // Where focus goes once the change has rendered; the control that had it is
   // gone or disabled by then.
   const focusAfter = useRef<(() => HTMLElement | null | undefined) | null>(
@@ -390,7 +387,9 @@ export function QuestionCard({
             ) : (
               options
             )}
-            <StatusMessage {...status} visuallyHidden />
+            <div aria-live="polite" className="sr-only">
+              {announcement}
+            </div>
             {!readOnly && (
               <Button
                 type="button"
