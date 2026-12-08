@@ -116,9 +116,14 @@ describe('QuizPanel', () => {
     );
     await open(user);
 
+    // A width-capped block breaks the long word inside the cap, so it can't
+    // widen the column and push the figures out of view. `break-words` on
+    // the cell itself doesn't narrow an auto-layout table column.
     const cell = await screen.findByRole('cell', { name: long });
-    expect(cell).toHaveClass('break-words', 'min-w-40');
-    expect(cell).not.toHaveClass('[overflow-wrap:anywhere]');
+    expect(cell).toHaveClass('min-w-40');
+    const block = screen.getByText(long);
+    expect(block).toHaveClass('break-words', 'max-w-xs');
+    expect(block).not.toHaveClass('[overflow-wrap:anywhere]');
   });
 
   it('says "Not enough attempts" for a question under 5 attempts, with no rank or rate', async () => {

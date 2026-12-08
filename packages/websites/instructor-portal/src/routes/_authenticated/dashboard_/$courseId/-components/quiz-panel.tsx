@@ -135,8 +135,10 @@ export function QuizPanel({
                         <td className="py-2 pr-2 tabular-nums">
                           {question.ranked ? ++rank : '–'}
                         </td>
-                        <td className="min-w-40 py-2 pr-2 break-words">
-                          {question.text || 'Untitled question'}
+                        <td className="min-w-40 py-2 pr-2">
+                          <div className="max-w-xs break-words">
+                            {question.text || 'Untitled question'}
+                          </div>
                         </td>
                         <td className="py-2 pr-2 tabular-nums">
                           {question.attempts}

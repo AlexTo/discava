@@ -544,7 +544,7 @@ test('the instructor pages fit a phone with long content', async ({
     });
   });
 
-  await test.step('the most-missed table stays inside the card at desktop width', async () => {
+  await test.step('the most-missed table keeps its figures inside the card at desktop width', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${PORTALS.instructor}/dashboard/${courseId}`);
     // The title's long word must not widen the page beside the sidebar.
@@ -560,17 +560,18 @@ test('the instructor pages fit a phone with long content', async ({
       name: 'Most-missed questions for Long question',
     });
     await expect(table.getByText(longQuestion)).toBeVisible();
-    // A word too long for the card scrolls inside the named region.
-    const region = card.getByRole('region', {
-      name: 'Most-missed questions for Long question',
-    });
-    const [inner, outer] = await Promise.all([
-      region.boundingBox(),
-      card.boundingBox(),
-    ]);
-    expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual(
-      (outer?.x ?? 0) + (outer?.width ?? 0),
-    );
+    // A word too long for the column breaks inside it, so the figures stay in
+    // view.
+    for (const name of ['Attempts', 'Misses', 'Miss rate']) {
+      const header = table.getByRole('columnheader', { name });
+      const [inner, outer] = await Promise.all([
+        header.boundingBox(),
+        card.boundingBox(),
+      ]);
+      expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual(
+        (outer?.x ?? 0) + (outer?.width ?? 0),
+      );
+    }
     await screenshot(page, 'most-missed table at desktop width', {
       fullPage: true,
     });
