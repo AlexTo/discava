@@ -17,6 +17,7 @@ const {
   contentItemDeleteWhere,
   courseCheck,
   courseSet,
+  refreshInstructorCourseUpdatedAt,
   transactionWrite,
   transactionGo,
   bestEffortDeleteContentItemVideos,
@@ -26,6 +27,7 @@ const {
   contentItemDeleteWhere: vi.fn(),
   courseCheck: vi.fn(),
   courseSet: vi.fn(),
+  refreshInstructorCourseUpdatedAt: vi.fn(),
   transactionGo: vi.fn(),
   bestEffortDeleteContentItemVideos: vi.fn(),
   bestEffortCancelTranscodeJobs: vi.fn(),
@@ -38,9 +40,10 @@ const {
   }),
 }));
 
-vi.mock('@discava/core-table', async (importOriginal) =>
-  mockModule(await importOriginal()),
-);
+vi.mock('@discava/core-table', async (importOriginal) => ({
+  ...mockModule(await importOriginal()),
+  refreshInstructorCourseUpdatedAt,
+}));
 
 // bestEffortDeleteContentItemVideos's own error-swallowing/bucket-selection
 // behavior is covered directly in helpers/s3-client.test.ts; here it's just a
@@ -291,6 +294,11 @@ describe('deleteContentItem', () => {
     expect(courseSet).toHaveBeenCalledWith({
       updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
     });
+    // The course's instructors keep a copy of its updatedAt.
+    expect(refreshInstructorCourseUpdatedAt).toHaveBeenCalledWith(
+      expect.anything(),
+      COURSE_ID,
+    );
   });
 
   it('refuses once the course is published, and cleans up nothing', async () => {

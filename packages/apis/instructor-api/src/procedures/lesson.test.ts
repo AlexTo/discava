@@ -45,9 +45,10 @@ const {
   }),
 }));
 
-vi.mock('@discava/core-table', async (importOriginal) =>
-  mockModule(await importOriginal()),
-);
+vi.mock('@discava/core-table', async (importOriginal) => ({
+  ...mockModule(await importOriginal()),
+  refreshInstructorCourseUpdatedAt: vi.fn(),
+}));
 
 vi.mock('../helpers/s3-client.js', () => ({
   bestEffortDeleteContentItemVideos,
