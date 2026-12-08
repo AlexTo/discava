@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 describe('seedFromPageData', () => {
-  it('renders a seeded course page with no spinner and no request', async () => {
+  it('replaces a seeded course with the current answer from the API', async () => {
     putPageData(
       JSON.stringify({
         'course.publicView': course,
@@ -67,12 +67,23 @@ describe('seedFromPageData', () => {
     const { calls } = renderWithCoreApi(<CoursePage courseId="course-1" />, {
       signedIn: false,
       queryClient,
+      handlers: {
+        'course.publicView': () => ({
+          ...course,
+          title: 'Linear Algebra II',
+          priceAmount: 2500,
+        }),
+      },
     });
 
+    // The page renderer's copy may be minutes old: the API's answer replaces it.
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Linear Algebra' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Linear Algebra II',
+      }),
     ).toBeTruthy();
-    expect(calls).toEqual([]);
+    expect(calls.map((call) => call.path)).toContain('course.publicView');
   });
 
   it('ignores a malformed element', () => {

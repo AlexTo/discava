@@ -38,6 +38,15 @@ test('a student leaves a free course and enrols again', async ({ browser }) => {
     await screenshot(student, 'leave-offered-on-the-course-page');
   });
 
+  await test.step('the student reaches the course page from the course home', async () => {
+    const courseId = /\/learn\/([0-9a-f-]+)/.exec(student.url())?.[1];
+    await student.goto(`${PORTALS.student}/learn/${courseId}/home`);
+    await student.getByRole('link', { name: 'Course page' }).click();
+    await expect(
+      student.getByRole('button', { name: 'Leave course' }),
+    ).toBeVisible();
+  });
+
   await test.step("a course page opened at a section's address starts there", async () => {
     const fresh = await browser.newPage();
     await fresh.goto(`${student.url().split('#')[0]}#modules`);
@@ -63,6 +72,16 @@ test('a student leaves a free course and enrols again', async ({ browser }) => {
       "You're no longer enrolled",
     );
     await screenshot(student, 'enrolment-ended-after-leaving');
+  });
+
+  await test.step('going back to the course home shows the not-enrolled state', async () => {
+    await student.goBack();
+    await expect(
+      student.getByRole('heading', { name: 'Enrol to start learning' }),
+    ).toBeVisible();
+    await expect(student.getByText('% complete')).toHaveCount(0);
+    await screenshot(student, 'course-home-not-enrolled-after-leaving');
+    await student.goForward();
   });
 
   await test.step('enrolling again restores the enrolment', async () => {

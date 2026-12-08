@@ -46,11 +46,16 @@ export const AdminCourseSummarySchema = z.object({
   currency: z.string().optional(),
   // in_review only.
   submittedAt: z.string().optional(),
+  // The latest change to the course or its curriculum.
   updatedAt: z.string(),
+  // in_review only: the course or its curriculum changed after submission.
+  changedAfterSubmission: z.boolean().optional(),
 });
 
 export const ListAdminCoursesInputSchema = z.object({
   state: CourseReviewStateSchema,
+  // Only courses whose title contains this text, ignoring case.
+  title: z.string().trim().min(1).max(200).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
@@ -75,6 +80,12 @@ export const MessageSchema = z
   .trim()
   .min(1)
   .max(COURSE_REVIEW_MESSAGE_MAX);
+
+// `reviewedUpTo` is the course's `updatedAt` as the administrator last read it;
+// approval is refused when the course changed after that.
+export const ApproveCourseInputSchema = CourseIdInputSchema.extend({
+  reviewedUpTo: z.string().datetime(),
+});
 
 export const RequestCourseChangesInputSchema = CourseIdInputSchema.extend({
   feedback: MessageSchema,

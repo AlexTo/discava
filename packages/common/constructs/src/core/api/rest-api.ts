@@ -22,6 +22,7 @@ import {
   IResource,
   LogGroupLogDestination,
   Resource,
+  ResponseType,
   SecurityPolicy,
   Stage,
   ThrottleSettings,
@@ -136,6 +137,8 @@ export class RestApi<
   public readonly api: _RestApi;
 
   public readonly integrations: TIntegrations;
+
+  private gatewayResponsesOrigin?: string;
 
   /** The WAFv2 Web ACL associated with the API's default stage, if WAF is enabled */
   public readonly webAcl?: CfnWebACL;
@@ -397,6 +400,36 @@ export class RestApi<
         value: this.api.domainName!.domainNameAliasHostedZoneId,
       });
     }
+  }
+
+  /**
+   * Adds `Access-Control-Allow-Origin` (and `-Credentials`) to the responses
+   * API Gateway produces itself: the authorizer's 401/403, stage throttling's
+   * 429 and a Lambda's 500/502 before it answers. They bypass the Lambda, so
+   * without this the browser hides their status behind "Failed to fetch".
+   *
+   * A gateway response is static and can't echo the request's origin, so it
+   * allows the one `origin` given; a caller on another origin still can't
+   * read these errors. Calling it again changes nothing: the first origin
+   * wins.
+   */
+  protected allowGatewayResponsesFrom(origin: string | undefined) {
+    if (!origin || this.gatewayResponsesOrigin) {
+      return;
+    }
+    this.gatewayResponsesOrigin = origin;
+    const responseHeaders = {
+      'Access-Control-Allow-Origin': `'${origin}'`,
+      'Access-Control-Allow-Credentials': "'true'",
+    };
+    this.api.addGatewayResponse('Default4xx', {
+      type: ResponseType.DEFAULT_4XX,
+      responseHeaders,
+    });
+    this.api.addGatewayResponse('Default5xx', {
+      type: ResponseType.DEFAULT_5XX,
+      responseHeaders,
+    });
   }
 
   private getOrCreateResource(
