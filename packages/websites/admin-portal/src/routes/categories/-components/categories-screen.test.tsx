@@ -264,6 +264,7 @@ describe('the Categories screen', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Archive Science?');
     expect(dialog).toHaveTextContent('2 courses keep it');
+    expect(dialog).toHaveTextContent("This can't be undone");
     expect(calls.some((c) => c.path === 'category.archive')).toBe(false);
 
     await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
@@ -385,6 +386,39 @@ describe('the Categories screen, with the keyboard', () => {
           .some((el) => el.textContent === 'Business added.'),
       ).toBe(true),
     );
+  });
+
+  it('shows the confirmation where a sighted admin can see it', async () => {
+    const { user } = render({ 'category.create': () => science });
+    await screen.findByRole('row', { name: /Science/ });
+
+    await user.type(screen.getByLabelText('New category name'), 'Business');
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
+
+    const message = await screen.findByText('Business added.');
+    expect(message).toHaveAttribute('role', 'status');
+    expect(message).not.toHaveClass('sr-only');
+    // The added row is highlighted.
+    expect(row('Science')).toHaveClass('bg-muted');
+  });
+
+  it('lists active categories before archived ones', async () => {
+    render({
+      'category.list': () => [
+        maths,
+        science,
+        { ...maths, id: 'c3', name: 'Zoology' },
+      ],
+    });
+    await screen.findByRole('row', { name: /Science/ });
+
+    const names = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.textContent ?? '');
+    expect(names[0]).toContain('Science');
+    expect(names[1]).toContain('Mathematics');
+    expect(names[2]).toContain('Zoology');
   });
 
   it('keeps focus on a pending button and sends nothing on a second press', async () => {

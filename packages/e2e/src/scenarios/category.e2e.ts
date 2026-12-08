@@ -38,6 +38,10 @@ test('an admin creates, renames and archives a category', async ({
     await admin.getByRole('button', { name: 'Add category' }).click();
     await expect(row(name)).toBeVisible();
     await expect(row(name)).toContainText('Active');
+    // Sighted admins get a visible confirmation, not only a screen-reader one.
+    await expect(
+      admin.getByRole('status').filter({ hasText: `${name} added.` }),
+    ).toBeVisible();
     await screenshot(admin, 'category-added');
   });
 
@@ -77,6 +81,9 @@ test('an admin creates, renames and archives a category', async ({
     await row(renamed)
       .getByRole('button', { name: `Archive ${renamed}` })
       .click();
+    await expect(admin.getByRole('alertdialog')).toContainText(
+      "This can't be undone",
+    );
     await screenshot(admin, 'category-archive-confirmation');
     await admin
       .getByRole('alertdialog')

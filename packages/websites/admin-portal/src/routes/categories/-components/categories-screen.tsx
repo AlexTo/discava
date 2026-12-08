@@ -26,7 +26,7 @@ import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useAdminApi } from '../../../api';
 
 interface Category {
@@ -59,12 +59,31 @@ export function CategoriesScreen() {
   // Each row's Rename button, so focus can land there after the row changes.
   const renameButtons = useRef(new Map<string, HTMLButtonElement>());
   const archivedId = useRef<string>(undefined);
+  // The row just added, highlighted and scrolled into view so it can be seen.
+  const [addedId, setAddedId] = useState<string>();
+  const addedRow = useRef<HTMLTableRowElement>(null);
+  const sorted = categories.data && [
+    ...categories.data.filter((category) => category.status === 'active'),
+    ...categories.data.filter((category) => category.status !== 'active'),
+  ];
+  const addedShown = sorted?.some((category) => category.id === addedId);
+  useEffect(() => {
+    if (addedShown) {
+      addedRow.current?.scrollIntoView({
+        block: 'nearest',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+      });
+    }
+  }, [addedShown, addedId]);
   const focusRename = (id: string) => renameButtons.current.get(id)?.focus();
 
   const create = useMutation(
     trpc.category.create.mutationOptions({
-      onSuccess: async (_data, variables) => {
+      onSuccess: async (data, variables) => {
         setNewName('');
+        setAddedId(data.id);
         announce(`${variables.name.trim()} added.`);
         await refresh();
       },
@@ -74,6 +93,7 @@ export function CategoriesScreen() {
     trpc.category.rename.mutationOptions({
       onSuccess: async (_data, variables) => {
         setRenaming(undefined);
+        setAddedId(undefined);
         announce(`Renamed to ${variables.name.trim()}.`);
         await refresh();
         focusRename(variables.id);
@@ -118,11 +138,10 @@ export function CategoriesScreen() {
         <h1 className="text-2xl font-semibold">Categories</h1>
         <p className="text-sm text-muted-foreground">
           The taxonomy instructors choose from when they describe a course.
-          Archiving a category hides it from new choices; courses keep it.
+          Archiving a category hides it from new choices; courses keep it. An
+          archived category can't be made active again.
         </p>
       </header>
-
-      <StatusMessage {...announcement} visuallyHidden />
 
       <form className="max-w-md space-y-3" noValidate onSubmit={onAdd}>
         <div className="flex items-end gap-2">
@@ -167,6 +186,8 @@ export function CategoriesScreen() {
         </div>
       </form>
 
+      <StatusMessage {...announcement} />
+
       {categories.isPending && <LoadingState label="Loading the categories…" />}
       {categories.isError && (
         <ErrorAlert
@@ -177,7 +198,7 @@ export function CategoriesScreen() {
           {apiErrorMessage(categories.error)}
         </ErrorAlert>
       )}
-      {categories.data && (
+      {sorted && (
         <table className="w-full max-w-3xl text-left text-sm max-sm:block">
           <thead className="border-b text-muted-foreground max-sm:sr-only">
             <tr>
@@ -189,7 +210,7 @@ export function CategoriesScreen() {
             </tr>
           </thead>
           <tbody className="max-sm:block">
-            {categories.data.length === 0 && (
+            {sorted.length === 0 && (
               <tr>
                 <td
                   colSpan={5}
@@ -199,10 +220,11 @@ export function CategoriesScreen() {
                 </td>
               </tr>
             )}
-            {categories.data.map((category) => (
+            {sorted.map((category) => (
               <tr
                 key={category.id}
-                className="border-b max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3 max-sm:[grid-template-areas:'name_name'_'slug_slug'_'status_count'_'actions_actions']"
+                ref={category.id === addedId ? addedRow : undefined}
+                className={`border-b max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3 max-sm:[grid-template-areas:'name_name'_'slug_slug'_'status_count'_'actions_actions']${category.id === addedId ? ' bg-muted' : ''}`}
               >
                 <td className="min-w-0 break-words py-2 [overflow-wrap:anywhere] max-sm:block max-sm:py-0 max-sm:[grid-area:name]">
                   {renaming?.id === category.id ? (
@@ -358,7 +380,8 @@ export function CategoriesScreen() {
           <AlertDialogHeader>
             <AlertDialogTitle>Archive {archiving?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Instructors will no longer be offered it for their courses.{' '}
+              Instructors will no longer be offered it for their courses. This
+              can't be undone: you can't make an archived category active again.{' '}
               {archiving?.courseCount
                 ? `${archiving.courseCount} ${archiving.courseCount === 1 ? 'course keeps' : 'courses keep'} it.`
                 : 'No course has it.'}
