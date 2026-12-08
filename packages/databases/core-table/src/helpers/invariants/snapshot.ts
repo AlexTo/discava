@@ -223,6 +223,7 @@ export interface TableSnapshot {
     | 'bestScore'
     | 'bestAttemptId'
     | 'passedAt'
+    | 'passedMarkPercent'
   >[];
   assignmentSubmissions: Pick<
     Item<typeof createAssignmentSubmissionEntity>,

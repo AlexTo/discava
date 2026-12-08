@@ -323,6 +323,12 @@ export const submitQuizAttempt = courseProcedure
         bestAttemptId: improved ? attemptId : summary.bestAttemptId,
         // A recorded pass is permanent.
         passedAt: summary?.passedAt ?? (passed ? submittedAt : undefined),
+        passedMarkPercent:
+          summary?.passedAt !== undefined
+            ? summary.passedMarkPercent
+            : passed
+              ? quiz.settings.passMarkPercent
+              : undefined,
       };
 
       const completes =
@@ -351,6 +357,9 @@ export const submitQuizAttempt = courseProcedure
                   bestAttemptId: nextSummary.bestAttemptId,
                   ...(nextSummary.passedAt && {
                     passedAt: nextSummary.passedAt,
+                    ...(nextSummary.passedMarkPercent !== undefined && {
+                      passedMarkPercent: nextSummary.passedMarkPercent,
+                    }),
                   }),
                 })
                 .where((attr, op) =>

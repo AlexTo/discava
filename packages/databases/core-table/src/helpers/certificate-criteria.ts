@@ -67,7 +67,11 @@ export interface CertificateEvaluation {
 
 type QuizSummary = Pick<
   Item<typeof createQuizSummaryEntity>,
-  'contentItemId' | 'attemptsUsed' | 'bestScore' | 'passedAt'
+  | 'contentItemId'
+  | 'attemptsUsed'
+  | 'bestScore'
+  | 'passedAt'
+  | 'passedMarkPercent'
 >;
 
 type Submission = Pick<
@@ -152,15 +156,18 @@ export const evaluateCertificateCriteria = ({
   const quizzes = assessedQuizzes.map((item) => {
     const settings = item.settings as QuizSettings;
     const summary = summaries.get(item.contentItemId);
-    // `passedAt` is permanent: a pass stands when the pass mark is raised
-    // later. The certificate lists the mark the student actually passed
-    // against, which for a raised mark is at most their best score.
-    // An assessed quiz always has a pass mark above 0.
+    // A pass stands when the pass mark is raised later, but only one earned
+    // at a mark above 0: an attempt at a practice quiz (mark 0) always
+    // "passes". The certificate lists the mark the student passed against,
+    // which is at most their best score.
     const currentMark = settings.passMarkPercent as number;
-    const passMark = summary?.passedAt
-      ? Math.min(currentMark, summary.bestScore)
+    // Only set together with `passedAt`.
+    const passedMark = summary?.passedMarkPercent ?? 0;
+    const hasPassed = passedMark > 0;
+    const passMark = hasPassed
+      ? Math.min(currentMark, passedMark)
       : currentMark;
-    const state: QuizRequirementState = summary?.passedAt
+    const state: QuizRequirementState = hasPassed
       ? 'passed'
       : !summary
         ? 'not-attempted'

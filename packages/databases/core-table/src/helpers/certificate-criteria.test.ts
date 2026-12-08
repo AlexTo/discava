@@ -57,11 +57,15 @@ const summary = (
   bestScore: number,
   passed: boolean,
   attemptsUsed = 1,
+  passedMarkPercent = 50,
 ) => ({
   contentItemId,
   attemptsUsed,
   bestScore,
-  ...(passed && { passedAt: '2026-01-01T00:00:00.000Z' }),
+  ...(passed && {
+    passedAt: '2026-01-01T00:00:00.000Z',
+    passedMarkPercent,
+  }),
 });
 const required = { version: 2, requireQuizPass: true };
 
@@ -137,7 +141,10 @@ describe('evaluateCertificateCriteria', () => {
     const { met, assessment } = evaluateCertificateCriteria({
       criteria: required,
       curriculum: curriculumOf([quiz('q1', 60, {}, 1), quiz('q2', 80, {}, 2)]),
-      quizSummaries: [summary('q1', 89, true), summary('q2', 81, true)],
+      quizSummaries: [
+        summary('q1', 89, true, 1, 60),
+        summary('q2', 81, true, 1, 80),
+      ],
     });
     expect(met).toBe(true);
     expect(assessment).toMatchObject({
@@ -204,7 +211,7 @@ describe('evaluateCertificateCriteria', () => {
     const { met, assessment } = evaluateCertificateCriteria({
       criteria: required,
       curriculum: curriculumOf([quiz('q1', 70)]),
-      quizSummaries: [summary('q1', 70, true)],
+      quizSummaries: [summary('q1', 70, true, 1, 70)],
     });
     expect(met).toBe(true);
     expect(assessment.assessedItems[0]).toMatchObject({
@@ -240,6 +247,22 @@ describe('evaluateCertificateCriteria', () => {
     expect(met).toBe(false);
     expect(quizzesOf(requirements[0]).map((q) => q.state)).toEqual([
       'not-attempted',
+    ]);
+  });
+
+  it('does not count a practice attempt once the mark moves from 0 to a positive value', () => {
+    // At a mark of 0 every attempt "passes", so passedAt is set at mark 0.
+    const { met, requirements } = evaluateCertificateCriteria({
+      criteria: required,
+      curriculum: curriculumOf([quiz('q1', 70)]),
+      quizSummaries: [
+        summary('q1', 30, true, 1, 0),
+        summary('q2', 0, true, 1, 0),
+      ],
+    });
+    expect(met).toBe(false);
+    expect(quizzesOf(requirements[0])).toEqual([
+      { contentItemId: 'q1', state: 'not-passed' },
     ]);
   });
 
@@ -437,7 +460,7 @@ describe('graded uploads', () => {
       { ...upload, requireQuizPass: true },
       [quiz('q1', 70), assignment('a')],
       [submission('a', 'returned', 7)],
-      [summary('q1', 90, true)],
+      [summary('q1', 90, true, 1, 70)],
     );
     expect(met).toBe(true);
     expect(assessment.minUploadScorePercent).toBe(60);

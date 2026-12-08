@@ -117,6 +117,7 @@ describe('submitAttempt', () => {
       bestScore: 100,
       bestAttemptId: attemptId,
       passedAt: result.attempt.submittedAt,
+      passedMarkPercent: expect.any(Number),
     });
     // For the caller, never for a user named in the input.
     expect(itemOf(transaction, 'quizAttempt').data).toMatchObject({
@@ -285,6 +286,33 @@ describe('submitAttempt', () => {
       expect(summary.passedAt).toBe(attempt.submittedAt);
       expect(itemOf(transactions[0], 'quizSummary').set).toMatchObject({
         passedAt: attempt.submittedAt,
+      });
+    });
+
+    // A pass at a mark of 0 is a practice attempt; it must not count if the
+    // quiz is later assessed (FR-006).
+    it('records the pass mark the first pass was graded against', async () => {
+      existingSummary({});
+      withSettings({ passMarkPercent: 0 });
+
+      const { summary } = await submit({ q1: ['b'] });
+
+      expect(summary.passedAt).toBeDefined();
+      expect(itemOf(transactions[0], 'quizSummary').set).toMatchObject({
+        passedMarkPercent: 0,
+      });
+    });
+
+    it('keeps the pass mark of a recorded pass when a retake fails', async () => {
+      existingSummary({
+        passedAt: '2024-02-01T00:00:00.000Z',
+        passedMarkPercent: 70,
+      });
+
+      await submit({});
+
+      expect(itemOf(transactions[0], 'quizSummary').set).toMatchObject({
+        passedMarkPercent: 70,
       });
     });
   });
