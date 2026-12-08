@@ -10,7 +10,7 @@
 
 **Parent issue**: #592
 
-**Design page**: [`design/certificates`](../../docs/src/content/docs/en/design/certificates.mdx) (gains "Adding it to LinkedIn" and "Telling the learner" sections)
+**Design page**: [`design/certificates`](../../../docs/src/content/docs/en/design/certificates.mdx) (gains "Adding it to LinkedIn" and "Telling the learner" sections)
 
 ## Clarifications
 
