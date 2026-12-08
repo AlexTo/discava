@@ -380,7 +380,11 @@ describe('earnings report', () => {
     });
 
     const title = await screen.findByText('w'.repeat(70));
-    expect(title.closest('td')).toHaveClass('break-words');
+    const cell = title.closest('td');
+    expect(cell).toHaveClass('[overflow-wrap:anywhere]');
+    // `break-words` comes later in the stylesheet and would win, and
+    // `overflow-wrap: break-word` doesn't narrow a table column.
+    expect(cell).not.toHaveClass('break-words');
   });
 
   it('asks for the current UTC month by default', async () => {

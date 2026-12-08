@@ -112,7 +112,7 @@ export function ReportSection({ period }: { period: Period }) {
                     return (
                       <Fragment key={key}>
                         <tr className="border-b">
-                          <td className="break-words px-2 py-2">
+                          <td className="[overflow-wrap:anywhere] px-2 py-2">
                             <div className="font-medium">
                               {course.courseTitle}
                             </div>
