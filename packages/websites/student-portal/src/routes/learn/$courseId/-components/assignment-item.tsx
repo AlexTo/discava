@@ -21,7 +21,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { fileKind, formatFileSize } from '@discava/common-web-utils/file-size';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, Paperclip } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../api';
 import {
   awaitProgressRecalculation,
@@ -129,9 +129,13 @@ export function AssignmentItem({
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const resubmitRef = useRef<HTMLButtonElement>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
   const sent = useRef(false);
+  const missingFileId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [refusal, setRefusal] = useState<string>();
+  // Submit was pressed with no file chosen.
+  const [missingFile, setMissingFile] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'submitting'>(
     'idle',
   );
@@ -180,6 +184,7 @@ export function AssignmentItem({
     if (!chosen) {
       return;
     }
+    setMissingFile(false);
     const reason = refusalFor(chosen);
     setRefusal(reason);
     setFile(reason ? null : chosen);
@@ -216,10 +221,12 @@ export function AssignmentItem({
   };
 
   const send = async () => {
-    sent.current = true;
     if (!file) {
+      setMissingFile(true);
+      chooseRef.current?.focus();
       return;
     }
+    sent.current = true;
     setFailure(undefined);
     setPercent(0);
     // The version the form was showing: what a failed submit is compared to.
@@ -342,13 +349,14 @@ export function AssignmentItem({
                 </ItemDescription>
               </ItemContent>
               <ItemActions>
-                <Button
+                <PendingButton
                   type="button"
-                  disabled={downloading}
+                  pending={downloading}
+                  pendingLabel="Preparing…"
                   onClick={() => void download()}
                 >
-                  {downloading ? 'Preparing…' : 'Download'}
-                </Button>
+                  Download
+                </PendingButton>
               </ItemActions>
             </Item>
             {downloadError ? (
@@ -463,10 +471,13 @@ export function AssignmentItem({
               }}
             />
             <PendingButton
+              ref={chooseRef}
               type="button"
               variant="outline"
               pending={busy}
               pendingLabel="Choose file"
+              aria-invalid={missingFile || undefined}
+              aria-describedby={missingFile ? missingFileId : undefined}
               onClick={() => inputRef.current?.click()}
             >
               Choose file
@@ -482,13 +493,25 @@ export function AssignmentItem({
                   pending={busy}
                   pendingLabel="Remove"
                   aria-label={`Remove ${file.name}`}
-                  onClick={() => setFile(null)}
+                  onClick={() => {
+                    setFile(null);
+                    chooseRef.current?.focus();
+                  }}
                 >
                   Remove
                 </PendingButton>
               </span>
             ) : null}
           </div>
+          {missingFile ? (
+            <p
+              id={missingFileId}
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              Choose a file to submit
+            </p>
+          ) : null}
           {refusal ? (
             <p role="alert" className="text-sm text-destructive">
               {refusal}
@@ -522,7 +545,6 @@ export function AssignmentItem({
               type="button"
               pending={busy}
               pendingLabel="Submitting…"
-              disabled={!file}
               aria-disabled={failure?.kind === 'unavailable'}
               onClick={() => {
                 if (failure?.kind !== 'unavailable') void send();
