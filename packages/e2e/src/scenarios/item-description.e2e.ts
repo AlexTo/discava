@@ -56,6 +56,11 @@ test('an instructor clears a text item’s description', async ({ browser }) => 
   });
 
   await test.step('a body typed then deleted is refused, not saved', async () => {
+    // The previous step left its dialog open.
+    await instructor
+      .getByRole('dialog', { name: 'Edit text' })
+      .getByRole('button', { name: 'Cancel' })
+      .click();
     const dialog = await edit();
     const body = dialog.getByLabel('Body', { exact: true });
     await body.click();
