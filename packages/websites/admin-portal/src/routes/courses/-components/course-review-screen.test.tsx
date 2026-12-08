@@ -106,7 +106,7 @@ describe('the course review screen', () => {
     expect(await screen.findByText('Course approved.')).toBeInTheDocument();
     expect(
       rendered.calls.find((c) => c.path === 'course.approve')?.input,
-    ).toEqual({ courseId: ID });
+    ).toEqual({ courseId: ID, reviewedUpTo: course.updatedAt });
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
@@ -480,7 +480,7 @@ describe('the course review screen', () => {
       expect(await screen.findByText('Course restored.')).toBeInTheDocument();
       expect(
         rendered.calls.find((c) => c.path === 'course.restore')?.input,
-      ).toEqual({ courseId: ID });
+      ).toEqual({ courseId: ID, reviewedUpTo: course.updatedAt });
     });
 
     it('is offered to a resubmitted course beside Approve', async () => {

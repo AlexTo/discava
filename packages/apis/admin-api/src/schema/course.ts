@@ -81,6 +81,12 @@ export const MessageSchema = z
   .min(1)
   .max(COURSE_REVIEW_MESSAGE_MAX);
 
+// `reviewedUpTo` is the course's `updatedAt` as the administrator last read it;
+// approval is refused when the course changed after that.
+export const ApproveCourseInputSchema = CourseIdInputSchema.extend({
+  reviewedUpTo: z.string().datetime(),
+});
+
 export const RequestCourseChangesInputSchema = CourseIdInputSchema.extend({
   feedback: MessageSchema,
 });
