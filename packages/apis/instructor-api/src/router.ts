@@ -85,6 +85,7 @@ import {
   setCourseCertificates,
   setCourseFirstLessonPrompt,
   setCoursePrice,
+  updateCourse,
   viewCourse,
 } from './procedures/course.js';
 import {
@@ -203,6 +204,7 @@ export const appRouter = router({
   }),
   course: router({
     create: createCourse,
+    update: updateCourse,
     archive: archiveCourse,
     publish: publishCourse,
     restore: restoreCourse,
