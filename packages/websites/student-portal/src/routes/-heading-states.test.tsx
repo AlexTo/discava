@@ -162,14 +162,14 @@ const CASES: Case[] = [
   {
     path: '/learn/course-1/home',
     title: { loading: 'Course', error: 'Course', loaded: 'Linear Algebra' },
-    queries: ['course.publicView'],
+    queries: ['course.view', 'course.myEnrolment'],
     signedIn: true,
     states: ['loading', 'error'],
   },
   {
     path: '/learn/course-1/search',
     title: 'Search',
-    queries: ['course.publicView'],
+    queries: ['course.view', 'course.myEnrolment'],
     signedIn: true,
     states: ['loading', 'error'],
   },
@@ -183,7 +183,7 @@ const CASES: Case[] = [
   {
     path: '/learn/course-1/lesson/lesson-1',
     title: 'Lesson',
-    queries: ['course.publicView'],
+    queries: ['course.view', 'course.myEnrolment'],
     signedIn: true,
     states: ['loading', 'error'],
   },

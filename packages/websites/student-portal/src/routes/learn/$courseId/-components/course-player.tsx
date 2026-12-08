@@ -93,6 +93,8 @@ export function Unavailable({
         </>
       ) : (
         <div className="text-left">
+          {/* The h1 RouteAnnouncer focuses; the alert has none of its own. */}
+          <h1 className="sr-only">Course</h1>
           <ErrorAlert
             type="error"
             header="Couldn't load this course"
@@ -314,6 +316,8 @@ export function CoursePlayerLayout({
         className="mx-auto flex w-full max-w-3xl items-center justify-center gap-3 px-6 py-24 text-sm text-muted-foreground lg:px-8"
         role="status"
       >
+        {/* So RouteAnnouncer has an h1 to focus while the course loads. */}
+        <h1 className="sr-only">Course</h1>
         <Spinner role="presentation" aria-hidden="true" />
         Loading…
       </main>
