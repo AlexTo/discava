@@ -18,6 +18,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { v7 as uuidv7 } from 'uuid';
 import { useInstructorApi } from '../../../../../../api';
+import { plainText } from '../content-items/quiz/quiz-form';
 import { useReportUnsavedChanges } from '../course/unsaved-changes-context';
 import { RichTextEditor } from '../rich-text-editor';
 
@@ -87,8 +88,10 @@ export function AnnouncementForm({
 
   const titleError =
     attempted && title.trim().length === 0 ? 'Title is required' : undefined;
+  // A cleared editor still holds a document, just one with no text.
+  const bodyMissing = !body || !plainText(body);
   const bodyError =
-    attempted && !body ? 'Announcement text is required' : undefined;
+    attempted && bodyMissing ? 'Announcement text is required' : undefined;
 
   const refreshList = () =>
     queryClient.invalidateQueries(trpc.announcement.list.pathFilter());
@@ -97,7 +100,7 @@ export function AnnouncementForm({
     if (mutation.isPending) {
       return;
     }
-    if (title.trim().length === 0 || !body) {
+    if (title.trim().length === 0 || !body || bodyMissing) {
       setAttempted(true);
       focusFirstInvalid(formRef.current);
       return;

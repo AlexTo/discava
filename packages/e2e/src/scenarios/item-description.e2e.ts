@@ -54,4 +54,23 @@ test('an instructor clears a text item’s description', async ({ browser }) => 
     await expect(dialog.getByLabel('Description')).toHaveValue('');
     await screenshot(instructor, 'description still empty after a reload');
   });
+
+  await test.step('a body typed then deleted is refused, not saved', async () => {
+    // The previous step left its dialog open.
+    await instructor
+      .getByRole('dialog', { name: 'Edit text' })
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+    const dialog = await edit();
+    const body = dialog.getByLabel('Body', { exact: true });
+    await body.click();
+    await instructor.keyboard.press('ControlOrMeta+a');
+    await instructor.keyboard.press('Backspace');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(
+      dialog.getByText('Write the text students will read.'),
+    ).toBeVisible();
+    await expect(body).toBeFocused();
+    await screenshot(instructor, 'body deleted in the edit dialog, then saved');
+  });
 });
