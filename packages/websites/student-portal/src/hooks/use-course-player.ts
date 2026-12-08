@@ -89,14 +89,17 @@ export interface CompleteItem {
 // progress and enrolment every couple of seconds, so the course's progress
 // catches up without a reload, then stops, or gives up after a while.
 const RECALCULATION_POLL_MS = 2_000;
-const RECALCULATION_WAIT_MS = 20_000;
+// Measured on the development stage, recalculation took 8.7 to 21 s.
+const RECALCULATION_WAIT_MS = 60_000;
 
 type CoreApi = ReturnType<typeof useCoreApi>;
 
 interface AwaitedRecalculation {
   until: number;
-  // The enrolment's progress when the completion was made.
-  before: string;
+  // The enrolment's progress when the completion was made; undefined when the
+  // enrolment hadn't loaded yet, in which case the first one to load is taken
+  // as the baseline (it was requested before the recalculation could land).
+  before: string | undefined;
 }
 
 const awaitedKey = (courseId: string) =>
@@ -111,6 +114,7 @@ const enrolmentProgress = (
     trpc.course.myEnrolment.queryKey({ courseId }),
   );
   return {
+    loaded: enrolment != null,
     key: JSON.stringify([enrolment?.status, enrolment?.progressPercent]),
     // Recalculation writes the percentage and then, separately, the
     // completion; until both are in, 100% isn't the end of it.
@@ -160,7 +164,10 @@ export const awaitProgressRecalculation = (
 ) => {
   queryClient.setQueryData<AwaitedRecalculation>(awaitedKey(courseId), {
     until: Date.now() + RECALCULATION_WAIT_MS,
-    before: enrolmentProgress(queryClient, trpc, courseId).key,
+    before: (() => {
+      const baseline = enrolmentProgress(queryClient, trpc, courseId);
+      return baseline.loaded ? baseline.key : undefined;
+    })(),
   });
   refetchProgress(queryClient, trpc, courseId);
 };
@@ -180,8 +187,21 @@ const pollWhileRecalculating =
     }
     const now = enrolmentProgress(queryClient, trpc, courseId);
     if (
+      awaited.before === undefined &&
+      now.loaded &&
+      Date.now() < awaited.until
+    ) {
+      queryClient.setQueryData<AwaitedRecalculation>(awaitedKey(courseId), {
+        ...awaited,
+        before: now.key,
+      });
+      return RECALCULATION_POLL_MS;
+    }
+    if (
       Date.now() >= awaited.until ||
-      (now.key !== awaited.before && now.settled)
+      (awaited.before !== undefined &&
+        now.key !== awaited.before &&
+        now.settled)
     ) {
       queryClient.removeQueries({
         queryKey: awaitedKey(courseId),

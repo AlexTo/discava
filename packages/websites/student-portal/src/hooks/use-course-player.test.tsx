@@ -5,7 +5,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { type Handler, renderWithCoreApi } from '../test/render-with-core-api';
-import { useCoursePlayer } from './use-course-player';
+import { useCompleteItem, useCoursePlayer } from './use-course-player';
 
 const AT = '2026-10-01T00:00:00.000Z';
 
@@ -122,4 +122,61 @@ describe('useCoursePlayer isPlaceReady', () => {
       await screen.findByText(/ready:true next:lesson-3/),
     ).toBeInTheDocument();
   });
+});
+
+function CompleteProbe() {
+  const player = useCoursePlayer('course-1');
+  const complete = useCompleteItem('course-1');
+  return (
+    <>
+      <p>progress:{player.enrolment?.progressPercent ?? 'unloaded'}</p>
+      <button
+        type="button"
+        onClick={() =>
+          complete.mutate({
+            courseId: 'course-1',
+            contentItemId: 'item-lesson-1',
+          })
+        }
+      >
+        done
+      </button>
+    </>
+  );
+}
+
+describe('useCompleteItem progress recalculation', () => {
+  it('catches up when the enrolment had not loaded at completion', async () => {
+    const enrolment = (progressPercent: number) => ({
+      courseId: 'course-1',
+      status: 'active',
+      progressPercent,
+    });
+    const recalculatedAt = Date.now() + 1_500;
+    let enrolmentCalls = 0;
+    const { user } = renderWithCoreApi(<CompleteProbe />, {
+      handlers: {
+        'course.view': () => course,
+        'course.myItemCompletions': () => ({ items: [] }),
+        'course.myLessonProgress': () => ({ lessons: [] }),
+        // The first answer is slow (a cold start) and is the old progress;
+        // the recalculation lands 1.5 s in.
+        'course.myEnrolment': async () => {
+          if (enrolmentCalls++ === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 400));
+          }
+          return enrolment(Date.now() >= recalculatedAt ? 66 : 33);
+        },
+        'contentItem.complete': () => completion('lesson-1'),
+      },
+    });
+
+    // Clicked while the enrolment is still loading.
+    await user.click(await screen.findByRole('button', { name: 'done' }));
+    expect(screen.getByText('progress:unloaded')).toBeInTheDocument();
+
+    expect(
+      await screen.findByText('progress:66', {}, { timeout: 8_000 }),
+    ).toBeInTheDocument();
+  }, 15_000);
 });
