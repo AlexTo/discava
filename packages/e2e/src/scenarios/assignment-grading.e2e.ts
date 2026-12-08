@@ -90,6 +90,11 @@ test('an instructor reviews, returns and amends submitted work', async ({
     // The canvas only: no text layer printing the page's text again.
     await expect(page.locator('.react-pdf__Page__textContent')).toHaveCount(0);
     await screenshot(page, 'pdf preview and grading form');
+    // The portal's en-AU medium date and short time, with no seconds.
+    await expect(page.getByText(/^Submitted /)).toHaveText(
+      /^Submitted \d{1,2} \w{3} \d{4}, \d{1,2}:\d{2}\s(am|pm)$/,
+    );
+    await screenshot(page, 'submitted time without seconds');
   });
 
   await test.step('a resubmission is requested', async () => {
