@@ -73,7 +73,12 @@ export function ReportSection({ period }: { period: Period }) {
             <CardHeader>
               <CardTitle className="text-base">{currency}</CardTitle>
             </CardHeader>
-            <CardContent className="overflow-x-auto">
+            <CardContent
+              role="region"
+              tabIndex={0}
+              aria-label={`Earnings in ${currency}`}
+              className="overflow-x-auto rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
               <table
                 aria-label={`Earnings in ${currency}`}
                 className="w-full text-left text-sm"
@@ -107,7 +112,7 @@ export function ReportSection({ period }: { period: Period }) {
                     return (
                       <Fragment key={key}>
                         <tr className="border-b">
-                          <td className="px-2 py-2">
+                          <td className="break-words px-2 py-2">
                             <div className="font-medium">
                               {course.courseTitle}
                             </div>
@@ -146,6 +151,7 @@ export function ReportSection({ period }: { period: Period }) {
                             <td colSpan={COLUMNS} className="py-3">
                               <CourseLines
                                 courseId={course.courseId}
+                                courseTitle={course.courseTitle}
                                 period={period}
                               />
                             </td>

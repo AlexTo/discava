@@ -320,6 +320,69 @@ describe('earnings report', () => {
     }
   });
 
+  it('scrolls each table in a focusable region named by what it shows', async () => {
+    const { user } = open({
+      'payout.overview': () => ({
+        currencies: [],
+        payouts: [
+          {
+            payoutId: 'p1',
+            currency: 'USD',
+            amountMinor: 1000,
+            status: 'sent',
+            createdAt: '2026-11-10T00:00:00.000Z',
+          },
+        ],
+      }),
+      'earnings.lines': () => ({ lines: [line(1)] }),
+    });
+
+    const report = await screen.findByRole('region', {
+      name: 'Earnings in USD',
+    });
+    expect(report).toHaveAttribute('tabindex', '0');
+    expect(report).toHaveClass('overflow-x-auto');
+    expect(
+      within(report).getByRole('table', { name: 'Earnings in USD' }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getAllByRole('button', { name: 'Show orders' })[0]!,
+    );
+    const orders = await screen.findByRole('region', {
+      name: 'Orders for Intro to DynamoDB',
+    });
+    expect(orders).toHaveAttribute('tabindex', '0');
+    expect(orders).toHaveClass('overflow-x-auto');
+    expect(
+      within(orders).getByRole('table', { name: 'Orders' }),
+    ).toBeInTheDocument();
+
+    const payouts = await screen.findByRole('region', { name: 'Payouts' });
+    expect(payouts).toHaveAttribute('tabindex', '0');
+    expect(payouts).toHaveClass('overflow-x-auto');
+    expect(
+      within(payouts).getByRole('table', { name: 'Payouts' }),
+    ).toBeInTheDocument();
+  });
+
+  it('breaks a long course title instead of widening the table', async () => {
+    open({
+      'earnings.report': () => ({
+        currencies: [
+          {
+            currency: 'USD',
+            courses: [row('c1', 'w'.repeat(70))],
+            totals,
+          },
+        ],
+      }),
+    });
+
+    const title = await screen.findByText('w'.repeat(70));
+    expect(title.closest('td')).toHaveClass('break-words');
+  });
+
   it('asks for the current UTC month by default', async () => {
     const { calls } = open();
 

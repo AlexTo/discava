@@ -15,9 +15,11 @@ import type { Period } from './period';
 /** The orders behind one course's row, 50 at a time, with no buyer shown. */
 export function CourseLines({
   courseId,
+  courseTitle,
   period,
 }: {
   courseId: string;
+  courseTitle: string;
   period: Period;
 }) {
   const trpc = useInstructorApi();
@@ -47,7 +49,12 @@ export function CourseLines({
   }
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label={`Orders for ${courseTitle}`}
+        className="overflow-x-auto rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
         <table aria-label="Orders" className="w-full text-left text-sm">
           <thead className="border-b text-muted-foreground">
             <tr>
