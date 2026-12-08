@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { renderWithInstructorApi } from '../../../../../../../../test/render-with-instructor-api';
 import { GradingForm } from './grading-form';
 
@@ -15,6 +15,10 @@ const submission = {
   points: 8,
   pointsOutOf: 10,
 };
+
+const draftKey = 'discava:grading-draft:c1:i1:u1';
+
+afterEach(() => localStorage.clear());
 
 const render = () =>
   renderWithInstructorApi(
@@ -76,5 +80,39 @@ describe('GradingForm focus', () => {
 
     expect(await screen.findByText('Resubmission requested')).toBeVisible();
     expect(screen.queryByText('Grade returned')).not.toBeInTheDocument();
+  });
+});
+
+describe('GradingForm draft', () => {
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 700)));
+
+  it('stores no draft just for viewing a returned submission', async () => {
+    const first = render();
+    await settle();
+    expect(localStorage.getItem(draftKey)).toBeNull();
+    first.unmount();
+
+    render();
+    expect(
+      screen.getByRole('button', { name: 'Edit grade' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the summary when a leftover draft only repeats the saved grade', () => {
+    localStorage.setItem(draftKey, JSON.stringify({ points: '8' }));
+    render();
+    expect(
+      screen.getByRole('button', { name: 'Edit grade' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a draft that differs from the saved grade', async () => {
+    localStorage.setItem(draftKey, JSON.stringify({ points: '9' }));
+    render();
+    expect(screen.getByLabelText('Points')).toHaveValue(9);
+    await settle();
+    expect(localStorage.getItem(draftKey)).toBe(
+      JSON.stringify({ points: '9' }),
+    );
   });
 });

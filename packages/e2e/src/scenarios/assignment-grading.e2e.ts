@@ -176,6 +176,20 @@ test('an instructor reviews, returns and amends submitted work', async ({
     await page.getByRole('button', { name: 'Cancel' }).click();
   });
 
+  await test.step('viewing a returned submission leaves no draft behind', async () => {
+    await page.reload();
+    await expect(
+      page.getByRole('button', { name: 'Edit grade' }),
+    ).toBeVisible();
+    // Past the form's 400 ms draft delay, with nothing typed.
+    await page.waitForTimeout(1000);
+    await page.reload();
+    await expect(
+      page.getByRole('button', { name: 'Edit grade' }),
+    ).toBeVisible();
+    await screenshot(page, 'returned submission opens on the summary');
+  });
+
   await test.step('editing the grade notifies the student again', async () => {
     await editGrade(page, 18);
 
