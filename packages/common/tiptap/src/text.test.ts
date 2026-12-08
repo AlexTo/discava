@@ -46,6 +46,18 @@ describe('plainTextExcerpt', () => {
     expect(plainTextExcerpt(value, 200)).toBe('Solve Ax = b for x. x^2');
   });
 
+  it('separates the words on either side of a line break', () => {
+    const value = doc(
+      paragraph(
+        text('Exam moved to Friday'),
+        { type: 'hardBreak' },
+        text('Room 4B'),
+      ),
+    );
+
+    expect(plainTextExcerpt(value, 200)).toBe('Exam moved to Friday Room 4B');
+  });
+
   it('drops formatting', () => {
     const value = doc(
       paragraph(text('Bold', [{ type: 'bold' }]), text(' text')),
