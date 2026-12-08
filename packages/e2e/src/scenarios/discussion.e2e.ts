@@ -89,9 +89,9 @@ test.describe('lesson discussions', () => {
     // Opening the thread moves focus into it, and Back returns it to the
     // question's button (#1812).
     await expect(
-      page
+      questions
         .locator('[tabindex="-1"]', { hasText: 'Where does Reading 1 begin?' })
-        .first(),
+        .last(),
     ).toBeFocused();
     await screenshot(page, 'the thread open with focus on its question');
     await questions.getByRole('button', { name: 'Back to questions' }).click();
