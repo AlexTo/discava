@@ -90,9 +90,18 @@ test.describe('lesson discussions', () => {
     // question's button (#1812).
     await expect(
       page
-        .locator('[tabindex="-1"]', { hasText: 'It begins on the first line.' })
+        .locator('[tabindex="-1"]', { hasText: 'Where does Reading 1 begin?' })
         .first(),
     ).toBeFocused();
+    await screenshot(page, 'the thread open with focus on its question');
+    await questions.getByRole('button', { name: 'Back to questions' }).click();
+    await expect(
+      questions.getByRole('button', { name: 'Open question' }),
+    ).toBeFocused();
+    await questions.getByRole('button', { name: 'Open question' }).click();
+    await expect(
+      questions.getByText('It begins on the first line.'),
+    ).toBeVisible();
     await expect(questions.getByText('1 upvote')).toBeVisible();
     await screenshot(page, 'a question with a classmate reply');
 

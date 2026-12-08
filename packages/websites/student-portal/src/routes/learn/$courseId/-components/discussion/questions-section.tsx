@@ -43,7 +43,7 @@ export function QuestionsSection({
   const [openThreadId, setOpenThreadId] = useState<string>();
   // The thread Back came from, so its "Open question" button takes focus.
   const openButtons = useRef(new Map<string, HTMLButtonElement>());
-  const returnedFrom = useRef<string>();
+  const returnedFrom = useRef<string | undefined>(undefined);
   const listQuery = useInfiniteQuery(
     trpc.discussion.listQuestions.infiniteQueryOptions(lesson, {
       getNextPageParam: (lastPage) => lastPage.cursor ?? undefined,

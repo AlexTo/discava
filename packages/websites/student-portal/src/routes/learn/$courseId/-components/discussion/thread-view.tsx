@@ -307,7 +307,9 @@ export function ThreadView({
   const focusedOnOpen = useRef(false);
   // The post being deleted, the reply after it, and a counter that wakes the
   // effect below once the delete has gone through.
-  const removal = useRef<{ postId: string; nextId?: string }>();
+  const removal = useRef<{ postId: string; nextId?: string } | undefined>(
+    undefined,
+  );
   const [removedCount, setRemovedCount] = useState(0);
   const threadQuery = useInfiniteQuery(
     trpc.discussion.thread.infiniteQueryOptions(
