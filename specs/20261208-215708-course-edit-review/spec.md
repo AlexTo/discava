@@ -118,6 +118,8 @@ A school running Discava with review switched off edits its published courses as
 - **Captions while a replacement waits**: caption edits and new caption languages apply to the replacement. Learners keep the approved video's captions as they were until the decision.
 - **A video still processing its captions**: a new or replacement video is part of a submission once its automatic captions are finished, so the administrator sees it as learners will.
 - **Undo while a replacement is still processing**: the replacement is abandoned and never reaches anyone.
+- **An approved video or file that learners can't play or download** (its processing failed, or never finished): a new upload to it waits for review like any replacement. Learners keep having nothing to play until it is approved.
+- **The length of a replaced video**: learners, the public course page and free-preview viewers see the approved video's length until the replacement is approved.
 - **A removed description or image**: waits like a changed one. Learners keep the approved one until approval.
 - **The last approved landing page field is cleared**: a landing page change can't leave a required field empty, as today.
 - **A submission too large to approve at once**: a submission's changes reach learners together, so a submission holds a limited number of changed records (about 80; the plan fixes it). A larger one is refused when submitted, saying how many there are and to hide some new content for a later submission, as publishing a very large module is refused today.

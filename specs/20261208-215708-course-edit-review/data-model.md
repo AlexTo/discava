@@ -18,7 +18,8 @@ Both are written only through core-table helpers (research R-13): `helpers/cours
 | Attribute | On | Type | Notes |
 |---|---|---|---|
 | `awaitingReviewSince` | all three | ISO string, optional | **New.** Set instead of `publishedAt` when a record is published for the first time by a gated write. Removed, and `publishedAt` set, only by approval. Hiding, archiving and restoring leave it as it is (R-2) |
-| `replacementAwaitingReviewSince` | `contentItem` (video, file) | ISO string, optional | **New.** Set by a gated replacement of an item that has an approved version learners can play or download. Removed by approval or `undoReplacement` |
+| `replacementAwaitingReviewSince` | `contentItem` (video, file) | ISO string, optional | **New.** Set by a gated replacement of an approved item (a `publishedAt` and no `awaitingReviewSince`), whether or not it has a version learners can play or download (research R-2). Removed by approval or `undoReplacement` |
+| `previousDurationSeconds` | `contentItem` (video) | number, optional | **New.** The approved version's duration, copied when a hold starts with an approved version, because the upload and `COMPLETE` overwrite `durationSeconds`. Learners are shown it while held. Removed by approval; put back by undo |
 | `previousS3Key` | `contentItem` (video) | string, optional | Existing. Also kept after the replacement is `ready` while `replacementAwaitingReviewSince` is set |
 | `previousFile` | `contentItem` (file) | map, optional | **New.** `{ s3Key, submissionNonce, fileName, fileSize, mimeType }` of the approved file while a replacement waits |
 | `captionTracks` | `contentItem` (video) | existing | While a replacement is held, keeps the approved version's tracks beside the new version's. Each track already names its version's `nonce`. The 10-track cap becomes per version (research R-2) |
@@ -37,14 +38,17 @@ isShown(record, 'reviewer') // visible && !archivedAt
 `filterEffectivelyVisible(curriculum, { audience })` applies it to every level, as today. `'instructor'` is only used by the editor's "what learners will see after approval" preview and equals `'reviewer'`.
 
 `playableManifest(item, audience)` and `playableVersion(item, audience)` in `common/server-utils/src/media-keys.ts`:
-- for a learner, `previousS3Key` while `replacementAwaitingReviewSince` is set, otherwise as today;
+- for a learner, `previousS3Key` (or nothing, when the hold has no approved version) while `replacementAwaitingReviewSince` is set, otherwise as today;
+
+`learnerDurationSeconds(item, audience)` in the same file gives a learner `previousDurationSeconds` while a replacement is held, and `durationSeconds` otherwise.
 - for a reviewer or instructor, today's rule, or with `version: 'approved'`, the learner's.
 
 ## `coursePreview` (existing)
 
 | Attribute | Type | Notes |
 |---|---|---|
-| `awaitingReviewSince` | ISO string, optional | **New.** Set by a gated `create` (no approved preview: learners see none) or `replace` (learners keep `previousS3Key`). Removed by approval or `coursePreview.undoReplacement` |
+| `awaitingReviewSince` | ISO string, optional | **New.** Set by every gated `create` (no approved preview: learners see none) or `replace` (learners keep `previousS3Key` when there is an approved version, and none otherwise). Removed by approval or `coursePreview.undoReplacement` |
+| `previousDurationSeconds` | number, optional | **New.** As on `contentItem`: the approved preview's duration while a replacement is held, shown on the landing page, the public page and to free-preview viewers |
 
 Removing the preview isn't gated.
 
@@ -115,7 +119,7 @@ A takedown moves `in_review` back to `unsubmitted`. An administrator's restore o
 
 ## Invariants
 
-See research R-10. Two new and eight extended. New: `awaiting-review-in-live-course`, `held-replacement-has-approved-version`. Extended: `published-at-set`, `video-transcode-state`, `file-item-shape`, `caption-tracks-valid`, `course-preview-shape`, `course-review-queue-matches-course`, `course-review-state-valid`, `course-review-event-actor`.
+See research R-10. Two new and eight extended. New: `awaiting-review-in-live-course`, `held-replacement-keeps-approved-version`. Extended: `published-at-set`, `video-transcode-state`, `file-item-shape`, `caption-tracks-valid`, `course-preview-shape`, `course-review-queue-matches-course`, `course-review-state-valid`, `course-review-event-actor`.
 
 No new snapshot entity: `courses`, the curriculum, `coursePreviews`, `courseReviewEvents` and `courseReviewQueueEntries` are already in `TableSnapshot`. Their `Pick<...>` types in `invariants/snapshot.ts` gain the new attributes.
 
@@ -124,7 +128,7 @@ No new snapshot entity: `courses`, the curriculum, `coursePreviews`, `courseRevi
 | Shared record | How this feature touches it | Existing checks that cover it | Change |
 |---|---|---|---|
 | `module`, `lesson`, `contentItem` visibility | A new state, visible but waiting, that learners don't see | `published-at-set`, `course-outline-matches-curriculum`, the progress invariants in `invariants/student-activity.ts`, `free-preview-on-ordinary-lesson` | `published-at-set` extended. The outline and progress checks compute what learners see through `filterEffectivelyVisible`, so they pick up the learner audience. T005 adds a breaking test for each with a waiting record |
-| `contentItem` and `coursePreview` media (`s3Key`, `previousS3Key`, `previousFile`, `captionTracks`) | A held replacement keeps two versions after `ready` | `video-transcode-state`, `file-item-shape`, `caption-tracks-valid` and `course-preview-shape` (`invariants/media.ts:374-377`), which assume one played version once `ready` | All four extended for a held replacement, plus the new `held-replacement-has-approved-version` |
+| `contentItem` and `coursePreview` media (`s3Key`, `previousS3Key`, `previousDurationSeconds`, `previousFile`, `captionTracks`) | A held replacement keeps two versions after `ready` | `video-transcode-state`, `file-item-shape`, `caption-tracks-valid` and `course-preview-shape` (`invariants/media.ts:374-377`), which assume one played version once `ready` | All four extended for a held replacement, plus the new `held-replacement-keeps-approved-version` |
 | `contentItem.studentActivityCount` | Unchanged: learners can't use a waiting record, so nothing increments it before approval | `invariants/student-activity.ts` | None; T005 asserts no learner write reaches a waiting record |
 | `course` | Two attributes; new writers through core-table | `published-at-set`, `instructor-course-updated-at`, `course-review-state-valid` | `course-review-state-valid` extended |
 | `courseReviewQueueEntry`, `courseReviewEvent` | A `kind`; four event types | `course-review-queue-matches-course`, `course-review-event-actor` | Both extended |

@@ -11,7 +11,9 @@
 ## Media (common-server-utils)
 
 - `playableManifest(item, audience?)` and `playableVersion(item, audience?)` in `src/media-keys.ts`: a learner gets `previousS3Key` while `replacementAwaitingReviewSince` (or a preview's `awaitingReviewSince`) is set.
-- A new `playableFile(item, audience?)` gives a learner `previousFile` while it is set.
+- A new `playableFile(item, audience?)` gives a learner `previousFile` while it is set, and nothing while a replacement is held without one.
+- While a replacement is held with no approved version, `playableManifest` gives a learner nothing.
+- A new `learnerDurationSeconds(item, audience?)` gives a learner `previousDurationSeconds` while a replacement is held.
 
 ## core-api procedures
 
@@ -24,7 +26,9 @@ Changed outputs, reviewer only:
 - `course.reviewLanding`: adds `proposed?: { title?, description?, imageUrl?, learningOutcomes?, requirements? }` and `preview.change?: 'new' | 'replaced'`.
 - `contentItem.videoUrl`, `contentItem.fileUrl` and the preview's video URL: input adds `version?: 'current' | 'approved'` (default `'current'`). It is ignored for learners, who always get the approved version.
 
-`asStudentContentItem` (`helpers/playback.ts`) takes the audience. For a learner, a held item shows the approved version's `durationSeconds`, or `previousFile`'s `fileName`, `fileSize` and `mimeType`, never the replacement's.
+`asStudentContentItem` (`helpers/playback.ts`) takes the audience. For a learner, a held item shows `learnerDurationSeconds` and `playable` from the learner's manifest, or `previousFile`'s `fileName`, `fileSize` and `mimeType`, never the replacement's.
+
+The preview's duration goes through `learnerDurationSeconds` too: `course.publicView` and `course.view`'s `preview.durationSeconds` (`procedures/course.ts:262-263`), which the page renderer shows (`page-renderer/render-course.ts:254`), and the free preview (`helpers/free-preview.ts:74`).
 
 Learner outputs don't change shape. A waiting record is `NOT_FOUND` to a learner, as a hidden one is today.
 
@@ -33,5 +37,5 @@ Learner outputs don't change shape. A waiting record is `NOT_FOUND` to a learner
 - `events/src/progress/progress-recalculation.ts` `changesWhatStudentsSee`: also compares `awaitingReviewSince`.
 - `core-table/src/helpers/course-outline-stream.ts`: the change test adds `awaitingReviewSince`.
 - `events/src/search/transcript-actions.ts`: adds `awaitingReviewSince` and `replacementAwaitingReviewSince`, and `shownOf` treats `awaitingReviewSince` as not shown. The outline's `isShownImage` does the same. `transcript-sync.ts` indexes the learner's playable version.
-- `events/src/media/transcode-outcome.ts` `applyTranscodeOutcome`: on `COMPLETE` for an item with `replacementAwaitingReviewSince`, or a preview with `awaitingReviewSince` and a `previousS3Key`, it *holds*. It sets `ready` and the new `s3Key`, keeps `previousS3Key` and the approved version's caption tracks, and doesn't retire the previous version, through `media-hold.ts`. Otherwise it behaves as today.
+- `events/src/media/transcode-outcome.ts` `applyTranscodeOutcome`: on `COMPLETE` for an item with `replacementAwaitingReviewSince`, or a preview with `awaitingReviewSince`, it *holds*, whether or not there is an approved version. It sets `ready` and the new `s3Key`, keeps `previousS3Key` and the approved version's caption tracks, and doesn't retire the previous version, through `media-hold.ts`. Otherwise it behaves as today.
 - `core-table/src/helpers/caption-tracks.ts`: the 10-track cap in `applyAdd` counts per version.

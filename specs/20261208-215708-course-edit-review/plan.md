@@ -33,8 +33,8 @@ What the existing code showed that the spec could not:
 **Storage**: the core table:
 - `course` gains `pendingLanding` and `changesSubmittedAt`;
 - `module`, `lesson` and `contentItem` gain `awaitingReviewSince`;
-- `contentItem` gains `replacementAwaitingReviewSince` and `previousFile`;
-- `coursePreview` gains `awaitingReviewSince`;
+- `contentItem` gains `replacementAwaitingReviewSince`, `previousFile` and `previousDurationSeconds`;
+- `coursePreview` gains `awaitingReviewSince` and `previousDurationSeconds`;
 - `courseReviewQueueEntry` gains `kind`, and `courseReviewEvent` gains four types;
 - no new entity or index ([data-model.md](./data-model.md)).
 
@@ -60,7 +60,7 @@ What the existing code showed that the spec could not:
 - `pnpm dev` without AWS (FR-023).
 
 **Scale/Scope**:
-- seven new attributes, one new `kind`, four event types, two notification types;
+- nine new attributes, one new `kind`, four event types, two notification types;
 - four core-table transitions, two extended, and four shared helpers for the hold rules (R-13);
 - two new and eight extended invariants;
 - eight changed and five new instructor-api procedures;
