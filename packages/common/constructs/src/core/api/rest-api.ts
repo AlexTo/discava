@@ -138,7 +138,7 @@ export class RestApi<
 
   public readonly integrations: TIntegrations;
 
-  private gatewayResponsesOrigin?: string;
+  private gatewayResponsesAllowed = false;
 
   /** The WAFv2 Web ACL associated with the API's default stage, if WAF is enabled */
   public readonly webAcl?: CfnWebACL;
@@ -408,19 +408,23 @@ export class RestApi<
    * 429 and a Lambda's 500/502 before it answers. They bypass the Lambda, so
    * without this the browser hides their status behind "Failed to fetch".
    *
-   * A gateway response is static and can't echo the request's origin, so it
-   * allows the one `origin` given; a caller on another origin still can't
-   * read these errors. Calling it again changes nothing: the first origin
-   * wins.
+   * A gateway response can't pick from a list of origins, so it echoes the
+   * request's `Origin` header (never `*`, which credentialed requests reject)
+   * and every portal that calls the API can read the error. The echo isn't
+   * filtered against `origins`: these responses carry only a status and a
+   * fixed message, and the API authenticates with a bearer token, so a
+   * foreign origin learns nothing it couldn't get by calling the API itself.
+   * `origins` only switches this on. Calling it again changes nothing.
    */
-  protected allowGatewayResponsesFrom(origin: string | undefined) {
-    if (!origin || this.gatewayResponsesOrigin) {
+  protected allowGatewayResponsesFrom(origins: readonly string[]) {
+    if (origins.length === 0 || this.gatewayResponsesAllowed) {
       return;
     }
-    this.gatewayResponsesOrigin = origin;
+    this.gatewayResponsesAllowed = true;
     const responseHeaders = {
-      'Access-Control-Allow-Origin': `'${origin}'`,
+      'Access-Control-Allow-Origin': 'method.request.header.Origin',
       'Access-Control-Allow-Credentials': "'true'",
+      Vary: "'Origin'",
     };
     this.api.addGatewayResponse('Default4xx', {
       type: ResponseType.DEFAULT_4XX,
