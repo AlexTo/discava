@@ -251,12 +251,19 @@ test('the admin breadcrumb names each step, and a missing page leads home', asyn
   await test.step('Branding sits under Home and Settings, which is not a link', async () => {
     await expect(breadcrumb.getByText('Branding')).toBeVisible();
     await expect(breadcrumb.getByText('Settings')).toBeVisible();
-    // The shell draws a crumb with no page of its own as a disabled link
-    // with no address.
-    const settings = breadcrumb.getByRole('link', { name: 'Settings' });
-    await expect(settings).toBeDisabled();
-    await expect(settings).not.toHaveAttribute('href');
+    // The shell draws a crumb with no page of its own as plain text: not a
+    // link, and not announced as the current page. Only Branding is.
+    await expect(
+      breadcrumb.getByRole('link', { name: 'Settings' }),
+    ).toHaveCount(0);
+    await expect(breadcrumb.getByText('Settings')).not.toHaveAttribute(
+      'aria-current',
+    );
+    await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(
+      'Branding',
+    );
     await expect(breadcrumb.getByRole('link', { name: 'Home' })).toBeVisible();
+    await screenshot(page, 'admin breadcrumb with Settings as plain text');
   });
 
   await test.step('Home leads to the admin home page', async () => {
