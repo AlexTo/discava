@@ -54,6 +54,7 @@ const SAMPLE = [
   record('MODIFY', 'NewImage', 'order'),
   record('INSERT', 'NewImage', 'platformBrand'),
   record('MODIFY', 'NewImage', 'platformBrand'),
+  record('INSERT', 'NewImage', 'courseReviewQueueEntry'),
 ];
 
 describe('the earnings entities', () => {
@@ -401,5 +402,16 @@ describe('STREAM_FEATURES', () => {
         expect(matched, `${feature.name} ${filter.eventName}`).toBe(true);
       }
     }
+  });
+});
+
+describe('course-review-notification', () => {
+  it('takes only a course entering the review queue', () => {
+    expect(
+      featuresFor(record('INSERT', 'NewImage', 'courseReviewQueueEntry')),
+    ).toEqual(['course-review-notification']);
+    expect(
+      featuresFor(record('REMOVE', 'OldImage', 'courseReviewQueueEntry')),
+    ).toEqual([]);
   });
 });

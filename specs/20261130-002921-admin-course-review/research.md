@@ -168,6 +168,8 @@ Each has `emailPolicy` on, with its own email preference. They are written with 
 
 **Not built** (clarification 4): no administrator-audience type. Administrators are known only to Cognito groups (`entities/user.ts:8-9`). Nothing in the code lists a group's members, and the local OIDC server has nothing to list. The notification settings page also lists every registered type to every user (`core-api/src/procedures/notification.ts:62-66`), so an admin-only type would show to students. Both are a design of their own and become a follow-up issue.
 
+**Follow-up (#1722)**: administrators are told of a new submission by email only, at the addresses in the stage's `courseReview.notifyEmails` (env override `<STAGE>_COURSE_REVIEW_NOTIFY_EMAILS`, comma separated). A `course-review-notification` stream feature reacts to the INSERT of a `courseReviewQueueEntry` and sends one email per address from the stage's notifications sender. It reads the course, so a submission already decided or withdrawn sends nothing. With no addresses or no sender, nothing is sent and the admin home count remains the only signal. Delivery is at-least-once, so a redelivered record can send a second email.
+
 ## R-8: Administrators listing and opening courses
 
 **Decision**: admin-api gains a `course` router.

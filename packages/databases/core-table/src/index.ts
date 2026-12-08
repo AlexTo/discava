@@ -303,6 +303,11 @@ export {
   withdrawCourseFromReview,
 } from './helpers/course-review.js';
 export {
+  COURSE_REVIEW_STREAM_FILTERS,
+  type CourseReviewStreamRecord,
+  matchesCourseReviewStreamFilters,
+} from './helpers/course-review-stream.js';
+export {
   CURRICULUM_ENTITIES,
   filterEffectivelyVisible,
   firstShownLesson,

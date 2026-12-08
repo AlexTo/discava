@@ -155,6 +155,7 @@ export class ApplicationStage extends Stage {
       coreApiUrl: coreApiStack.apiUrl,
       payouts,
       captionTranslation,
+      courseReview,
     });
 
     new PayoutsStack(this, 'Payouts', {

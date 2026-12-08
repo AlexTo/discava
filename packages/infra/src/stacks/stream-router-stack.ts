@@ -10,6 +10,7 @@ import {
   EventsCaptionTranslation,
   EventsCertificateReminder,
   EventsCourseOutline,
+  EventsCourseReviewNotification,
   EventsEarningsRecording,
   EventsNotificationDelivery,
   EventsProgressRecalculation,
@@ -25,6 +26,7 @@ import {
 } from '@discava/common-constructs';
 import type {
   CaptionTranslationSettings,
+  CourseReviewSettings,
   NotificationsComponentConfig,
   PayoutSettings,
   StreamRouterComponentConfig,
@@ -61,6 +63,8 @@ export interface StreamRouterStackProps extends StackProps {
   readonly payouts: Pick<PayoutSettings, 'platformFeeBasisPoints' | 'holdDays'>;
   /** The stage's caption translation settings. @default translation on, up to nine languages a course */
   readonly captionTranslation?: CaptionTranslationSettings;
+  /** The stage's course review settings; `notifyEmails` is who hears of a new submission. @default nobody is emailed */
+  readonly courseReview?: CourseReviewSettings;
 }
 
 /**
@@ -90,6 +94,7 @@ export class StreamRouterStack extends Stack {
       coreApiUrl,
       payouts,
       captionTranslation,
+      courseReview,
       ...props
     }: StreamRouterStackProps,
   ) {
@@ -124,6 +129,12 @@ export class StreamRouterStack extends Stack {
         notificationUnsubscribeSecret,
         portalUrls,
         coreApiUrl,
+      ),
+      'course-review-notification': this.createCourseReviewNotificationLambda(
+        coreTable,
+        notifications,
+        portalUrls,
+        courseReview,
       ),
       'earnings-recording': this.createEarningsRecordingLambda(
         coreTable,
@@ -304,6 +315,61 @@ export class StreamRouterStack extends Stack {
     coreTable.grantReadWriteData(outline);
     coreTable.bindSettings(outline);
     return outline;
+  }
+
+  // Emails the stage's configured addresses when a course enters the review
+  // queue, run from its feature's queue. It reads one course and may send mail
+  // only from the stage's SES identity: with no sender or no addresses, it
+  // gets no SES access and sends nothing.
+  private createCourseReviewNotificationLambda(
+    coreTable: CoreTable,
+    notifications: NotificationsComponentConfig | undefined,
+    portalUrls: StreamRouterStackProps['portalUrls'],
+    courseReview: CourseReviewSettings | undefined,
+  ) {
+    const notification = new EventsCourseReviewNotification(
+      this,
+      'CourseReviewNotification',
+    );
+    coreTable.grantReadData(notification);
+    coreTable.bindSettings(notification);
+    const recipients = courseReview?.notifyEmails ?? [];
+    notification.addEnvironment('ADMIN_PORTAL_URL', portalUrls.admin);
+    notification.addEnvironment(
+      'COURSE_REVIEW_NOTIFY_EMAILS',
+      recipients.join(','),
+    );
+    if (notifications?.fromAddress) {
+      notification.addEnvironment(
+        'NOTIFICATIONS_FROM_ADDRESS',
+        notifications.fromAddress,
+      );
+    }
+    if (
+      notifications?.sesIdentity &&
+      notifications.fromAddress &&
+      recipients.length > 0
+    ) {
+      // As for notification delivery: the grant covers every identity so a
+      // sandboxed account can send to verified recipients, and the condition
+      // pins the sender.
+      notification.addToRolePolicy(
+        new PolicyStatement({
+          actions: ['ses:SendEmail'],
+          resources: [
+            this.formatArn({
+              service: 'ses',
+              resource: 'identity',
+              resourceName: '*',
+            }),
+          ],
+          conditions: {
+            StringEquals: { 'ses:FromAddress': notifications.fromAddress },
+          },
+        }),
+      );
+    }
+    return notification;
   }
 
   // The single writer of the instructors' earnings ledger, run from its

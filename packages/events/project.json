@@ -63,6 +63,12 @@
       },
       {
         "generator": "ts#lambda-function",
+        "path": "src/course-review/course-review-notification.ts",
+        "name": "course-review-notification",
+        "iac": "cdk"
+      },
+      {
+        "generator": "ts#lambda-function",
         "path": "src/progress/progress-recalculation.ts",
         "name": "progress-recalculation",
         "iac": "cdk"

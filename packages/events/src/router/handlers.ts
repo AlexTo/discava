@@ -4,6 +4,7 @@
  */
 import { handler as analyticsUpdate } from '../analytics/analytics-update.js';
 import { handler as brandPublishing } from '../branding/brand-publishing.js';
+import { handler as courseReviewNotification } from '../course-review/course-review-notification.js';
 import { handler as earningsRecording } from '../earnings/earnings-recording.js';
 import { handler as courseOutline } from '../learning/course-outline.js';
 import { handler as captionTranslation } from '../media/caption-translation.js';
@@ -23,6 +24,7 @@ export const HANDLERS = {
   'brand-publishing': brandPublishing,
   'caption-translation': captionTranslation,
   'course-outline': courseOutline,
+  'course-review-notification': courseReviewNotification,
   'earnings-recording': earningsRecording,
   'notification-delivery': notificationDelivery,
   'progress-recalculation': progressRecalculation,
