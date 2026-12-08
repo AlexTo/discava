@@ -58,13 +58,14 @@ const render = async (
   await router.load();
   const rendered = renderWithAdminApi(<RouterProvider router={router} />, {
     handlers: { 'certificate.get': () => valid, ...handlers },
+    runtimeConfig: { portals: { StudentPortal: 'https://learn.example.com' } },
   });
   return { ...rendered, router };
 };
 
 const lookUp = async (rendered: Awaited<ReturnType<typeof render>>) => {
   await rendered.user.type(
-    screen.getByLabelText('Certificate ID'),
+    screen.getByLabelText('Certificate link or ID'),
     'AAAA-BBBB-CCCC',
   );
   await rendered.user.click(screen.getByRole('button', { name: 'Look up' }));
@@ -73,7 +74,7 @@ const lookUp = async (rendered: Awaited<ReturnType<typeof render>>) => {
 describe('the Certificates screen', () => {
   it('treats the ID field as a code, not prose', async () => {
     await render();
-    const field = await screen.findByLabelText('Certificate ID');
+    const field = await screen.findByLabelText('Certificate link or ID');
     expect(field).toHaveAttribute('spellcheck', 'false');
     expect(field).toHaveAttribute('autocomplete', 'off');
     expect(field).toHaveAttribute('autocapitalize', 'characters');
@@ -104,11 +105,60 @@ describe('the Certificates screen', () => {
       .parentElement!;
     expect(status).toHaveAttribute('role', 'status');
     expect(status).toHaveTextContent(
-      "Check the ID against the certificate's page or PDF. IDs look like 7V0Y-TKB5-6T6K-RPB3.",
+      "Paste the certificate's link or its ID, from its page or PDF. IDs look like 7V0Y-TKB5-6T6K-RPB3.",
     );
     expect(
       screen.queryByRole('button', { name: 'Try again' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('looks up the ID in a pasted certificate link, and puts the ID in the field', async () => {
+    const rendered = await render();
+    await rendered.user.click(screen.getByLabelText('Certificate link or ID'));
+    await rendered.user.paste(
+      'https://discava.app/certificates/NY3J-0DBB-9QW6-FTQS',
+    );
+    await rendered.user.click(screen.getByRole('button', { name: 'Look up' }));
+
+    expect(await screen.findByText('Sam Learner')).toBeInTheDocument();
+    expect(rendered.calls).toContainEqual({
+      path: 'certificate.get',
+      input: { certificateId: 'NY3J-0DBB-9QW6-FTQS' },
+    });
+    expect(screen.getByLabelText('Certificate link or ID')).toHaveValue(
+      'NY3J-0DBB-9QW6-FTQS',
+    );
+    expect(rendered.router.state.location.search).toEqual({
+      id: 'NY3J-0DBB-9QW6-FTQS',
+    });
+  });
+
+  it('reduces a link in the address to its ID', async () => {
+    const rendered = await render(
+      {},
+      `/certificates?id=${encodeURIComponent('https://discava.app/certificates/NY3J-0DBB-9QW6-FTQS')}`,
+    );
+    await screen.findByText('Sam Learner');
+    expect(rendered.calls).toContainEqual({
+      path: 'certificate.get',
+      input: { certificateId: 'NY3J-0DBB-9QW6-FTQS' },
+    });
+  });
+
+  it('links the card to the public page and the course', async () => {
+    await render({}, '/certificates?id=AAAA-BBBB-CCCC');
+    await screen.findByText('Sam Learner');
+    const publicPage = screen.getByRole('link', {
+      name: /Open the public page/,
+    });
+    expect(publicPage).toHaveAttribute(
+      'href',
+      'https://learn.example.com/certificates/AAAA-BBBB-CCCC',
+    );
+    expect(publicPage).toHaveAttribute('target', '_blank');
+    expect(
+      screen.getByRole('link', { name: /Open the course/ }),
+    ).toHaveAttribute('href', '/courses/c1');
   });
 
   it('offers Try again when the lookup fails', async () => {
@@ -139,10 +189,12 @@ describe('the Certificates screen', () => {
     expect(lookUpButton).toBeEnabled();
     await rendered.user.click(lookUpButton);
 
-    const field = screen.getByLabelText('Certificate ID');
+    const field = screen.getByLabelText('Certificate link or ID');
     expect(field).toHaveFocus();
     expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(field).toHaveAccessibleDescription('Enter a certificate ID.');
+    expect(field).toHaveAccessibleDescription(
+      'Enter a certificate link or ID.',
+    );
     expect(rendered.calls.some((c) => c.path === 'certificate.get')).toBe(
       false,
     );
@@ -423,7 +475,7 @@ describe('the Certificates screen, with the ID in the address', () => {
     const rendered = await render({}, '/certificates?id=ABCD');
 
     expect(await screen.findByText('Sam Learner')).toBeInTheDocument();
-    expect(screen.getByLabelText('Certificate ID')).toHaveValue('ABCD');
+    expect(screen.getByLabelText('Certificate link or ID')).toHaveValue('ABCD');
     expect(getCalls(rendered)).toEqual([
       { path: 'certificate.get', input: { certificateId: 'ABCD' } },
     ]);
@@ -433,7 +485,7 @@ describe('the Certificates screen, with the ID in the address', () => {
     const rendered = await render({}, '/certificates?id=ABCD');
     await screen.findByText('Sam Learner');
 
-    const field = screen.getByLabelText('Certificate ID');
+    const field = screen.getByLabelText('Certificate link or ID');
     await rendered.user.clear(field);
     await rendered.user.type(field, '  WXYZ  ');
     await rendered.user.click(screen.getByRole('button', { name: 'Look up' }));
@@ -452,7 +504,7 @@ describe('the Certificates screen, with the ID in the address', () => {
   ])('drops a %s ID from the address', async (_, entry) => {
     const rendered = await render({}, entry);
 
-    await screen.findByLabelText('Certificate ID');
+    await screen.findByLabelText('Certificate link or ID');
     await waitFor(() =>
       expect(rendered.router.state.location.search).toEqual({}),
     );

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { parseCertificateRef } from './-components/certificate-ref';
+
 // What the admin routes keep in the address (see the url-state contract). An
 // empty or over-long value is dropped. The key is returned as undefined rather
 // than left out, or the router would carry the raw value through.
@@ -21,7 +23,8 @@ export const reviewsSearch = (
 export const certificatesSearch = (
   search: Record<string, unknown>,
 ): { id: string | undefined } => {
-  const id = typeof search.id === 'string' ? search.id.trim() : '';
+  const id =
+    typeof search.id === 'string' ? parseCertificateRef(search.id) : '';
   return { id: id !== '' && id.length <= 100 ? id : undefined };
 };
 

@@ -107,6 +107,20 @@ test('the admin home page leads to every area, and a missing page leads home', a
     await screenshot(page, 'admin courses queue with no title match');
   });
 
+  await test.step('a pasted certificate link is reduced to its ID before the lookup', async () => {
+    await page.goto(`${PORTALS.admin}/certificates`);
+    await page
+      .getByLabel('Certificate link or ID')
+      .fill('https://discava.app/certificates/ZZZZ-ZZZZ-ZZZZ-ZZZZ');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page).toHaveURL(/\/certificates\?id=ZZZZ-ZZZZ-ZZZZ-ZZZZ$/);
+    await expect(page.getByLabel('Certificate link or ID')).toHaveValue(
+      'ZZZZ-ZZZZ-ZZZZ-ZZZZ',
+    );
+    await expect(page.getByText('No certificate has this ID')).toBeVisible();
+    await screenshot(page, 'admin certificates after pasting a link');
+  });
+
   await test.step('a course that cannot be loaded keeps "Course" as its crumb, never the id', async () => {
     const missingId = '01a24e08-0000-7000-8000-000000000000';
     await page.goto(`${PORTALS.admin}/courses/${missingId}`);
