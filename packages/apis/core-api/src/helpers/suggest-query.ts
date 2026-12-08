@@ -17,7 +17,14 @@ export const buildSuggestRequest = (input: ISuggestCoursesInput) => ({
     function_score: {
       query: {
         bool: {
-          must: { match_bool_prefix: { title: { query: input.q } } },
+          // `title` uses the `english` analyzer, which drops stop words, so a
+          // typed "with" or "not" analyses to no terms and matches nothing.
+          // `title.plain` keeps them: "with" still finds "without".
+          should: [
+            { match_bool_prefix: { title: { query: input.q } } },
+            { match_bool_prefix: { 'title.plain': { query: input.q } } },
+          ],
+          minimum_should_match: 1,
           filter: [{ term: { status: 'published' } }],
         },
       },
