@@ -453,6 +453,17 @@ describe('CourseHome', () => {
     );
   });
 
+  it('links no course page in an archived course, which has none to show', async () => {
+    renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: handlers({
+        'course.view': () => course({ status: 'archived' }),
+      }),
+    });
+
+    await screen.findByText('This course is archived');
+    expect(screen.queryByRole('link', { name: 'Course page' })).toBeNull();
+  });
+
   it('continues at the first lesson not yet complete', async () => {
     renderWithCoreApi(<CourseHome courseId="course-1" />, {
       handlers: handlers({
