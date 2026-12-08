@@ -460,9 +460,9 @@ test('an administrator takes a course down and restores it', async ({
     await expect(student.getByText('This course is archived')).toBeVisible();
     await screenshot(student, 'enrolled learner reads the taken-down course');
     // The public page is gone, so the player offers no link to it.
-    await expect(student.getByRole('link', { name: 'Course page' })).toHaveCount(
-      0,
-    );
+    await expect(
+      student.getByRole('link', { name: 'Course page' }),
+    ).toHaveCount(0);
     await screenshot(
       student,
       'taken-down course home without a course page link',
