@@ -7,6 +7,7 @@ import { spawnSync } from 'child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { findStackFunction } from './stack-function.js';
 import {
   buildChildEnv,
   lookupCredentials,
@@ -66,21 +67,9 @@ const invokeLambda = async (stage: string): Promise<InvokeReindex> => {
     return stdout.trim();
   };
 
-  const functionName = aws(
-    'cloudformation',
-    'list-stack-resources',
-    '--stack-name',
-    `${stageName}-StreamRouter`,
-    '--query',
-    "StackResourceSummaries[?ResourceType=='AWS::Lambda::Function' && starts_with(LogicalResourceId,'TranscriptReindex')].PhysicalResourceId | [0]",
-    '--output',
-    'text',
-  );
-  if (!functionName || functionName === 'None') {
-    return fail(
-      `No transcript-reindex function found in ${stageName}-StreamRouter`,
-    );
-  }
+  const functionName =
+    findStackFunction(aws, `${stageName}-StreamRouter`, 'TranscriptReindex') ??
+    fail(`No transcript-reindex function found in ${stageName}-StreamRouter`);
   console.error(`[reindex-transcripts] Invoking ${functionName}`);
 
   return async (event) => {
