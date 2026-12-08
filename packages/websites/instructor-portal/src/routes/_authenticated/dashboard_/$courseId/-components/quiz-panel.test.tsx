@@ -54,6 +54,26 @@ const open = async (user: ReturnType<typeof renderPanel>['user']) =>
   user.click(screen.getByRole('button', { name: /Show analysis/ }));
 
 describe('QuizPanel', () => {
+  it('names a question without text "Untitled question" rather than showing its id, in a named scrollable region', async () => {
+    const { user } = renderPanel(() =>
+      figures({
+        questions: [{ ...question('q-raw-id', 8, 6), text: '' }],
+      }),
+    );
+    await open(user);
+
+    const table = await screen.findByRole('table', {
+      name: 'Most-missed questions for Checkpoint',
+    });
+    expect(within(table).getByText('Untitled question')).toBeInTheDocument();
+    expect(screen.queryByText('q-raw-id')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('region', {
+        name: 'Most-missed questions for Checkpoint',
+      }),
+    ).toHaveAttribute('tabindex', '0');
+  });
+
   it('names the quiz, and reads nothing until it is opened', () => {
     const { calls } = renderPanel();
 
@@ -89,7 +109,7 @@ describe('QuizPanel', () => {
     expect(cells[1]).toEqual(['2', 'Question q1', '5', '1', '20%']);
   });
 
-  it('wraps a question with a long word anywhere, so the table keeps its columns', async () => {
+  it('wraps a question only between words, with a minimum column width', async () => {
     const long = 'x'.repeat(80);
     const { user } = renderPanel(() =>
       figures({ questions: [{ ...question('q1', 5, 1), text: long }] }),
@@ -97,10 +117,8 @@ describe('QuizPanel', () => {
     await open(user);
 
     const cell = await screen.findByRole('cell', { name: long });
-    expect(cell).toHaveClass('[overflow-wrap:anywhere]');
-    // `break-words` comes later in the stylesheet and would win, and
-    // `overflow-wrap: break-word` doesn't narrow a table column.
-    expect(cell).not.toHaveClass('break-words');
+    expect(cell).toHaveClass('break-words', 'min-w-40');
+    expect(cell).not.toHaveClass('[overflow-wrap:anywhere]');
   });
 
   it('says "Not enough attempts" for a question under 5 attempts, with no rank or rate', async () => {

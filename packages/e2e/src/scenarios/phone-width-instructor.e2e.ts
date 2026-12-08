@@ -529,7 +529,22 @@ test('the instructor pages fit a phone with long content', async ({
     await screenshot(page, 'course analytics at phone width');
   });
 
-  await test.step('the most-missed table keeps Misses and Miss rate inside the card at desktop width', async () => {
+  await test.step('the most-missed table scrolls inside a named region at phone width', async () => {
+    const card = page.getByRole('article', { name: 'Long question' });
+    await expect(card).toContainText('6 students', { timeout: 30_000 });
+    await card.getByRole('button', { name: 'Show analysis' }).click();
+    const region = card.getByRole('region', {
+      name: 'Most-missed questions for Long question',
+    });
+    await expect(region).toBeVisible();
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'most-missed table at phone width', {
+      fullPage: true,
+    });
+  });
+
+  await test.step('the most-missed table stays inside the card at desktop width', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${PORTALS.instructor}/dashboard/${courseId}`);
     // The title's long word must not widen the page beside the sidebar.
@@ -545,16 +560,17 @@ test('the instructor pages fit a phone with long content', async ({
       name: 'Most-missed questions for Long question',
     });
     await expect(table.getByText(longQuestion)).toBeVisible();
-    for (const name of ['Misses', 'Miss rate']) {
-      const header = table.getByRole('columnheader', { name });
-      const [inner, outer] = await Promise.all([
-        header.boundingBox(),
-        card.boundingBox(),
-      ]);
-      expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual(
-        (outer?.x ?? 0) + (outer?.width ?? 0),
-      );
-    }
+    // A word too long for the card scrolls inside the named region.
+    const region = card.getByRole('region', {
+      name: 'Most-missed questions for Long question',
+    });
+    const [inner, outer] = await Promise.all([
+      region.boundingBox(),
+      card.boundingBox(),
+    ]);
+    expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual(
+      (outer?.x ?? 0) + (outer?.width ?? 0),
+    );
     await screenshot(page, 'most-missed table at desktop width', {
       fullPage: true,
     });
