@@ -2,7 +2,7 @@
 
 **Branch**: `20261128-214037-course-outline` | **Date**: 2026-11-28 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261128-214037-course-outline/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261128-214037-course-outline/spec.md`
 
 ## Summary
 
@@ -90,7 +90,7 @@ The product code writes no counter, enrolment, completion, progress or curriculu
 ### Documentation (this feature)
 
 ```text
-specs/20261128-214037-course-outline/
+specs/_archive/20261128-214037-course-outline/
 ├── plan.md
 ├── research.md
 ├── data-model.md

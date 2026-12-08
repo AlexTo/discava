@@ -5,7 +5,7 @@ description: "Task list for a precomputed course outline and paged My Learning"
 
 # Tasks: A Precomputed Course Outline, So My Learning Costs the Same for Any Number of Courses
 
-**Input**: Design documents from `/specs/20261128-214037-course-outline/`
+**Input**: Design documents from `/specs/_archive/20261128-214037-course-outline/`
 
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 
