@@ -5,6 +5,7 @@
 
 import { readFile } from 'node:fs/promises';
 import {
+  type ApiUser,
   apiUser,
   connectLocalPayments,
   connectLocalStripe,
@@ -423,7 +424,7 @@ test('the instructor pages fit a phone with long content', async ({
   // An item added to a published course starts hidden.
   await instructor.instructor.contentItem.publish.mutate(longQuiz);
 
-  const students = [];
+  const students: ApiUser[] = [];
   for (const [index, name] of [
     'Ann',
     'Ben',
@@ -587,9 +588,18 @@ test('the instructor pages fit a phone with long content', async ({
   });
 
   await test.step('reviews', async () => {
+    await instructor.instructor.review.respond.mutate({
+      courseId,
+      reviewerId: students[0].sub,
+      text: 'Thanks for the feedback.',
+    });
     await page.goto(`${PORTALS.instructor}/my-courses/${courseId}/reviews`);
     await expect(page.getByRole('list').last()).toBeVisible();
+    await expectOnScreen(
+      page.getByRole('button', { name: /^(Edit|Delete) response/ }),
+    );
     await expectNoSidewaysScroll(page);
+    await screenshot(page, 'reviews with a response at phone width');
   });
 
   await test.step('the submissions list and a submission', async () => {
