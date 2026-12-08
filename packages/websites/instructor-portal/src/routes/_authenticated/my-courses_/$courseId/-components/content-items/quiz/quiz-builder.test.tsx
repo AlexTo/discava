@@ -51,14 +51,6 @@ vi.mock('../../rich-text-editor', () => ({
   ),
 }));
 
-// Each question card has its own live region too; the save bar's is the one
-// that says Saved.
-const statusText = () =>
-  screen
-    .getAllByRole('status')
-    .map((element) => element.textContent)
-    .join(' ');
-
 const doc = (text: string) =>
   JSON.stringify({
     type: 'doc',
@@ -245,10 +237,10 @@ describe('QuizBuilder', () => {
 
     await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
     await user.click(save());
-    await waitFor(() => expect(statusText()).toContain('Saved'));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved');
 
     await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
-    expect(statusText()).toContain('Unsaved changes');
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
     await user.click(save());
     await waitFor(() => expect(version).toBe(6));
 
@@ -275,7 +267,7 @@ describe('QuizBuilder', () => {
 
     await user.clear(screen.getByRole('textbox', { name: /^Description/ }));
     await user.click(save());
-    await waitFor(() => expect(statusText()).toContain('Saved'));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved');
 
     const sent = calls.find(({ path }) => path === 'contentItem.updateQuiz');
     expect(sent?.input).toHaveProperty('description', '');
@@ -303,7 +295,7 @@ describe('QuizBuilder', () => {
     expect(saving).toHaveAttribute('aria-disabled', 'true');
 
     finish();
-    await waitFor(() => expect(statusText()).toContain('Saved'));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved');
   });
 
   it('offers a reload when someone else saved the quiz first', async () => {
