@@ -355,7 +355,7 @@ export function CourseReviewScreen() {
                   </div>
                 )}
                 {(course.state === 'published' ||
-                  course.state === 'archived') && (
+                  (course.state === 'archived' && course.wasPublished)) && (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       ref={takeDownButton}
@@ -379,6 +379,12 @@ export function CourseReviewScreen() {
                       Restore
                     </Button>
                   </div>
+                )}
+                {course.state === 'archived' && !course.wasPublished && (
+                  <p className="text-sm text-muted-foreground">
+                    This course was never published, so there's nothing to take
+                    down.
+                  </p>
                 )}
                 {course.state === 'draft' && (
                   <p className="text-sm text-muted-foreground">

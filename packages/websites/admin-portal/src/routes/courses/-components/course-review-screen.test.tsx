@@ -29,6 +29,7 @@ const course = {
   moduleCount: 2,
   lessonCount: 5,
   itemCount: 9,
+  wasPublished: true,
   teachesCourse: false,
   history: [
     {
@@ -433,6 +434,31 @@ describe('the course review screen', () => {
         ),
       ).toBeInTheDocument();
       expect(within(dialog).getByLabelText('Reason')).toHaveValue('Bad');
+    });
+
+    it('is not offered for an archived course that was never published', async () => {
+      await render({
+        'course.get': () => ({
+          ...course,
+          state: 'archived',
+          wasPublished: false,
+        }),
+      });
+      expect(
+        await screen.findByText(
+          "This course was never published, so there's nothing to take down.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Take down' })).toBeNull();
+    });
+
+    it('is offered for an archived course that was published once', async () => {
+      await render({
+        'course.get': () => ({ ...course, state: 'archived' }),
+      });
+      expect(
+        await screen.findByRole('button', { name: 'Take down' }),
+      ).toBeInTheDocument();
     });
 
     it('is not offered for a draft, or to an administrator who teaches the course', async () => {
