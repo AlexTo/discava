@@ -19,6 +19,10 @@ import {
   matchesCourseOutlineStreamFilters,
 } from './course-outline-stream.js';
 import {
+  COURSE_REVIEW_STREAM_FILTERS,
+  matchesCourseReviewStreamFilters,
+} from './course-review-stream.js';
+import {
   EARNINGS_STREAM_FILTERS,
   matchesEarningsStreamFilters,
 } from './earnings-stream.js';
@@ -166,6 +170,13 @@ export const STREAM_FEATURES: readonly StreamFeature[] = [
     // finishes last write the newest state.
     maxConcurrency: 2,
   },
+  {
+    name: 'course-review-notification',
+    filters: COURSE_REVIEW_STREAM_FILTERS,
+    handler: 'course-review-notification',
+    batch: { maxRecords: 10, windowSeconds: 5 },
+    maxReceiveCount: 5,
+  },
 ];
 
 // The features with their own filter module keep their own matchers, so they stay the one
@@ -181,6 +192,7 @@ const MATCHERS: Readonly<Record<string, Matcher>> = {
   'caption-translation': matchesCaptionTranslationStreamFilters,
   'brand-publishing': matchesBrandStreamFilters,
   'course-outline': matchesCourseOutlineStreamFilters,
+  'course-review-notification': matchesCourseReviewStreamFilters,
 };
 
 const matchesFilters = (

@@ -12,6 +12,10 @@ const LAMBDAS: [name: string, input: string][] = [
   ['transcode-cleanup', 'src/media/transcode-cleanup.ts'],
   ['analytics-update', 'src/analytics/analytics-update.ts'],
   ['course-outline', 'src/learning/course-outline.ts'],
+  [
+    'course-review-notification',
+    'src/course-review/course-review-notification.ts',
+  ],
   ['progress-recalculation', 'src/progress/progress-recalculation.ts'],
   ['search-indexing', 'src/search/search-indexing.ts'],
   ['caption-translation', 'src/media/caption-translation.ts'],

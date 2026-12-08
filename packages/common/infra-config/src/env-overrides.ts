@@ -173,6 +173,7 @@ const CAPTION_TRANSLATION_FIELDS: Record<string, FieldKind> = {
 
 const COURSE_REVIEW_FIELDS: Record<string, FieldKind> = {
   required: 'boolean',
+  notifyEmails: 'string[]',
 };
 
 // Component settings live under `infra` in a stage's config, so their
@@ -293,13 +294,15 @@ export function applyEnvOverrides(
       | number;
   }
 
-  let courseReview: Record<string, boolean> | undefined;
+  let courseReview: Record<string, boolean | string[]> | undefined;
   for (const [field, kind] of Object.entries(COURSE_REVIEW_FIELDS)) {
     const envKey = `${stageSegment}_COURSE_REVIEW_${toEnvSegment(field)}`;
     const raw = process.env[envKey];
     if (raw === undefined) continue;
     courseReview ??= {};
-    courseReview[field] = parseEnvValue(raw, kind, envKey) as boolean;
+    courseReview[field] = parseEnvValue(raw, kind, envKey) as
+      | boolean
+      | string[];
   }
 
   return {

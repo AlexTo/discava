@@ -589,6 +589,15 @@ export type CourseReviewSettings = {
    * @default true
    */
   required?: boolean;
+  /**
+   * Addresses emailed when an instructor submits a course for review.
+   * Administrators are known only to the sign-in service, so the stage lists
+   * who is told (a shared mailbox, or the administrators' own addresses). The
+   * stage's `notifications` sender must be set for any email to go out.
+   *
+   * @default none: administrators see waiting courses on the admin home only
+   */
+  notifyEmails?: string[];
 };
 
 /**
