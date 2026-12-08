@@ -5,6 +5,7 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   StatusMessage,
   useStatusMessage,
@@ -206,13 +207,14 @@ export function ReviewsScreen({ courseId }: { courseId: string }) {
               {apiErrorMessage(query.error)}
             </ErrorAlert>
           ) : query.hasNextPage ? (
-            <Button
+            <PendingButton
               variant="outline"
+              pending={query.isFetchingNextPage}
+              pendingLabel="Loading…"
               onClick={() => query.fetchNextPage()}
-              disabled={query.isFetchingNextPage}
             >
               Load more
-            </Button>
+            </PendingButton>
           ) : null}
         </>
       )}

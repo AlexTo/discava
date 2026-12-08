@@ -173,6 +173,32 @@ describe('ReportedView', () => {
     expect(await screen.findByText('That post is gone')).toBeVisible();
   });
 
+  it('keeps focus on the pressed button while it runs, and after it fails', async () => {
+    let fail: () => void = () => {};
+    const gate = new Promise<void>((_, reject) => {
+      fail = () => reject(new ApiError('PRECONDITION_FAILED', 'Try later'));
+    });
+    const { user } = render({ 'discussion.dismissReports': () => gate });
+
+    const button = await screen.findByRole('button', {
+      name: 'Dismiss reports',
+    });
+    button.focus();
+    await user.keyboard('{Enter}');
+
+    const pending = await screen.findByRole('button', { name: 'Dismissing…' });
+    expect(pending).toBe(button);
+    expect(pending).toHaveFocus();
+    expect(pending).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Hide' })).not.toBeDisabled();
+
+    fail();
+    expect(await screen.findByText('Try later')).toBeVisible();
+    const again = screen.getByRole('button', { name: 'Dismiss reports' });
+    expect(again).toHaveFocus();
+    expect(again).not.toHaveAttribute('aria-disabled');
+  });
+
   it('shows the empty state', async () => {
     render({ 'discussion.reported': () => ({ items: [] }) });
     expect(await screen.findByText('No reported posts.')).toBeVisible();

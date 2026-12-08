@@ -206,14 +206,17 @@ export function ThreadDialog({
                 variant="outline"
                 pending={accept.isPending}
                 pendingLabel="Marking…"
-                disabled={moderation.busy}
-                onClick={() =>
+                aria-disabled={moderation.busy || undefined}
+                onClick={() => {
+                  if (moderation.busy) {
+                    return;
+                  }
                   accept.mutate({
                     ...lesson,
                     threadId,
                     postId: isAccepted ? null : post.postId,
-                  })
-                }
+                  });
+                }}
               >
                 {isAccepted ? 'Remove answer' : 'Mark as answer'}
               </PendingButton>
@@ -226,24 +229,37 @@ export function ThreadDialog({
                 hidden ? moderation.unhide.isPending : moderation.hide.isPending
               }
               pendingLabel={hidden ? 'Unhiding…' : 'Hiding…'}
-              disabled={
+              aria-disabled={
                 moderation.remove.isPending ||
                 accept.isPending ||
                 (hidden
                   ? moderation.hide.isPending
-                  : moderation.unhide.isPending)
+                  : moderation.unhide.isPending) ||
+                undefined
               }
-              onClick={() =>
-                hidden
-                  ? moderation.unhide.mutate(ref)
-                  : moderation.hide.mutate(ref)
-              }
+              onClick={() => {
+                if (
+                  moderation.remove.isPending ||
+                  accept.isPending ||
+                  (hidden
+                    ? moderation.hide.isPending
+                    : moderation.unhide.isPending)
+                ) {
+                  return;
+                }
+                if (hidden) {
+                  moderation.unhide.mutate(ref);
+                } else {
+                  moderation.hide.mutate(ref);
+                }
+              }}
             >
               {hidden ? 'Unhide' : 'Hide'}
             </PendingButton>
             <DeletePostButton
               kind={post.kind}
-              disabled={busy}
+              pending={moderation.remove.isPending}
+              busy={busy}
               onConfirm={() => moderation.remove.mutate(ref)}
             />
           </div>
@@ -294,14 +310,15 @@ export function ThreadDialog({
           ))}
         </ul>
         {query.hasNextPage ? (
-          <Button
+          <PendingButton
             type="button"
             variant="outline"
-            disabled={query.isFetchingNextPage}
+            pending={query.isFetchingNextPage}
+            pendingLabel="Loading…"
             onClick={() => query.fetchNextPage()}
           >
             Load more
-          </Button>
+          </PendingButton>
         ) : null}
         {reason ? (
           <p className="text-sm text-muted-foreground">{reason}</p>
