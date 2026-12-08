@@ -216,7 +216,11 @@ describe('evaluateCertificateCriteria', () => {
   it('keeps a pass when the pass mark is raised past the best score', () => {
     const { met, requirements, assessment } = evaluateCertificateCriteria({
       criteria: required,
-      curriculum: curriculumOf([quiz('q1', 80, { settings: { passMarkPercent: 80, attemptsAllowed: 1 } })]),
+      curriculum: curriculumOf([
+        quiz('q1', 80, {
+          settings: { passMarkPercent: 80, attemptsAllowed: 1 },
+        }),
+      ]),
       quizSummaries: [summary('q1', 50, true)],
     });
     expect(met).toBe(true);

@@ -158,15 +158,14 @@ export const evaluateCertificateCriteria = ({
     const passMark = summary?.passedAt
       ? Math.min(settings.passMarkPercent ?? 0, summary.bestScore)
       : (settings.passMarkPercent ?? 0);
-    const state: QuizRequirementState =
-      summary?.passedAt
-        ? 'passed'
-        : !summary
-          ? 'not-attempted'
-          : settings.attemptsAllowed != null &&
-              summary.attemptsUsed >= settings.attemptsAllowed
-            ? 'no-attempts-left'
-            : 'not-passed';
+    const state: QuizRequirementState = summary?.passedAt
+      ? 'passed'
+      : !summary
+        ? 'not-attempted'
+        : settings.attemptsAllowed != null &&
+            summary.attemptsUsed >= settings.attemptsAllowed
+          ? 'no-attempts-left'
+          : 'not-passed';
     return { item, summary, state, passMark };
   });
 
