@@ -91,6 +91,24 @@ describe('NotificationPreferences', () => {
     ).not.toBeChecked();
   });
 
+  it('has a status region before any change and announces which setting was saved', async () => {
+    renderPreferences();
+
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    await userEvent.click(
+      screen.getByRole('switch', { name: /Name of assignment\.graded/ }),
+    );
+
+    await waitFor(() =>
+      expect(status).toHaveTextContent(
+        'Name of assignment.graded: email off saved.',
+      ),
+    );
+    expect(screen.getByText('Saved')).not.toHaveAttribute('role');
+  });
+
   it('shows a required type as Always on, with its switch disabled', async () => {
     const onChange = vi.fn(async () => {});
     renderPreferences({ onChange });
