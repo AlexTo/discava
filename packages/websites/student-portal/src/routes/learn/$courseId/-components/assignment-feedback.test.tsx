@@ -94,6 +94,8 @@ describe('AssignmentFeedback', () => {
 
     const trigger = screen.getByRole('button', { name: /Earlier feedback/ });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    // A 24px minimum target, which jsdom cannot measure: the class asks for it.
+    expect(trigger).toHaveClass('min-h-6');
     expect(screen.queryByText('Newer note')).not.toBeInTheDocument();
 
     await user.click(trigger);

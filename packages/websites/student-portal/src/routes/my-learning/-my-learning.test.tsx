@@ -638,3 +638,22 @@ describe('/my-learning certificates', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('My Learning headings', () => {
+  it('goes from the h1 straight to h2 course titles', async () => {
+    open('/my-learning');
+
+    await screen.findByRole('heading', { level: 1, name: 'My Learning' });
+    await screen.findByText('Course c1');
+    const levels = screen
+      .getAllByRole('heading')
+      .map((h) => Number(h.tagName[1]));
+    expect(levels[0]).toBe(1);
+    levels.slice(1).forEach((level, i) => {
+      expect(level - levels[i]).toBeLessThanOrEqual(1);
+    });
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Course c1' }),
+    ).toBeInTheDocument();
+  });
+});

@@ -18,6 +18,7 @@ import { screenshot } from '../helpers/screenshots.js';
 import { enrolAndLand, expectAfterReloads } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
+import { expectTargetAtLeast24 } from '../helpers/viewport.js';
 
 // The student portal's pages put their breadcrumb in the same place (#806):
 // the same left edge and the same distance from the top, at desktop width.
@@ -84,10 +85,11 @@ test('the breadcrumb sits in the same place on the student pages that have one',
     await expectBreadcrumb('course');
     await screenshot(page, 'course page breadcrumb at desktop width');
 
-    await page
+    const viewProfile = page
       .getByRole('region', { name: 'Instructors' })
-      .getByRole('link', { name: 'View profile' })
-      .click();
+      .getByRole('link', { name: 'View profile' });
+    await expectTargetAtLeast24(viewProfile);
+    await viewProfile.click();
     await expect(page).toHaveURL(/\/instructors\//);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectBreadcrumb('instructor');

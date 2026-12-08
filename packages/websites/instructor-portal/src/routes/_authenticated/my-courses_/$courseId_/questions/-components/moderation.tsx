@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@discava/common-shadcn/components/ui/alert-dialog';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useCoreApi, useInstructorApi } from '../../../../../../api';
@@ -26,7 +26,13 @@ export interface PostRef extends LessonRef {
 interface PostAction {
   mutate: (ref: PostRef) => void;
   isPending: boolean;
+  /** The post the running (or last) call was for. */
+  variables: PostRef | undefined;
 }
+
+// The action is running on this post, not on another row's.
+export const runningOn = (action: PostAction, postId: string) =>
+  action.isPending && action.variables?.postId === postId;
 
 // Spelled out so the declaration emit doesn't have to name the API router's
 // inferred types.
@@ -94,25 +100,35 @@ export function useModeration(
 // "Delete" with a confirmation naming what is deleted.
 export function DeletePostButton({
   kind,
-  disabled,
+  pending,
+  busy,
   onConfirm,
 }: {
   kind: 'question' | 'reply';
-  disabled?: boolean;
+  /** This post's delete is running. */
+  pending: boolean;
+  /** Another action on the post is running. */
+  busy: boolean;
   onConfirm: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
+      <PendingButton
         type="button"
         size="sm"
         variant="outline"
-        disabled={disabled}
-        onClick={() => setOpen(true)}
+        pending={pending}
+        pendingLabel="Deleting…"
+        aria-disabled={busy || undefined}
+        onClick={() => {
+          if (!busy) {
+            setOpen(true);
+          }
+        }}
       >
         Delete
-      </Button>
+      </PendingButton>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

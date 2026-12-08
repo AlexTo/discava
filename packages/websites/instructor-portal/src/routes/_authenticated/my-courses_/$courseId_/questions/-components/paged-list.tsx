@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
-import { Button } from '@discava/common-shadcn/components/ui/button';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
@@ -78,16 +78,17 @@ export function PagedList<T>({
         {rows.map((row) => renderRow(row))}
       </ul>
       {query.hasNextPage ? (
-        <Button
+        <PendingButton
           variant="outline"
+          pending={query.isFetchingNextPage}
+          pendingLabel="Loading…"
           onClick={() => {
             loadedFrom.current = rows.length;
             void query.fetchNextPage();
           }}
-          disabled={query.isFetchingNextPage}
         >
           Load more
-        </Button>
+        </PendingButton>
       ) : null}
     </div>
   );

@@ -5,6 +5,7 @@
 
 import { currentPath, safeReturnTo } from '@discava/common-web-utils/return-to';
 import { useRuntimeConfig } from '@discava/common-web-utils/runtime-config';
+import { WebStorageStateStore } from 'oidc-client-ts';
 import React, { PropsWithChildren, useEffect } from 'react';
 import { AuthProvider, AuthProviderProps, useAuth } from 'react-oidc-context';
 import { ErrorAlert } from './error-alert';
@@ -62,6 +63,10 @@ const CognitoAuth: React.FC<CognitoAuthProps> = ({
     redirect_uri: window.location.origin,
     response_type: 'code',
     scope: 'email openid profile',
+    // localStorage, not the default sessionStorage: that one is per tab, so a
+    // new tab (a middle-click, a link from an email) would show the public
+    // pages signed out.
+    userStore: new WebStorageStateStore({ store: window.localStorage }),
     // Also clears the code from the URL.
     onSigninCallback: (user) => {
       const returnTo = safeReturnTo(
