@@ -254,9 +254,9 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the follow-ups (notifying administrators, re-review of edits, title search).
   Add it to `design/index.mdx`'s table. In `design/live-course-editing.mdx`'s "Lifecycle of a course", link to it and note that publishing goes through review.
 - [x] T044 Open the follow-up issues named in the design page: notifying administrators of new submissions (research R-7), re-review of edits to a published course, and finding courses by title in the admin portal. Link them from the design page.
-- [ ] T045 **(human)** Run [quickstart.md](./quickstart.md) "Local stack" steps 1 to 9 against `pnpm dev`, saving screenshots to `tmp/screenshots/pr-<number>/`.
-- [ ] T046 **(human)** After the last PR merges and deploys to `discava-development` (a post-merge check, as course-outline's T028 was), run `backfill-course-review-events` against the stage's table, then quickstart "Deployed stage" steps 2 and 3: real Cognito sign-in to the student portal as the administrator, a video playing in reviewer mode through CloudFront cookies, and the two emails' plain-text feedback and reason.
-- [ ] T047 **(human)** The maintainer confirms or changes the choices this spec made by default (spec "Clarifications"):
+- [x] T045 **(human)** Run [quickstart.md](./quickstart.md) "Local stack" steps 1 to 9 against `pnpm dev`, saving screenshots to `tmp/screenshots/pr-<number>/`.
+- [x] T046 **(human)** After the last PR merges and deploys to `discava-development` (a post-merge check, as course-outline's T028 was), run `backfill-course-review-events` against the stage's table, then quickstart "Deployed stage" steps 2 and 3: real Cognito sign-in to the student portal as the administrator, a video playing in reviewer mode through CloudFront cookies, and the two emails' plain-text feedback and reason.
+- [x] T047 **(human)** The maintainer confirms or changes the choices this spec made by default (spec "Clarifications"):
   1. review applies to first publication and to bringing back a taken-down course, not to edits;
   2. a takedown leaves enrolled learners read-only access, as an archive does;
   3. administrators review in the student portal's player, read-only;
@@ -265,6 +265,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   6. an administrator can't review a course they teach;
   7. instructors can keep editing while a course waits, and approval publishes it as it is then.
   A changed answer is an amendment to this spec before the phase it affects is merged.
+  Confirmed unchanged by the maintainer on 2026-12-08, with #1733 opened for choice 7: approval doesn't publish edits the reviewer hasn't seen.
 
 ---
 
