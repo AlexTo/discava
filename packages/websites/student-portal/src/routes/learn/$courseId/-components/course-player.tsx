@@ -352,7 +352,7 @@ export function CoursePlayerLayout({
           <Link
             to="/learn/$courseId"
             params={{ courseId }}
-            className="shrink-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex min-h-6 shrink-0 items-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             Course page
           </Link>

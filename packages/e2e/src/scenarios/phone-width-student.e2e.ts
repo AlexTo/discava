@@ -501,6 +501,9 @@ test('the course home and the Up next lines fit a phone with long names', async 
       page.getByRole('heading', { level: 2, name: 'About this course' }),
     ).toBeVisible();
     await expectNoSidewaysScroll(page);
+    await expectTargetAtLeast24(
+      page.getByRole('link', { name: 'Course page' }),
+    );
     await screenshot(page, 'course home with long names at phone width', {
       fullPage: true,
     });
