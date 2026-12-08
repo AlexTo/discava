@@ -828,3 +828,24 @@ test('the changes-requested banner fits a phone with 5,000 characters of feedbac
     );
   });
 });
+
+// On a touch tablet (no hover, 768px or wider) a content item's Hide, Edit and
+// Remove buttons are shown, not faded out until hover (#1773).
+test.describe('on a touch tablet', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("a content item's Edit button is visible", async ({ page }) => {
+    const ivy = newUser('Ivy', ['instructor']);
+    const { courseId } = await createDraftCourseViaApi(
+      await apiUserFor(ivy),
+      uniqueName('E2E tablet item controls'),
+    );
+
+    await page.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
+    await signIn(page, ivy);
+    const edit = page.getByRole('button', { name: 'Edit Reading 1' });
+    await expect(edit).toBeVisible();
+    await expect(edit).toHaveCSS('opacity', '1');
+    await screenshot(page, 'tablet content item controls');
+  });
+});
