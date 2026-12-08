@@ -10,7 +10,7 @@
 
 **Parent issue**: #590
 
-**Design pages**: [`design/video-player`](../../docs/src/content/docs/en/design/video-player.mdx) (gains a "Transcript" section) and [`design/search`](../../docs/src/content/docs/en/design/search.mdx) (gains a "Transcript search" section)
+**Design pages**: [`design/video-player`](../../../docs/src/content/docs/en/design/video-player.mdx) (gains a "Transcript" section) and [`design/search`](../../../docs/src/content/docs/en/design/search.mdx) (gains a "Transcript search" section)
 
 ## Clarifications
 
