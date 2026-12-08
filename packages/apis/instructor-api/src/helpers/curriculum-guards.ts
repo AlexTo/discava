@@ -5,7 +5,10 @@
 import type { CoreTable } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import type { ICurriculumVisibility } from '../schema/index.js';
-import type { TransactionEntities } from './ancestor-writes.js';
+import {
+  stampDraftCourse,
+  type TransactionEntities,
+} from './ancestor-writes.js';
 import { getCourseOrThrow } from './course-access.js';
 
 // A draft course has never been open to students, so its curriculum is
@@ -133,14 +136,15 @@ export const requireAncestorsNotArchived = async (
 // is published in between, the delete would destroy something in a course
 // students can see. Added as the last item of the delete's transaction, so it
 // lands only while the course is still a draft.
+//
+// It also stamps the course's `updatedAt` (see stampDraftCourse), so the admin
+// review screens see that content was removed from a course waiting for
+// review. The caller then copies the new `updatedAt` to the course's
+// instructors with refreshInstructorCourseUpdatedAt.
 export const draftCourseCheck = (
   entities: TransactionEntities,
   courseId: string,
-) =>
-  entities.course
-    .check({ courseId })
-    .where((attr, op) => op.eq(attr.status, 'draft'))
-    .commit();
+) => stampDraftCourse(entities, courseId);
 
 export const courseNoLongerDraft = () =>
   new TRPCError({

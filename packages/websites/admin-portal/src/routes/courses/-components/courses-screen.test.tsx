@@ -85,6 +85,32 @@ describe('the Courses screen', () => {
     );
   });
 
+  it('marks a waiting course changed after its submission', async () => {
+    await render({
+      'course.list': () => ({
+        items: [
+          { ...physics, changedAfterSubmission: true },
+          {
+            ...physics,
+            courseId: '5f2b8c1e-5a47-4d0e-9b61-0c2d7e9a1f36',
+            title: 'Chemistry',
+            changedAfterSubmission: false,
+          },
+        ],
+        cursor: null,
+      }),
+    });
+
+    const marked = (
+      await screen.findByRole('link', { name: 'Physics' })
+    ).closest('tr') as HTMLElement;
+    expect(within(marked).getByText('Changed after submission')).toBeVisible();
+    const plain = screen
+      .getByRole('link', { name: 'Chemistry' })
+      .closest('tr') as HTMLElement;
+    expect(within(plain).queryByText('Changed after submission')).toBeNull();
+  });
+
   it('shows each state the picker offers, and keeps it in the address', async () => {
     const rendered = await render({
       'course.list': () => ({ items: [maths], cursor: null }),
@@ -109,6 +135,65 @@ describe('the Courses screen', () => {
     expect(
       rendered.calls.find((c) => c.path === 'course.list')?.input,
     ).toMatchObject({ state: 'taken_down' });
+  });
+
+  it('finds courses by title and keeps the title in the address', async () => {
+    const rendered = await render();
+    await screen.findByRole('link', { name: 'Physics' });
+
+    await rendered.user.type(screen.getByLabelText('Find by title'), ' phys ');
+    await rendered.user.click(screen.getByRole('button', { name: 'Search' }));
+
+    await waitFor(() =>
+      expect(rendered.router.state.location.search).toEqual({
+        state: 'in_review',
+        title: 'phys',
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        rendered.calls.filter((c) => c.path === 'course.list').at(-1)?.input,
+      ).toMatchObject({ state: 'in_review', title: 'phys' }),
+    );
+  });
+
+  it('starts from the title in the address, keeps it across states, and clears it', async () => {
+    const rendered = await render({}, '/courses?title=phys');
+
+    await screen.findByRole('link', { name: 'Physics' });
+    expect(screen.getByLabelText('Find by title')).toHaveValue('phys');
+    expect(
+      rendered.calls.find((c) => c.path === 'course.list')?.input,
+    ).toMatchObject({ title: 'phys' });
+
+    await rendered.user.selectOptions(screen.getByLabelText('Show'), 'draft');
+    await waitFor(() =>
+      expect(rendered.router.state.location.search).toEqual({
+        state: 'draft',
+        title: 'phys',
+      }),
+    );
+
+    await rendered.user.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() =>
+      expect(rendered.router.state.location.search).toEqual({
+        state: 'draft',
+      }),
+    );
+    expect(screen.getByLabelText('Find by title')).toHaveValue('');
+  });
+
+  it('says when no course has the title', async () => {
+    await render(
+      { 'course.list': () => ({ items: [], cursor: null }) },
+      '/courses?state=draft&title=zzz',
+    );
+
+    expect(
+      await screen.findByText(
+        'No draft courses have a title containing "zzz".',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says when no course is waiting for review', async () => {

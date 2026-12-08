@@ -33,6 +33,26 @@ const responseHeaders = (template: Template) =>
   );
 
 describe('the student portal page renderer', () => {
+  it('caches per host, since the response names the host it was asked on', () => {
+    const websites = synth(stageConfig('discava-development'))('Websites');
+    const policies = resources(
+      websites,
+      'AWS::CloudFront::CachePolicy',
+      'StudentPortalPageRendererCachePolicy',
+    ) as {
+      CachePolicyConfig: {
+        ParametersInCacheKeyAndForwardedToOrigin: {
+          HeadersConfig: { HeaderBehavior: string; Headers?: string[] };
+        };
+      };
+    }[];
+    expect(policies).toHaveLength(1);
+    expect(
+      policies[0].CachePolicyConfig.ParametersInCacheKeyAndForwardedToOrigin
+        .HeadersConfig,
+    ).toEqual({ HeaderBehavior: 'whitelist', Headers: ['x-discava-host'] });
+  });
+
   it('is open to search engines in production', () => {
     const websites = synth(stageConfig('discava-production'))('Websites');
     expect(rendererEnvironment(websites).ALLOW_SEARCH_ENGINE_INDEXING).toBe(

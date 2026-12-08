@@ -1280,6 +1280,12 @@ describe('viewCourse review', () => {
     ...extra,
   });
 
+  it('shows a draft without review required, so the portal offers Publish', async () => {
+    givenReviewRequired(false);
+
+    expect((await view()).review).toEqual({ state: 'draft', required: false });
+  });
+
   it('shows a draft, with whether review is required', async () => {
     givenReviewRequired(true);
 

@@ -80,6 +80,16 @@ describe('the course review screen', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
+  it('marks a course changed after its submission', async () => {
+    await render({
+      'course.get': () => ({ ...course, changedAfterSubmission: true }),
+    });
+
+    expect(
+      await screen.findByText('Changed after submission'),
+    ).toBeInTheDocument();
+  });
+
   it('approves after a confirmation', async () => {
     const rendered = await render({
       'course.approve': () => ({ ...course, state: 'published' }),
@@ -96,7 +106,7 @@ describe('the course review screen', () => {
     expect(await screen.findByText('Course approved.')).toBeInTheDocument();
     expect(
       rendered.calls.find((c) => c.path === 'course.approve')?.input,
-    ).toEqual({ courseId: ID });
+    ).toEqual({ courseId: ID, reviewedUpTo: course.updatedAt });
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 

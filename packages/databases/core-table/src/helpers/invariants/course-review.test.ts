@@ -185,6 +185,15 @@ describe('course-published-has-approval', () => {
     },
   );
 
+  // FR-024: no invariant reads the stage setting, so switching review on
+  // leaves a course published directly while it was off published.
+  it('accepts a course an instructor published directly while review was off', () => {
+    table.courseReviewEvents = [event('published', 'instructor', T)];
+    for (const rule of NAMES) {
+      expect(violations(table, rule)).toEqual([]);
+    }
+  });
+
   it('reports a published course with no event', () => {
     table.courseReviewEvents = [];
     expect(violations(table, RULE)).toMatchObject([

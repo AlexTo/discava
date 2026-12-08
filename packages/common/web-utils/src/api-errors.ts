@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { httpStatusOf } from './query-retry';
+
 // What to tell people when an API answers with only an error code. Most
 // errors carry a message written for people (e.g. "Restore the lesson before
 // adding content to it"); these are for the ones that don't (#235).
@@ -39,6 +41,23 @@ const isNetworkError = (error: unknown): boolean => {
 
 const DEFAULT_MESSAGE = 'Something went wrong. Try again in a moment.';
 
+// The code for an answer API Gateway gives itself (an expired session,
+// throttling, a Lambda that failed to answer). Its body isn't tRPC's, so the
+// error has no code and a message like "Unable to transform response from
+// server"; only its status tells what happened (#1698).
+const gatewayCodeOf = (error: unknown): string | undefined => {
+  const status = httpStatusOf(error);
+  if (status === undefined) {
+    return undefined;
+  }
+  if (status >= 500) {
+    return 'INTERNAL_SERVER_ERROR';
+  }
+  return { 401: 'UNAUTHORIZED', 403: 'FORBIDDEN', 429: 'TOO_MANY_REQUESTS' }[
+    status
+  ];
+};
+
 // The message to show for a failed API call: the API's own message when it
 // wrote one, otherwise a sentence for its error code. A message that is just
 // the code, or a list of validation issues (JSON), isn't one written for
@@ -48,6 +67,10 @@ export const apiErrorMessage = (
   fallback: string = DEFAULT_MESSAGE,
 ): string => {
   const code = (error as { data?: { code?: unknown } } | null)?.data?.code;
+  const gatewayCode = code === undefined ? gatewayCodeOf(error) : undefined;
+  if (gatewayCode !== undefined) {
+    return MESSAGES[gatewayCode] ?? fallback;
+  }
   if (code === undefined && isNetworkError(error)) {
     return NETWORK_MESSAGE;
   }

@@ -9,6 +9,9 @@ import { PUBLIC_OPERATIONS } from '@discava/core-api';
 import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { AuthorizationType, MockIntegration } from 'aws-cdk-lib/aws-apigateway';
+import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
+import { Distribution } from 'aws-cdk-lib/aws-cloudfront';
+import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { UserPool } from 'aws-cdk-lib/aws-cognito';
 import { describe, expect, it } from 'vitest';
 import type { RestApiIntegration } from '../../core/api/utils.js';
@@ -418,5 +421,112 @@ describe('CoreApi per-IP rate limit', () => {
     )) {
       expect(rule.Action).toEqual({ Count: {} });
     }
+  });
+});
+
+describe('CoreApi gateway responses', () => {
+  it('lets the portal read the 4xx and 5xx API Gateway answers itself', () => {
+    const template = synth();
+    for (const type of ['DEFAULT_4XX', 'DEFAULT_5XX']) {
+      template.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
+        ResponseType: type,
+        ResponseParameters: {
+          'gatewayresponse.header.Access-Control-Allow-Origin':
+            "'https://portal.example.com'",
+          'gatewayresponse.header.Access-Control-Allow-Credentials': "'true'",
+        },
+      });
+    }
+  });
+
+  const build = () => {
+    const stack = new Stack(new App(), 'Stack', {
+      env: { account: '111122223333', region: 'ap-southeast-2' },
+    });
+    const api = new CoreApi(stack, 'CoreApi', {
+      integrations: { $router: mock() } as never,
+      identity: { userPool: new UserPool(stack, 'Pool') },
+      enableWaf: false,
+    });
+    return { stack, api };
+  };
+
+  it('keeps the first origin when restricted again', () => {
+    const { stack, api } = build();
+    api.restrictCorsTo('https://one.example.com');
+    api.restrictCorsTo('https://two.example.com');
+    const template = Template.fromStack(stack);
+    template.resourceCountIs('AWS::ApiGateway::GatewayResponse', 2);
+    template.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
+      ResponseParameters: {
+        'gatewayresponse.header.Access-Control-Allow-Origin':
+          "'https://one.example.com'",
+      },
+    });
+  });
+
+  it("allows the portal's custom domain, not its cloudfront.net one", () => {
+    const { stack, api } = build();
+    const portal = new Distribution(stack, 'Portal', {
+      defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
+      domainNames: ['portal.example.com'],
+      certificate: Certificate.fromCertificateArn(
+        stack,
+        'Cert',
+        'arn:aws:acm:us-east-1:111122223333:certificate/abc',
+      ),
+    });
+    api.restrictCorsTo(portal);
+    Template.fromStack(stack).hasResourceProperties(
+      'AWS::ApiGateway::GatewayResponse',
+      {
+        ResponseType: 'DEFAULT_4XX',
+        ResponseParameters: {
+          'gatewayresponse.header.Access-Control-Allow-Origin':
+            "'https://portal.example.com'",
+        },
+      },
+    );
+  });
+
+  it('takes the portal origin from a wrapper holding the distribution', () => {
+    const { stack, api } = build();
+    const cloudFrontDistribution = new Distribution(stack, 'Portal', {
+      defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
+      domainNames: ['portal.example.com'],
+      certificate: Certificate.fromCertificateArn(
+        stack,
+        'Cert',
+        'arn:aws:acm:us-east-1:111122223333:certificate/abc',
+      ),
+    });
+    api.restrictCorsTo({ cloudFrontDistribution });
+    Template.fromStack(stack).hasResourceProperties(
+      'AWS::ApiGateway::GatewayResponse',
+      {
+        ResponseParameters: {
+          'gatewayresponse.header.Access-Control-Allow-Origin':
+            "'https://portal.example.com'",
+        },
+      },
+    );
+  });
+
+  it('falls back to the default cloudfront.net domain without an alias', () => {
+    const { stack, api } = build();
+    api.restrictCorsTo(
+      new Distribution(stack, 'Portal', {
+        defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
+      }),
+    );
+    const responses = Template.fromStack(stack).findResources(
+      'AWS::ApiGateway::GatewayResponse',
+    );
+    expect(JSON.stringify(Object.values(responses))).toContain('DomainName');
+  });
+
+  it('adds no gateway responses when no origin is given', () => {
+    const { api } = build();
+    expect(() => api.restrictCorsTo()).not.toThrow();
   });
 });
