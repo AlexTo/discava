@@ -574,10 +574,11 @@ export function RemoveLessonVideoButton({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
             variant={archive ? 'default' : 'destructive'}
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel={archive ? 'Archiving…' : 'Removing…'}
             onClick={async () => {
               try {
                 await removeContentItem({
@@ -596,14 +597,8 @@ export function RemoveLessonVideoButton({
               });
             }}
           >
-            {archive
-              ? isPending
-                ? 'Archiving…'
-                : 'Archive video'
-              : isPending
-                ? 'Removing…'
-                : 'Remove video'}
-          </Button>
+            {archive ? 'Archive video' : 'Remove video'}
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
