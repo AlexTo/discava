@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -263,11 +264,12 @@ function ArchivedRow({
           </p>
         </div>
         {!readOnly && (
-          <Button
+          <PendingButton
             type="button"
             variant="outline"
             size="sm"
-            disabled={restore.isPending}
+            pending={restore.isPending}
+            pendingLabel="Restoring…"
             aria-label={`Restore ${entry.noun} ${entry.title}`}
             onClick={() => {
               remove.reset();
@@ -276,8 +278,8 @@ function ArchivedRow({
               });
             }}
           >
-            <RotateCcw /> {restore.isPending ? 'Restoring…' : 'Restore'}
-          </Button>
+            <RotateCcw /> Restore
+          </PendingButton>
         )}
         <DeletePermanentlyDialog
           entry={entry}
@@ -381,10 +383,11 @@ function DeletePermanentlyDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
             variant="destructive"
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel="Deleting…"
             onClick={async () => {
               try {
                 await onConfirm();
@@ -395,8 +398,8 @@ function DeletePermanentlyDialog({
               setOpen(false);
             }}
           >
-            {isPending ? 'Deleting…' : 'Delete permanently'}
-          </Button>
+            Delete permanently
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -83,10 +84,11 @@ export function DeleteAnnouncementDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
             variant="destructive"
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel="Deleting…"
             onClick={async () => {
               try {
                 await deleteAnnouncement({ courseId, announcementId });
@@ -105,8 +107,8 @@ export function DeleteAnnouncementDialog({
               );
             }}
           >
-            {isPending ? 'Deleting…' : 'Delete announcement'}
-          </Button>
+            Delete announcement
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

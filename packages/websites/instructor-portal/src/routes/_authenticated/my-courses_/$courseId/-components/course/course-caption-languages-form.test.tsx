@@ -80,6 +80,24 @@ describe('CourseCaptionLanguagesForm', () => {
     expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 
+  it('keeps focus on Save, enabled but inert, after saving', async () => {
+    const { calls, user } = renderForm();
+
+    await user.click(await box('German (Deutsch)'));
+    save().focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(save()).toHaveFocus();
+    expect(save()).not.toBeDisabled();
+    expect(save()).toHaveAttribute('aria-disabled', 'true');
+
+    await user.keyboard('{Enter}');
+    expect(
+      calls.filter((c) => c.path === 'course.updateCaptionLanguages'),
+    ).toHaveLength(1);
+  });
+
   it('disables the unticked boxes at the limit', async () => {
     renderForm({ languages: ['es-ES', 'fr-FR', 'de-DE'] });
 

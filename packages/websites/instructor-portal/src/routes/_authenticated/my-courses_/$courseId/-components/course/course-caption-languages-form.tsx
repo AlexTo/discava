@@ -106,6 +106,7 @@ export function CourseCaptionLanguagesForm({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (draft === null) return;
         void handleSave();
       }}
     >
@@ -164,7 +165,10 @@ export function CourseCaptionLanguagesForm({
             type="submit"
             pending={save.isPending}
             pendingLabel="Saving…"
-            disabled={draft === null}
+            aria-disabled={draft === null || undefined}
+            className={
+              draft === null ? 'cursor-not-allowed opacity-50' : undefined
+            }
           >
             Save
           </PendingButton>
