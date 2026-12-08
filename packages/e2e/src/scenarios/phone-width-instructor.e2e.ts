@@ -258,6 +258,7 @@ test('the course editor fits a phone', async ({ page }) => {
     for (const link of await addIt.all()) {
       await expectTargetAtLeast24(link);
     }
+    await screenshot(page, 'landing page checklist Add it links');
   });
 
   await test.step('the editor does not scroll sideways at 200% text zoom on a desktop', async () => {
