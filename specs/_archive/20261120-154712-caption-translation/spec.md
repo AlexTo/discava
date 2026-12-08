@@ -10,7 +10,7 @@
 
 **Parent issue**: #593
 
-**Design page**: [`design/video-player`](../../docs/src/content/docs/en/design/video-player.mdx) (gains a "Translated captions" section)
+**Design page**: [`design/video-player`](../../../docs/src/content/docs/en/design/video-player.mdx) (gains a "Translated captions" section)
 
 ## Clarifications
 

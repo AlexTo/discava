@@ -2,7 +2,7 @@
 
 **Branch**: `20261120-154712-caption-translation` | **Date**: 2026-11-20 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261120-154712-caption-translation/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261120-154712-caption-translation/spec.md`
 
 ## Summary
 
@@ -86,7 +86,7 @@ No other existing assertion is loosened. `applyCaptionChange`'s existing cases m
 ### Documentation (this feature)
 
 ```text
-specs/20261120-154712-caption-translation/
+specs/_archive/20261120-154712-caption-translation/
 ├── plan.md              # This file
 ├── research.md          # Phase 0: decisions R-1 to R-14, with what is verified
 ├── data-model.md        # Phase 1: attributes, track rules, planner, invariants
