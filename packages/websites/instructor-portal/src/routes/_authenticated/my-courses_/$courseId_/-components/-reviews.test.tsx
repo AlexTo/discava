@@ -227,7 +227,7 @@ describe('ReviewsScreen', () => {
       }),
     );
     const save = screen.getByRole('button', { name: 'Save response' });
-    expect(save).toBeDisabled();
+    expect(save).not.toBeDisabled();
     await user.type(screen.getByLabelText('Response'), '  Thanks!  ');
     expect(screen.getByText('11/1000')).toBeInTheDocument();
     await user.click(save);

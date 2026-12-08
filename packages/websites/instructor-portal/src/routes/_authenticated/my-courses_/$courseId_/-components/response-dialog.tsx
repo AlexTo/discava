@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Dialog,
@@ -19,7 +20,7 @@ import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../api';
 
 export const RESPONSE_MAX = 1000;
@@ -47,10 +48,18 @@ export function ResponseDialog({
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
   const respond = useMutation(trpc.review.respond.mutationOptions());
+  const [emptyError, setEmptyError] = useState(false);
+  const textarea = useRef<HTMLTextAreaElement>(null);
   const textId = `response-${reviewerId}`;
+  const errorId = `${textId}-error`;
 
   const save = async () => {
     if (respond.isPending) {
+      return;
+    }
+    if (text.trim() === '') {
+      setEmptyError(true);
+      textarea.current?.focus();
       return;
     }
     try {
@@ -67,6 +76,7 @@ export function ResponseDialog({
   const close = () => {
     setOpen(false);
     setText(existing ?? '');
+    setEmptyError(false);
     respond.reset();
   };
   const { contentProps, requestClose, confirmation } = useDiscardGuard({
@@ -120,24 +130,37 @@ export function ResponseDialog({
             </div>
             <Textarea
               id={textId}
-              aria-describedby={`${textId}-count`}
+              ref={textarea}
+              aria-invalid={emptyError || undefined}
+              aria-describedby={
+                emptyError ? `${errorId} ${textId}-count` : `${textId}-count`
+              }
               value={text}
               maxLength={RESPONSE_MAX}
               rows={5}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => {
+                setText(event.target.value);
+                setEmptyError(false);
+              }}
             />
+            {emptyError ? (
+              <p id={errorId} className="text-sm text-destructive">
+                Write a response
+              </p>
+            ) : null}
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>
               Cancel
             </Button>
-            <Button
+            <PendingButton
               type="submit"
-              disabled={text.trim() === '' || respond.isPending}
+              pending={respond.isPending}
+              pendingLabel="Saving…"
             >
-              {respond.isPending ? 'Saving…' : 'Save response'}
-            </Button>
+              Save response
+            </PendingButton>
           </DialogFooter>
         </form>
         {confirmation}

@@ -5,7 +5,7 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
-import { Button } from '@discava/common-shadcn/components/ui/button';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useInstructorApi } from '../../../../api';
@@ -108,15 +108,16 @@ export function CourseLines({
         </ErrorAlert>
       ) : null}
       {query.hasNextPage && !query.isFetchNextPageError ? (
-        <Button
+        <PendingButton
           type="button"
           variant="outline"
           size="sm"
-          disabled={query.isFetchingNextPage}
+          pending={query.isFetchingNextPage}
+          pendingLabel="Loading…"
           onClick={() => query.fetchNextPage()}
         >
-          {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
-        </Button>
+          Load more
+        </PendingButton>
       ) : null}
     </div>
   );
