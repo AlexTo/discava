@@ -529,4 +529,22 @@ test('an administrator takes a course down and restores it', async ({
     await screenshot(admin, 'restored course stays archived');
     await searchGone(student);
   });
+
+  await test.step('an archived course that was never published offers no take down', async () => {
+    const draft = await createDraftCourseViaApi(
+      instructorApi,
+      uniqueName('E2E never published'),
+    );
+    await instructorApi.instructor.course.archive.mutate({
+      courseId: draft.courseId,
+    });
+    await admin.goto(`${PORTALS.admin}/courses/${draft.courseId}`);
+    await expect(
+      admin.getByText('Archived', { exact: true }).first(),
+    ).toBeVisible();
+    await expect(admin.getByRole('button', { name: 'Take down' })).toHaveCount(
+      0,
+    );
+    await screenshot(admin, 'archived course never published has no take down');
+  });
 });
