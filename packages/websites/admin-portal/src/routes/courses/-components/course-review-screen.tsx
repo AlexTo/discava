@@ -380,6 +380,12 @@ export function CourseReviewScreen() {
                     </Button>
                   </div>
                 )}
+                {course.state === 'archived' && !course.wasPublished && (
+                  <p className="text-sm text-muted-foreground">
+                    This course was never published, so there's nothing to take
+                    down.
+                  </p>
+                )}
                 {course.state === 'draft' && (
                   <p className="text-sm text-muted-foreground">
                     This course isn't waiting for review.

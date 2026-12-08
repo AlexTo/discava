@@ -444,7 +444,11 @@ describe('the course review screen', () => {
           wasPublished: false,
         }),
       });
-      await screen.findByRole('heading', { level: 1, name: 'Physics' });
+      expect(
+        await screen.findByText(
+          "This course was never published, so there's nothing to take down.",
+        ),
+      ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Take down' })).toBeNull();
     });
 

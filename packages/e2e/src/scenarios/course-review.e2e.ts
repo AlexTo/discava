@@ -545,6 +545,11 @@ test('an administrator takes a course down and restores it', async ({
     await expect(admin.getByRole('button', { name: 'Take down' })).toHaveCount(
       0,
     );
+    await expect(
+      admin.getByText(
+        "This course was never published, so there's nothing to take down.",
+      ),
+    ).toBeVisible();
     await screenshot(admin, 'archived course never published has no take down');
   });
 });
