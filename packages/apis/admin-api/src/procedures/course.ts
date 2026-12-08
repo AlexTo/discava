@@ -167,6 +167,7 @@ const readPage = async (
   const needle = title?.toLowerCase();
   const matches = (course: NonNullable<StoredCourse>) =>
     needle === undefined || course.title.toLowerCase().includes(needle);
+  // Narrowed by the queue branch below, which never reads the status index.
   const status = state === 'taken_down' ? 'archived' : state;
   // `limit` counts items before the filters, so a page can come back short or
   // empty with a cursor. Read on until `limit` are kept or the index ends; the
@@ -191,7 +192,7 @@ const readPage = async (
     } else {
       const page = await withCursor(cursor, () =>
         coreTable.entities.course.query
-          .byStatus({ status })
+          .byStatus({ status: status as Exclude<typeof status, 'in_review'> })
           .where(
             ({ submittedForReviewAt, takedown }, { exists, notExists }) => {
               const notWaiting = notExists(submittedForReviewAt);
