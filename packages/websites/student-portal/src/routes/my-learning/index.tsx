@@ -183,9 +183,14 @@ function MyLearning() {
   const completedQuery = useEnrolmentsQuery('completed', tab === 'completed');
   // Counts are exact before every card is loaded: the latest page of
   // either tab has both.
+  // The Completed query keeps its cached pages while disabled, so take the
+  // counts from whichever query was updated last.
   const latest = (query: EnrolmentsQuery) =>
     query.data?.pages[query.data.pages.length - 1]?.counts;
-  const counts = latest(completedQuery) ?? latest(activeQuery);
+  const counts =
+    completedQuery.dataUpdatedAt > activeQuery.dataUpdatedAt
+      ? latest(completedQuery)
+      : latest(activeQuery);
   // A failed read just means no Certificate controls: the rest of the page
   // doesn't depend on it.
   const certificatesQuery = useQuery(
