@@ -5,6 +5,7 @@
 
 import { readFile } from 'node:fs/promises';
 import {
+  type ApiUser,
   apiUser,
   connectLocalPayments,
   connectLocalStripe,
@@ -423,7 +424,7 @@ test('the instructor pages fit a phone with long content', async ({
   // An item added to a published course starts hidden.
   await instructor.instructor.contentItem.publish.mutate(longQuiz);
 
-  const students = [];
+  const students: ApiUser[] = [];
   for (const [index, name] of [
     'Ann',
     'Ben',
@@ -598,6 +599,7 @@ test('the instructor pages fit a phone with long content', async ({
       page.getByRole('button', { name: /^(Edit|Delete) response/ }),
     );
     await expectNoSidewaysScroll(page);
+    await screenshot(page, 'reviews with a response at phone width');
   });
 
   await test.step('the submissions list and a submission', async () => {
