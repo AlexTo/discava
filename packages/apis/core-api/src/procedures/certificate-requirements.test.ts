@@ -177,7 +177,13 @@ describe('certificate.requirements', () => {
     ];
     db.summaries = [
       { contentItemId: 'q1', attemptsUsed: 1, bestScore: 50 },
-      { contentItemId: 'q2', attemptsUsed: 1, bestScore: 90, passedAt: 'x' },
+      {
+        contentItemId: 'q2',
+        attemptsUsed: 1,
+        bestScore: 90,
+        passedAt: 'x',
+        passedMarkPercent: 70,
+      },
       { contentItemId: 'q3', attemptsUsed: 2, bestScore: 10 },
     ];
     const { requirements } = await call();
@@ -280,7 +286,13 @@ describe('certificate.requirements', () => {
     db.enrolment.status = 'completed';
     db.completions.push({ contentItemId: 'q1' });
     db.summaries = [
-      { contentItemId: 'q1', attemptsUsed: 1, bestScore: 80, passedAt: 'x' },
+      {
+        contentItemId: 'q1',
+        attemptsUsed: 1,
+        bestScore: 80,
+        passedAt: 'x',
+        passedMarkPercent: 70,
+      },
     ];
     const result = await call();
     expect(result.allMet).toBe(true);

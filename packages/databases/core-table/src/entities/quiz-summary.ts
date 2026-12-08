@@ -59,6 +59,12 @@ export const createQuizSummaryEntity = async () =>
         passedAt: {
           type: 'string',
         },
+        // The pass mark the first passing attempt was graded against, set
+        // with `passedAt`. A pass at a mark of 0 is a practice attempt: it
+        // doesn't count if the quiz is later given a pass mark above 0.
+        passedMarkPercent: {
+          type: 'number',
+        },
         createdAt: {
           type: 'string',
           required: true,

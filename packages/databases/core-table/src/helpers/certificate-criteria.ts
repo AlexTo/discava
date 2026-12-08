@@ -67,7 +67,11 @@ export interface CertificateEvaluation {
 
 type QuizSummary = Pick<
   Item<typeof createQuizSummaryEntity>,
-  'contentItemId' | 'attemptsUsed' | 'bestScore' | 'passedAt'
+  | 'contentItemId'
+  | 'attemptsUsed'
+  | 'bestScore'
+  | 'passedAt'
+  | 'passedMarkPercent'
 >;
 
 type Submission = Pick<
@@ -152,19 +156,25 @@ export const evaluateCertificateCriteria = ({
   const quizzes = assessedQuizzes.map((item) => {
     const settings = item.settings as QuizSettings;
     const summary = summaries.get(item.contentItemId);
-    const passMark = settings.passMarkPercent ?? 0;
-    // `passedAt` is permanent, so a quiz whose pass mark was raised past the
-    // student's best score no longer counts: the certificate records both, and
-    // the score must reach the mark it lists.
-    const state: QuizRequirementState =
-      summary?.passedAt && summary.bestScore >= passMark
-        ? 'passed'
-        : !summary
-          ? 'not-attempted'
-          : settings.attemptsAllowed != null &&
-              summary.attemptsUsed >= settings.attemptsAllowed
-            ? 'no-attempts-left'
-            : 'not-passed';
+    // A pass stands when the pass mark is raised later, but only one earned
+    // at a mark above 0: an attempt at a practice quiz (mark 0) always
+    // "passes". The certificate lists the mark the student passed against,
+    // which is at most their best score.
+    const currentMark = settings.passMarkPercent as number;
+    // Only set together with `passedAt`.
+    const passedMark = summary?.passedMarkPercent ?? 0;
+    const hasPassed = passedMark > 0;
+    const passMark = hasPassed
+      ? Math.min(currentMark, passedMark)
+      : currentMark;
+    const state: QuizRequirementState = hasPassed
+      ? 'passed'
+      : !summary
+        ? 'not-attempted'
+        : settings.attemptsAllowed != null &&
+            summary.attemptsUsed >= settings.attemptsAllowed
+          ? 'no-attempts-left'
+          : 'not-passed';
     return { item, summary, state, passMark };
   });
 

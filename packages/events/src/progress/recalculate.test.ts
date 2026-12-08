@@ -597,6 +597,7 @@ describe('recalculateStudent', () => {
             attemptsUsed: 2,
             bestScore: 85,
             passedAt: '2024-01-31T00:00:00.000Z',
+            passedMarkPercent: 70,
           },
         ];
 

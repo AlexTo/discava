@@ -381,6 +381,20 @@ describe('studentsToRecalculate for certificate criteria', () => {
         ),
       ),
     ).toEqual({ 'course-1': ['s1'] });
+    // A pass at a real mark after a practice pass, with the same best score.
+    expect(
+      asLists(
+        await studentsToRecalculate(
+          [
+            summary(
+              { bestScore: 90, passedMarkPercent: 0, ...passed },
+              { bestScore: 90, passedMarkPercent: 50, ...passed },
+            ),
+          ],
+          enrolled,
+        ),
+      ),
+    ).toEqual({ 'course-1': ['s1'] });
     // A failing attempt, and a second pass that doesn't raise the best score.
     expect(
       asLists(
