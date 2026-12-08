@@ -94,7 +94,7 @@ export function CourseDetailsForm({
         </ErrorAlert>
       )}
       <div className="space-y-2">
-        <Label htmlFor="course-title">Title</Label>
+        <Label htmlFor="course-title">Course title</Label>
         <Input
           id="course-title"
           value={title}
@@ -118,7 +118,7 @@ export function CourseDetailsForm({
         )}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="course-description">Summary</Label>
+        <Label htmlFor="course-description">Course summary</Label>
         <Textarea
           id="course-description"
           rows={4}

@@ -37,8 +37,8 @@ describe('CourseDetailsForm', () => {
   it('shows the saved title and summary, clean', () => {
     renderForm();
 
-    expect(screen.getByLabelText('Title')).toHaveValue('Intro to Maths');
-    expect(screen.getByLabelText('Summary')).toHaveValue('Numbers');
+    expect(screen.getByLabelText('Course title')).toHaveValue('Intro to Maths');
+    expect(screen.getByLabelText('Course summary')).toHaveValue('Numbers');
     expect(reported.dirty).toBe(false);
   });
 
@@ -46,11 +46,14 @@ describe('CourseDetailsForm', () => {
     const update = vi.fn(() => ({}));
     const { user } = renderForm({}, update);
 
-    await user.clear(screen.getByLabelText('Title'));
-    await user.type(screen.getByLabelText('Title'), '  Intro to Algebra ');
+    await user.clear(screen.getByLabelText('Course title'));
+    await user.type(
+      screen.getByLabelText('Course title'),
+      '  Intro to Algebra ',
+    );
     expect(reported.dirty).toBe(true);
-    await user.clear(screen.getByLabelText('Summary'));
-    await user.type(screen.getByLabelText('Summary'), 'Letters');
+    await user.clear(screen.getByLabelText('Course summary'));
+    await user.type(screen.getByLabelText('Course summary'), 'Letters');
     await user.click(save());
 
     expect(await screen.findByText('Saved')).toBeInTheDocument();
@@ -59,14 +62,16 @@ describe('CourseDetailsForm', () => {
       title: 'Intro to Algebra',
       description: 'Letters',
     });
-    expect(screen.getByLabelText('Title')).toHaveValue('Intro to Algebra');
+    expect(screen.getByLabelText('Course title')).toHaveValue(
+      'Intro to Algebra',
+    );
   });
 
   it('sends a blank summary so it is removed', async () => {
     const update = vi.fn(() => ({}));
     const { user } = renderForm({}, update);
 
-    await user.clear(screen.getByLabelText('Summary'));
+    await user.clear(screen.getByLabelText('Course summary'));
     await user.click(save());
 
     expect(await screen.findByText('Saved')).toBeInTheDocument();
@@ -81,8 +86,8 @@ describe('CourseDetailsForm', () => {
     const update = vi.fn(() => ({}));
     const { user } = renderForm({}, update);
 
-    await user.clear(screen.getByLabelText('Title'));
-    await user.type(screen.getByLabelText('Title'), '   ');
+    await user.clear(screen.getByLabelText('Course title'));
+    await user.type(screen.getByLabelText('Course title'), '   ');
     await user.click(save());
 
     expect(await screen.findByText('Enter a title')).toBeInTheDocument();
@@ -94,7 +99,7 @@ describe('CourseDetailsForm', () => {
       throw new ApiError('BAD_REQUEST', 'Too long');
     });
 
-    await user.type(screen.getByLabelText('Title'), '!');
+    await user.type(screen.getByLabelText('Course title'), '!');
     await user.click(save());
 
     expect(
@@ -106,7 +111,7 @@ describe('CourseDetailsForm', () => {
   it('is read-only on an archived course', () => {
     renderForm({ readOnly: true });
 
-    expect(screen.getByLabelText('Title')).toBeDisabled();
+    expect(screen.getByLabelText('Course title')).toBeDisabled();
     expect(
       screen.queryByRole('button', { name: 'Save course details' }),
     ).not.toBeInTheDocument();
