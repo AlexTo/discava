@@ -587,8 +587,16 @@ test('the instructor pages fit a phone with long content', async ({
   });
 
   await test.step('reviews', async () => {
+    await instructor.instructor.review.respond.mutate({
+      courseId,
+      reviewerId: students[0].sub,
+      text: 'Thanks for the feedback.',
+    });
     await page.goto(`${PORTALS.instructor}/my-courses/${courseId}/reviews`);
     await expect(page.getByRole('list').last()).toBeVisible();
+    await expectOnScreen(
+      page.getByRole('button', { name: /^(Edit|Delete) response/ }),
+    );
     await expectNoSidewaysScroll(page);
   });
 
