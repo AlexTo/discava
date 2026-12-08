@@ -43,7 +43,10 @@ import {
   RestApiIntegration,
 } from '../../core/api/utils.js';
 import { suppressRules } from '../../core/checkov.js';
-import { findCloudFrontDomainNames } from '../../core/cloudfront.js';
+import {
+  findCloudFrontDomainNames,
+  findCloudFrontPrimaryDomainName,
+} from '../../core/cloudfront.js';
 
 type Operations = Procedures<AppRouter>;
 
@@ -582,7 +585,18 @@ export class CoreApi<
 
     this.allowedOrigins = allowedOrigins;
     // The first origin is the API's own portal; see allowGatewayResponsesFrom.
-    this.allowGatewayResponsesFrom(allowedOrigins[0]);
+    // A distribution's primary domain is the one users load it from, not
+    // its default cloudfront.net domain.
+    const [first] = origins;
+    this.allowGatewayResponsesFrom(
+      first === undefined || typeof first === 'string'
+        ? first
+        : `https://${findCloudFrontPrimaryDomainName(
+            'cloudFrontDistribution' in first
+              ? first.cloudFrontDistribution
+              : first,
+          )}`,
+    );
 
     [
       ...Object.values(this.integrations),

@@ -9,6 +9,9 @@ import { PUBLIC_OPERATIONS } from '@discava/core-api';
 import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { AuthorizationType, MockIntegration } from 'aws-cdk-lib/aws-apigateway';
+import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
+import { Distribution } from 'aws-cdk-lib/aws-cloudfront';
+import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { UserPool } from 'aws-cdk-lib/aws-cognito';
 import { describe, expect, it } from 'vitest';
 import type { RestApiIntegration } from '../../core/api/utils.js';
@@ -460,5 +463,29 @@ describe('CoreApi gateway responses', () => {
           "'https://one.example.com'",
       },
     });
+  });
+
+  it("allows the portal's custom domain, not its cloudfront.net one", () => {
+    const { stack, api } = build();
+    const portal = new Distribution(stack, 'Portal', {
+      defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
+      domainNames: ['portal.example.com'],
+      certificate: Certificate.fromCertificateArn(
+        stack,
+        'Cert',
+        'arn:aws:acm:us-east-1:111122223333:certificate/abc',
+      ),
+    });
+    api.restrictCorsTo(portal);
+    Template.fromStack(stack).hasResourceProperties(
+      'AWS::ApiGateway::GatewayResponse',
+      {
+        ResponseType: 'DEFAULT_4XX',
+        ResponseParameters: {
+          'gatewayresponse.header.Access-Control-Allow-Origin':
+            "'https://portal.example.com'",
+        },
+      },
+    );
   });
 });
