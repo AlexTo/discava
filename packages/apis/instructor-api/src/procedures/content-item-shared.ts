@@ -7,6 +7,7 @@ import {
   cancellationReasons,
   failedAt,
   isConditionalCheckFailed,
+  refreshInstructorCourseUpdatedAt,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import { writeUnderActiveAncestors } from '../helpers/ancestor-writes.js';
@@ -96,6 +97,7 @@ export const deleteContentItem = courseInstructorProcedure(
             'The content item changed while it was being deleted; nothing was deleted. Retry the delete',
         });
       }
+      await refreshInstructorCourseUpdatedAt(coreTable, courseId);
       await cleanUpDeletedContentItem(ctx.logger, existing);
       return asContentItemOutput<IDeleteContentItemOutput>(existing);
     }

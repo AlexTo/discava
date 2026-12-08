@@ -46,7 +46,10 @@ export const AdminCourseSummarySchema = z.object({
   currency: z.string().optional(),
   // in_review only.
   submittedAt: z.string().optional(),
+  // The latest change to the course or its curriculum.
   updatedAt: z.string(),
+  // in_review only: the course or its curriculum changed after submission.
+  changedAfterSubmission: z.boolean().optional(),
 });
 
 export const ListAdminCoursesInputSchema = z.object({

@@ -85,6 +85,32 @@ describe('the Courses screen', () => {
     );
   });
 
+  it('marks a waiting course changed after its submission', async () => {
+    await render({
+      'course.list': () => ({
+        items: [
+          { ...physics, changedAfterSubmission: true },
+          {
+            ...physics,
+            courseId: '5f2b8c1e-5a47-4d0e-9b61-0c2d7e9a1f36',
+            title: 'Chemistry',
+            changedAfterSubmission: false,
+          },
+        ],
+        cursor: null,
+      }),
+    });
+
+    const marked = (
+      await screen.findByRole('link', { name: 'Physics' })
+    ).closest('tr') as HTMLElement;
+    expect(within(marked).getByText('Changed after submission')).toBeVisible();
+    const plain = screen
+      .getByRole('link', { name: 'Chemistry' })
+      .closest('tr') as HTMLElement;
+    expect(within(plain).queryByText('Changed after submission')).toBeNull();
+  });
+
   it('shows each state the picker offers, and keeps it in the address', async () => {
     const rendered = await render({
       'course.list': () => ({ items: [maths], cursor: null }),

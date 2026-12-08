@@ -293,7 +293,14 @@ export function CourseReviewScreen() {
                 </>
               )}
               <dt className="text-muted-foreground">Last change</dt>
-              <dd>{date(course.updatedAt)}</dd>
+              <dd>
+                {date(course.updatedAt)}
+                {course.changedAfterSubmission && (
+                  <Badge variant="outline" className="ml-1">
+                    Changed after submission
+                  </Badge>
+                )}
+              </dd>
             </dl>
             {course.takedown && (
               <p className="break-words text-sm">

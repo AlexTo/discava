@@ -9,6 +9,7 @@ import {
   apiUser,
   createDraftCourseViaApi,
   createPublishedCourseViaApi,
+  textBody,
 } from '../helpers/api.js';
 import { apiUserFor } from '../helpers/assignment.js';
 import {
@@ -218,7 +219,10 @@ test('an administrator requests changes, the instructor resubmits, and another c
   const ivy = newUser('Ivy', ['instructor']);
   const hana = newUser('Hana', ['admin']);
   const instructorApi = await apiUserFor(ivy);
-  const { courseId } = await createDraftCourseViaApi(instructorApi, title);
+  const { courseId, moduleId, lessonId } = await createDraftCourseViaApi(
+    instructorApi,
+    title,
+  );
   const other = await createDraftCourseViaApi(instructorApi, withdrawnTitle);
   await instructorApi.instructor.course.submitForReview.mutate({
     courseId: other.courseId,
@@ -233,9 +237,28 @@ test('an administrator requests changes, the instructor resubmits, and another c
     await submitCourseForReview(instructor);
   });
 
-  await test.step('the administrator requests changes', async () => {
-    await admin.goto(`${PORTALS.admin}/courses/${courseId}`);
+  await test.step('the administrator sees a content edit made after submission', async () => {
+    await instructorApi.instructor.contentItem.createText.mutate({
+      courseId,
+      moduleId,
+      lessonId,
+      title: 'Added after submission',
+      body: textBody('Added after submission'),
+    });
+    await admin.goto(`${PORTALS.admin}/courses`);
     await signIn(admin, hana);
+    const row = admin.getByRole('row').filter({ hasText: title });
+    await expect(row.getByText('Changed after submission')).toBeVisible();
+    await screenshot(
+      admin,
+      'review queue marking a course changed after submission',
+    );
+    await admin.goto(`${PORTALS.admin}/courses/${courseId}`);
+    await expect(admin.getByText('Changed after submission')).toBeVisible();
+    await screenshot(admin, 'review screen marking a change after submission');
+  });
+
+  await test.step('the administrator requests changes', async () => {
     await admin.getByRole('button', { name: 'Request changes' }).click();
     const dialog = admin.getByRole('dialog', { name: 'Request changes' });
     await dialog.getByRole('button', { name: 'Send feedback' }).click();
