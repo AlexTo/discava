@@ -309,6 +309,33 @@ describe('ByLessonView', () => {
     ).toEqual({ ...lessonRef, threadId: 'q1', postId: 'r1' });
   });
 
+  it('starts one action at a time across replies, and labels only the pressed one', async () => {
+    const rendered = render({
+      thread: {
+        question: question(),
+        replies: [post(), post({ postId: 'r2', body: 'Another reply' })],
+      },
+      core: { 'discussion.accept': () => new Promise(() => {}) },
+    });
+    await openThread(rendered);
+
+    const [first, second] = screen.getAllByRole('button', {
+      name: 'Mark as answer',
+    });
+    await rendered.user.click(first);
+    await rendered.user.click(second);
+
+    expect(
+      rendered.coreCalls.filter((c) => c.path === 'discussion.accept'),
+    ).toHaveLength(1);
+    expect(screen.getAllByText('Marking…')).toHaveLength(1);
+    const hides = screen.getAllByRole('button', { name: 'Hide' });
+    await rendered.user.click(hides[1]);
+    expect(rendered.coreCalls.some((c) => c.path === 'discussion.hide')).toBe(
+      false,
+    );
+  });
+
   it('hides a post, and unhides a hidden one showing its text with a Hidden label', async () => {
     const rendered = render({
       thread: {

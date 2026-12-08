@@ -209,9 +209,9 @@ export function ThreadDialog({
                   (accept.variables?.postId ?? post.postId) === post.postId
                 }
                 pendingLabel="Marking…"
-                aria-disabled={moderation.busy || undefined}
+                aria-disabled={busy || undefined}
                 onClick={() => {
-                  if (moderation.busy) {
+                  if (busy) {
                     return;
                   }
                   accept.mutate({
@@ -233,22 +233,9 @@ export function ThreadDialog({
                 post.postId,
               )}
               pendingLabel={hidden ? 'Unhiding…' : 'Hiding…'}
-              aria-disabled={
-                moderation.remove.isPending ||
-                accept.isPending ||
-                (hidden
-                  ? moderation.hide.isPending
-                  : moderation.unhide.isPending) ||
-                undefined
-              }
+              aria-disabled={busy || undefined}
               onClick={() => {
-                if (
-                  moderation.remove.isPending ||
-                  accept.isPending ||
-                  (hidden
-                    ? moderation.hide.isPending
-                    : moderation.unhide.isPending)
-                ) {
+                if (busy) {
                   return;
                 }
                 if (hidden) {
