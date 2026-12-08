@@ -495,6 +495,75 @@ describe('course outline', () => {
   });
 });
 
+describe('course review notification', () => {
+  const sesActions = (template: ReturnType<ReturnType<typeof synth>>) =>
+    Object.values(
+      template.findResources('AWS::IAM::Policy', {
+        Properties: {
+          Roles: [
+            {
+              Ref: Match.stringLikeRegexp(
+                '^CourseReviewNotificationServiceRole',
+              ),
+            },
+          ],
+        },
+      }),
+    )
+      .flatMap(
+        (policy) =>
+          (
+            policy as {
+              Properties: {
+                PolicyDocument: { Statement: { Action: string | string[] }[] };
+              };
+            }
+          ).Properties.PolicyDocument.Statement,
+      )
+      .flatMap(({ Action }) => [Action].flat())
+      .filter((action) => action.startsWith('ses:'));
+
+  const configured = synth({
+    notifications: {
+      fromAddress: 'no-reply@example.com',
+      sesIdentity: 'example.com',
+    },
+    courseReview: { notifyEmails: ['a@example.com', 'b@example.com'] },
+  })('StreamRouter');
+
+  it('has a queue and a failure queue for the feature', () => {
+    const ids = Object.keys(configured.findResources('AWS::SQS::Queue'));
+    expect(ids.some((id) => id.includes('CourseReviewNotificationQueue'))).toBe(
+      true,
+    );
+    expect(
+      ids.some((id) => id.includes('CourseReviewNotificationFailures')),
+    ).toBe(true);
+  });
+
+  it('is given the configured addresses and sender, and may send mail', () => {
+    configured.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: {
+        Variables: Match.objectLike({
+          COURSE_REVIEW_NOTIFY_EMAILS: 'a@example.com,b@example.com',
+          NOTIFICATIONS_FROM_ADDRESS: 'no-reply@example.com',
+        }),
+      },
+    });
+    expect(sesActions(configured)).toContain('ses:SendEmail');
+  });
+
+  it('gets no SES access when no addresses are configured', () => {
+    const template = synth({
+      notifications: {
+        fromAddress: 'no-reply@example.com',
+        sesIdentity: 'example.com',
+      },
+    })('StreamRouter');
+    expect(sesActions(template)).toEqual([]);
+  });
+});
+
 describe('deploy-time settings per function', () => {
   const template = synth({})('StreamRouter');
   // Function logical-ID prefix to the settings its code reads.
@@ -520,6 +589,7 @@ describe('deploy-time settings per function', () => {
     ],
     AnalyticsUpdate: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
     CourseOutline: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
+    CourseReviewNotification: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
     NotificationDelivery: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
     EarningsRecording: ['DISCAVA_DYNAMODB_CORE_TABLE_TABLE_NAME'],
     BrandPublishing: [

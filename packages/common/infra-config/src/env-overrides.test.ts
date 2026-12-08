@@ -41,6 +41,7 @@ const ENV_KEYS = [
   'DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_ENABLED',
   'DISCAVA_TEST_STAGE_CAPTION_TRANSLATION_MAX_LANGUAGES_PER_COURSE',
   'DISCAVA_TEST_STAGE_COURSE_REVIEW_REQUIRED',
+  'DISCAVA_TEST_STAGE_COURSE_REVIEW_NOTIFY_EMAILS',
 ];
 
 afterEach(() => {
@@ -55,6 +56,19 @@ describe('applyEnvOverrides', () => {
       applyEnvOverrides(STAGE, { courseReview: { required: true } })
         .courseReview,
     ).toEqual({ required: false });
+  });
+
+  it('overrides the addresses told of a submission', () => {
+    process.env.DISCAVA_TEST_STAGE_COURSE_REVIEW_NOTIFY_EMAILS =
+      'a@example.com, b@example.com';
+
+    expect(
+      applyEnvOverrides(STAGE, { courseReview: { required: true } })
+        .courseReview,
+    ).toEqual({
+      required: true,
+      notifyEmails: ['a@example.com', 'b@example.com'],
+    });
   });
 
   it('rejects a course review value that is not a boolean', () => {
