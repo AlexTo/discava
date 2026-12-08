@@ -34,12 +34,13 @@ MessageSchema = z.string().trim().min(1).max(COURSE_REVIEW_MESSAGE_MAX);   // 5,
 ## `course.list` (query)
 
 ```ts
-input:  { state: CourseReviewStateSchema, cursor?: string (min 1), limit: int 1-50, default 20 }
+input:  { state: CourseReviewStateSchema, title?: string (trimmed, 1-200), cursor?: string (min 1), limit: int 1-50, default 20 }
 output: { items: AdminCourseSummarySchema[], cursor: string | null }
 ```
 
 - `in_review`: oldest submission first, from the queue (data-model A1).
 - Every other state: newest course first (A3).
+- `title` keeps the courses whose title contains it, ignoring case, in every state including `in_review`. The list reads on until `limit` courses match or the state ends.
 - A malformed cursor is `BAD_REQUEST` "Invalid cursor".
 
 ## `course.queueSummary` (query)

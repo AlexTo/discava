@@ -325,6 +325,77 @@ describe('course.list', () => {
     expect(result.cursor).toBeNull();
   });
 
+  it('keeps the drafts whose title contains the text, ignoring case, and reads on to fill the page', async () => {
+    const go = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: [
+          aStoredCourse({ courseId: ID_1, title: 'Cooking' }),
+          aStoredCourse({ courseId: ID_2, title: 'Intro to PHYSICS' }),
+        ],
+        cursor: 'c1',
+      })
+      .mockResolvedValueOnce({
+        data: [aStoredCourse({ courseId: ID_1, title: 'Physics II' })],
+        cursor: null,
+      });
+    courseQueryByStatus.mockReturnValue({ where: () => ({ go }) });
+
+    const result = await callAs().list({
+      state: 'draft',
+      title: '  physics ',
+      limit: 5,
+    });
+
+    expect(result.items.map(({ title }) => title)).toEqual([
+      'Intro to PHYSICS',
+      'Physics II',
+    ]);
+    expect(result.cursor).toBeNull();
+  });
+
+  it('searches the queue by title', async () => {
+    queueQueryPrimary.mockReturnValue(
+      resolves([
+        { courseId: ID_1, submittedAt: '2026-11-10T00:00:00.000Z' },
+        { courseId: ID_2, submittedAt: '2026-11-11T00:00:00.000Z' },
+      ]),
+    );
+    courseGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: [
+          aStoredCourse({
+            courseId: ID_1,
+            title: 'Cooking',
+            submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+          }),
+          aStoredCourse({
+            courseId: ID_2,
+            title: 'Physics',
+            submittedForReviewAt: '2026-11-11T00:00:00.000Z',
+          }),
+        ],
+        unprocessed: [],
+      }),
+    });
+
+    const { items } = await callAs().list({
+      state: 'in_review',
+      title: 'phys',
+    });
+
+    expect(items.map(({ courseId }) => courseId)).toEqual([ID_2]);
+  });
+
+  it('refuses a blank or over-long title', async () => {
+    await expect(
+      callAs().list({ state: 'draft', title: '   ' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      callAs().list({ state: 'draft', title: 'x'.repeat(201) }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('marks a taken-down course', async () => {
     byStatusPage([
       aStoredCourse({

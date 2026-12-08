@@ -34,9 +34,14 @@ export const COURSE_STATES = [
 ] as const;
 export type CourseState = (typeof COURSE_STATES)[number];
 
-// The queue is the default, so it isn't written to the address.
+// The queue is the default, so it isn't written to the address. `title` is
+// what the list is narrowed to.
 export const coursesSearch = (
   search: Record<string, unknown>,
-): { state: CourseState } => ({
-  state: COURSE_STATES.find((state) => state === search.state) ?? 'in_review',
-});
+): { state: CourseState; title?: string | undefined } => {
+  const title = typeof search.title === 'string' ? search.title.trim() : '';
+  return {
+    state: COURSE_STATES.find((state) => state === search.state) ?? 'in_review',
+    title: title !== '' && title.length <= 200 ? title : undefined,
+  };
+};
