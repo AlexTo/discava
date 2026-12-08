@@ -25,15 +25,16 @@ export const describeValue = (coupon: CouponItem) =>
     ? `${coupon.value}% off`
     : `${formatPrice(coupon.value, coupon.currency ?? 'USD')} off`;
 
-/** "Ends 30 Nov, UTC" or "No expiry". */
+const expiryFormat = new Intl.DateTimeFormat('en-AU', {
+  dateStyle: 'medium',
+  timeZone: 'UTC',
+});
+
+/** "Ends 30 Nov 2026, UTC" or "No expiry". */
 export const describeExpiry = (coupon: CouponItem) =>
   coupon.expiresAt === undefined
     ? 'No expiry'
-    : `Ends ${new Date(coupon.expiresAt).toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        timeZone: 'UTC',
-      })}, UTC`;
+    : `Ends ${expiryFormat.format(new Date(coupon.expiresAt))}, UTC`;
 
 /** "3 of 10 used" or "3 used". */
 export const describeUse = (coupon: CouponItem) =>
