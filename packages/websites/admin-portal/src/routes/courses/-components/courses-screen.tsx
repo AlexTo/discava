@@ -269,6 +269,7 @@ export function CoursesScreen() {
                     <Link
                       to="/courses/$courseId"
                       params={{ courseId: course.courseId }}
+                      search={{ state, title }}
                       className="underline-offset-4 hover:underline"
                     >
                       {course.title}

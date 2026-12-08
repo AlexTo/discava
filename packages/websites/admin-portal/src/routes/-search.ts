@@ -45,3 +45,15 @@ export const coursesSearch = (
     title: title !== '' && title.length <= 200 ? title : undefined,
   };
 };
+
+// Where a course was opened from, so "Back to courses" returns to that list.
+// Absent when the course was opened directly: back then goes to the queue.
+export const courseSearch = (
+  search: Record<string, unknown>,
+): { state?: CourseState | undefined; title?: string | undefined } => {
+  const title = typeof search.title === 'string' ? search.title.trim() : '';
+  return {
+    state: COURSE_STATES.find((state) => state === search.state),
+    title: title !== '' && title.length <= 200 ? title : undefined,
+  };
+};
