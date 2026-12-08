@@ -6,6 +6,10 @@
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -35,6 +39,7 @@ import { formatReviewDate } from './review-date';
 const TEXT_MAX = 2000;
 const SUMMARY_ID = 'review-summary';
 const EDIT_ID = 'review-edit';
+const DELETE_ID = 'review-delete';
 const FIRST_RATING_ID = 'review-rating-1';
 
 const errorCode = (error: unknown) =>
@@ -171,6 +176,23 @@ function ReviewFields({
 // a review, or see and change their own. `review.mine` decides which; every
 // save refetches the summary and the list.
 export function ReviewForm({ courseId }: { courseId: string }) {
+  // Mounted before it has anything to say, whichever view is showing.
+  const [status, announce] = useStatusMessage();
+  return (
+    <>
+      <ReviewView courseId={courseId} announce={announce} />
+      <StatusMessage {...status} visuallyHidden />
+    </>
+  );
+}
+
+function ReviewView({
+  courseId,
+  announce,
+}: {
+  courseId: string;
+  announce: (message: string) => void;
+}) {
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
@@ -221,18 +243,23 @@ export function ReviewForm({ courseId }: { courseId: string }) {
         queryKey: trpc.course.publicList.pathKey(),
       }),
     ]);
-  const saved = (review: OwnReview) => {
+  const saved = (review: OwnReview, message: string) => {
     queryClient.setQueryData(trpc.review.mine.queryKey({ courseId }), review);
     setEditing(false);
     setFocusTarget(SUMMARY_ID);
+    announce(message);
     void refresh();
   };
 
   const post = useMutation(
-    trpc.review.post.mutationOptions({ onSuccess: saved }),
+    trpc.review.post.mutationOptions({
+      onSuccess: (review) => saved(review, 'Review posted'),
+    }),
   );
   const edit = useMutation(
-    trpc.review.edit.mutationOptions({ onSuccess: saved }),
+    trpc.review.edit.mutationOptions({
+      onSuccess: (review) => saved(review, 'Changes saved'),
+    }),
   );
   const remove = useMutation(
     trpc.review.delete.mutationOptions({
@@ -241,6 +268,7 @@ export function ReviewForm({ courseId }: { courseId: string }) {
         deleted.current = true;
         setConfirmingDelete(false);
         setFocusTarget(FIRST_RATING_ID);
+        announce('Review deleted');
         void refresh();
       },
       // Close the dialog so the error (or the reload prompt for a CONFLICT)
@@ -401,9 +429,13 @@ export function ReviewForm({ courseId }: { courseId: string }) {
           Edit
         </Button>
         <Button
+          id={DELETE_ID}
           size="sm"
           variant="outline"
-          onClick={() => setConfirmingDelete(true)}
+          onClick={() => {
+            deleted.current = false;
+            setConfirmingDelete(true);
+          }}
         >
           Delete review
         </Button>
@@ -411,9 +443,11 @@ export function ReviewForm({ courseId }: { courseId: string }) {
       <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
-            // A deleted review's button is gone; the form has the focus.
-            if (deleted.current) {
-              event.preventDefault();
+            // There is no trigger element, so put focus back ourselves. A
+            // deleted review's button is gone; the form has the focus.
+            event.preventDefault();
+            if (!deleted.current) {
+              document.getElementById(DELETE_ID)?.focus();
             }
           }}
         >
