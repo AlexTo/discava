@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import {
+  parseSearch,
+  stringifySearch,
+} from '@discava/common-web-utils/search-text';
+import {
   createMemoryHistory,
   createRootRoute,
   createRoute,
@@ -31,6 +35,8 @@ export const routerFor = (
   });
   return createRouter({
     routeTree: root.addChildren([page]),
+    parseSearch,
+    stringifySearch,
     history: createMemoryHistory({ initialEntries: [entry] }),
   });
 };

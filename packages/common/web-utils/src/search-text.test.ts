@@ -23,8 +23,9 @@ describe('searchText', () => {
 
 describe('parseSearch', () => {
   it.each(['3.10', '1e3', 'null', 'true', '12345678901234567890', '2024'])(
-    'keeps ?query=%s and ?q=%s as typed',
+    'keeps ?query=%s, ?q=%s and ?title=%s as typed',
     (text) => {
+      expect(parseSearch(`?title=${text}`)).toEqual({ title: text });
       expect(parseSearch(`?query=${text}`)).toEqual({ query: text });
       expect(parseSearch(`?q=${text}`)).toEqual({ q: text });
     },
@@ -49,6 +50,7 @@ describe('stringifySearch', () => {
   it('writes free text without quoting it', () => {
     expect(stringifySearch({ query: '3.10' })).toBe('?query=3.10');
     expect(stringifySearch({ q: 'null' })).toBe('?q=null');
+    expect(stringifySearch({ title: '2024' })).toBe('?title=2024');
   });
 
   it('round-trips free text beside other keys', () => {

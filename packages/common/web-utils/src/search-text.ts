@@ -17,9 +17,9 @@ export const searchText = (value: unknown): string | undefined =>
       : undefined;
 
 // The router's default parser JSON-parses every value, so ?query=3.10 arrives
-// as 3.1 and ?query=null as null. These keys hold free text: they are read and
+// as 3.1 and ?query=null as null (the admin portal's course search is `title`). These keys hold free text: they are read and
 // written as the plain string, and every other key keeps the default handling.
-const TEXT_KEYS: readonly string[] = ['query', 'q'];
+const TEXT_KEYS: readonly string[] = ['query', 'q', 'title'];
 
 export const parseSearch = (search: string): Record<string, unknown> => {
   const parsed: Record<string, unknown> = defaultParseSearch(search);

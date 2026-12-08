@@ -183,6 +183,40 @@ describe('the Courses screen', () => {
     expect(screen.getByLabelText('Find by title')).toHaveValue('');
   });
 
+  it.each(['2024', '3.10', '1e3', 'null', 'true'])(
+    'keeps the title %s from the address as typed',
+    async (text) => {
+      const rendered = await render(
+        {},
+        `/courses?state=published&title=${text}`,
+      );
+
+      expect(screen.getByLabelText('Find by title')).toHaveValue(text);
+      expect(rendered.router.state.location.search).toEqual({
+        state: 'published',
+        title: text,
+      });
+      await waitFor(() =>
+        expect(
+          rendered.calls.find((c) => c.path === 'course.list')?.input,
+        ).toMatchObject({ state: 'published', title: text }),
+      );
+    },
+  );
+
+  it('writes a typed number-like title to the address without quotes', async () => {
+    const rendered = await render();
+
+    await rendered.user.type(screen.getByLabelText('Find by title'), '2024');
+    await rendered.user.click(screen.getByRole('button', { name: 'Search' }));
+
+    await waitFor(() =>
+      expect(rendered.router.state.location.searchStr).toBe(
+        '?state=in_review&title=2024',
+      ),
+    );
+  });
+
   it('says when no course has the title', async () => {
     await render(
       { 'course.list': () => ({ items: [], cursor: null }) },
