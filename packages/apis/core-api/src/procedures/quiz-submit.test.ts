@@ -303,6 +303,22 @@ describe('submitAttempt', () => {
       });
     });
 
+    it('replaces a practice pass mark with the mark a later pass reaches', async () => {
+      existingSummary({
+        passedAt: '2024-02-01T00:00:00.000Z',
+        passedMarkPercent: 0,
+      });
+      withSettings({ passMarkPercent: 50 });
+
+      const { attempt, summary } = await submit(allCorrect);
+
+      expect(attempt.passed).toBe(true);
+      expect(summary.passedAt).toBe('2024-02-01T00:00:00.000Z');
+      expect(itemOf(transactions[0], 'quizSummary').set).toMatchObject({
+        passedMarkPercent: 50,
+      });
+    });
+
     it('keeps the pass mark of a recorded pass when a retake fails', async () => {
       existingSummary({
         passedAt: '2024-02-01T00:00:00.000Z',

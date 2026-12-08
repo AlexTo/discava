@@ -83,13 +83,16 @@ const changesQuizPassMark = (record: StreamRecord) => {
 
 // A student's quiz record that can make them eligible: a first pass, or a
 // better best score on a quiz already passed (it raises the score the
-// certificate records).
+// certificate records), or a pass at a mark above 0 after one at 0 (practice).
 const improvesQuizPass = (record: StreamRecord) => {
   const before: Image = record.dynamodb.OldImage;
   const after: Image = record.dynamodb.NewImage;
   return (
     Boolean(after?.passedAt) &&
-    (!before?.passedAt || Number(after?.bestScore) > Number(before?.bestScore))
+    (!before?.passedAt ||
+      Number(after?.bestScore) > Number(before?.bestScore) ||
+      Number(after?.passedMarkPercent ?? 0) >
+        Number(before?.passedMarkPercent ?? 0))
   );
 };
 
