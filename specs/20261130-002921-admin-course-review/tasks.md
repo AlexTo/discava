@@ -230,15 +230,15 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Independent Test**: spec User Story 5.
 
-- [ ] T039 [US5] Test first, then cover the setting off in instructor-api and the instructor portal:
+- [x] T039 [US5] Test first, then cover the setting off in instructor-api and the instructor portal:
   - `course.publish` publishes and writes a `published` event;
   - `course.view` returns `review.required: false`;
   - the portal shows "Publish" for a draft, and "Ask for it to be restored" (the submit action, so it puts the course in the queue) for a taken-down course.
   Tests in `course.test.ts` and the portal's component tests, with the setting mocked off. Add a core-table test for FR-024: a course published with review off stays published, and the invariants hold, once review is on. The e2e suite runs with review required only (research R-9). So this PR carries the `no-ui-screenshots` label, says why in its description, and relies on T042 for screenshots.
-- [ ] T040 [US5] Document the setting in `packages/common/infra-config/CLAUDE.md` and in the design page's "Stage setting" section (T043): what it changes, its default, and that switching it on leaves published courses published (FR-024).
+- [x] T040 [US5] Document the setting in `packages/common/infra-config/CLAUDE.md` and in the design page's "Stage setting" section (T043): what it changes, its default, and that switching it on leaves published courses published (FR-024).
 
-- [ ] T041 [US5] Check the changed instructor portal screens (Publish with review off, "Ask for it to be restored") against `packages/websites/CLAUDE.md`, as T021, using the component tests' rendered states.
-- [ ] T042 [US5] **(human)** Run `pnpm dev` with `DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED=false` and check User Story 5 by hand: publish a draft directly, take it down as Carol, and see "Ask for it to be restored" as Alice. Save screenshots at 375px and 1440px to `tmp/screenshots/pr-<number>/`, standing in for the e2e screenshots this phase can't take.
+- [x] T041 [US5] Check the changed instructor portal screens (Publish with review off, "Ask for it to be restored") against `packages/websites/CLAUDE.md`, as T021, using the component tests' rendered states.
+- [x] T042 [US5] **(human)** Run `pnpm dev` with `DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED=false` and check User Story 5 by hand: publish a draft directly, take it down as Carol, and see "Ask for it to be restored" as Alice. Save screenshots at 375px and 1440px to `tmp/screenshots/pr-<number>/`, standing in for the e2e screenshots this phase can't take. *(Checked on 2026-12-08 in #1666, on `a9184c2`; the results are in the PR.)*
 
 ---
 
