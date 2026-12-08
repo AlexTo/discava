@@ -5,7 +5,7 @@ description: "Task list for admin course review before publishing"
 
 # Tasks: Admin Course Review Before Publishing
 
-**Input**: Design documents from `/specs/20261130-002921-admin-course-review/`
+**Input**: Design documents from `/specs/_archive/20261130-002921-admin-course-review/`
 
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 

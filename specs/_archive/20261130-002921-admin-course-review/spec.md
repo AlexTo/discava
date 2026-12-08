@@ -10,7 +10,7 @@
 
 **Parent issue**: #1330
 
-**Design page**: [`design/course-review`](../../docs/src/content/docs/en/design/course-review.mdx) (new); [`design/live-course-editing`](../../docs/src/content/docs/en/design/live-course-editing.mdx) ("Lifecycle of a course" links to it)
+**Design page**: [`design/course-review`](../../../docs/src/content/docs/en/design/course-review.mdx) (new); [`design/live-course-editing`](../../../docs/src/content/docs/en/design/live-course-editing.mdx) ("Lifecycle of a course" links to it)
 
 ## Clarifications
 

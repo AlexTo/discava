@@ -30,7 +30,7 @@ import {
   TakeDownCourseInputSchema,
 } from '../schema/index.js';
 
-// The admin course review screens (specs/20261130-002921-admin-course-review/
+// The admin course review screens (specs/_archive/20261130-002921-admin-course-review/
 // contracts/admin-api-course.md). Reads only here; every transition is a
 // core-table helper (helpers/course-review.ts), which also records the event
 // and notifies the instructors in the same transaction.

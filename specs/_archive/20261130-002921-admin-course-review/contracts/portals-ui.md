@@ -1,6 +1,6 @@
 # Contract: portal screens
 
-Each screen meets [`packages/websites/CLAUDE.md`](../../../packages/websites/CLAUDE.md): checked at 375px and 1440px, in the loading, empty, error and loaded states.
+Each screen meets [`packages/websites/CLAUDE.md`](../../../../packages/websites/CLAUDE.md): checked at 375px and 1440px, in the loading, empty, error and loaded states.
 
 ## Instructor portal: course editor (`my-courses_/$courseId`)
 

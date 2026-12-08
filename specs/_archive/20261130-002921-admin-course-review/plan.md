@@ -2,7 +2,7 @@
 
 **Branch**: `20261130-002921-admin-course-review` | **Date**: 2026-11-30 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261130-002921-admin-course-review/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261130-002921-admin-course-review/spec.md`
 
 ## Summary
 
@@ -84,7 +84,7 @@ See [data-model.md](./data-model.md) "Impact check". In short:
 
 ## UI Rules
 
-Rules from [packages/websites/CLAUDE.md](../../packages/websites/CLAUDE.md) this feature touches, and what meets each:
+Rules from [packages/websites/CLAUDE.md](../../../packages/websites/CLAUDE.md) this feature touches, and what meets each:
 
 | Area | Rule it touches | Shared component to use |
 |------|-----------------|-------------------------|
@@ -104,7 +104,7 @@ Rules from [packages/websites/CLAUDE.md](../../packages/websites/CLAUDE.md) this
 ### Documentation (this feature)
 
 ```text
-specs/20261130-002921-admin-course-review/
+specs/_archive/20261130-002921-admin-course-review/
 ├── plan.md
 ├── research.md
 ├── data-model.md

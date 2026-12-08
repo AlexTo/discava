@@ -6,7 +6,7 @@ import { entityId } from '@discava/common-server-utils/entity-id';
 import { COURSE_REVIEW_MESSAGE_MAX } from '@discava/core-table';
 import { z } from 'zod';
 
-// The admin course review screens (specs/20261130-002921-admin-course-review/
+// The admin course review screens (specs/_archive/20261130-002921-admin-course-review/
 // contracts/admin-api-course.md).
 
 export const CourseReviewStateSchema = z.enum([
