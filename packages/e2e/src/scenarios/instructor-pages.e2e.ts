@@ -64,6 +64,13 @@ test('every instructor page has a title, one h1 and one main', async ({
     });
   }
 
+  await test.step('My Courses lists the course once every page has loaded', async () => {
+    await page.goto(`${PORTALS.instructor}/my-courses`);
+    await expect(page.getByText(courseTitle)).toBeVisible();
+    await expect(page.getByText('1 course shown')).toBeVisible();
+    await screenshot(page, 'my courses after every page of courses loaded');
+  });
+
   await test.step('the h1 takes focus after following a link', async () => {
     await page.goto(`${PORTALS.instructor}/`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
