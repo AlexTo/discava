@@ -178,7 +178,45 @@ describe('Instructor home: real courses', () => {
     expect(calls).toEqual([
       {
         path: 'course.listByInstructor',
-        input: { instructorId: 'instructor-1', limit: 100 },
+        input: {
+          instructorId: 'instructor-1',
+          limit: 100,
+          direction: 'forward',
+        },
+      },
+    ]);
+  });
+
+  it('counts the courses on every page, not only the first', async () => {
+    const { calls } = renderPage({
+      'course.listByInstructor': (input: { cursor?: string }) =>
+        input.cursor === 'page-2'
+          ? {
+              items: [
+                course('c3', 'Page two', 'published'),
+                course('c4', 'Page two archived', 'archived'),
+              ],
+              cursor: null,
+            }
+          : {
+              items: [
+                course('c1', 'Page one', 'draft'),
+                course('c2', 'Page one too', 'published'),
+              ],
+              cursor: 'page-2',
+            },
+    });
+
+    const summary = await screen.findByLabelText('Teaching overview');
+    expect(summary).toHaveTextContent('3');
+    expect(summary).toHaveTextContent('Courses');
+    expect(calls.map((call) => call.input)).toEqual([
+      { instructorId: 'instructor-1', limit: 100, direction: 'forward' },
+      {
+        instructorId: 'instructor-1',
+        limit: 100,
+        cursor: 'page-2',
+        direction: 'forward',
       },
     ]);
   });
