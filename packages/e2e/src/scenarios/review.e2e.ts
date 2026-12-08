@@ -51,12 +51,20 @@ test.describe('course reviews in the student portal', () => {
 
     await expect(page.getByText('Your review', { exact: true })).toBeVisible();
     await expect(page.getByText('(1 rating)')).toBeVisible();
+    await expect(page.getByText('Your review', { exact: true })).toBeFocused();
     await screenshot(page, 'the review after posting');
 
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByRole('radio', { name: '1 star' })).toBeFocused();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Edit', exact: true }),
+    ).toBeFocused();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('radio', { name: '5 stars' }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText(/· edited/).first()).toBeVisible();
+    await expect(page.getByText('Your review', { exact: true })).toBeFocused();
     await screenshot(page, 'the review after editing');
 
     await page.getByRole('button', { name: 'Delete review' }).click();
@@ -66,6 +74,7 @@ test.describe('course reviews in the student portal', () => {
       .getByRole('button', { name: 'Delete review' })
       .click();
     await expect(page.getByText('No ratings yet')).toBeVisible();
+    await expect(page.getByRole('radio', { name: '1 star' })).toBeFocused();
     await screenshot(page, 'the section after deleting the review');
   });
 });
