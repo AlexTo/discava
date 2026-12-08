@@ -51,7 +51,16 @@ test('a new instructor sees their real courses on the home page', async ({
   await test.step('a course created from the home page is listed when they return', async () => {
     await page.getByRole('button', { name: 'Create a course' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Create a course' });
+    await dialog.getByLabel('Course title').fill('t'.repeat(201));
+    await expect(
+      dialog.getByText('Keep the title under 200 characters'),
+    ).toBeVisible();
+    await expect(dialog.getByText('201 / 200 characters')).toBeVisible();
+    await screenshot(page, 'course title over 200 characters');
     await dialog.getByLabel('Course title').fill(course);
+    await expect(
+      dialog.getByText('Keep the title under 200 characters'),
+    ).toHaveCount(0);
     await dialog
       .getByLabel('Course summary')
       .fill('A course the home page end-to-end test creates.');
