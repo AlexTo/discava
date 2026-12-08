@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@discava/common-branding": "workspace:*",
+    "@tanstack/react-router": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-query-devtools": "catalog:",
     "@trpc/client": "catalog:",

@@ -33,9 +33,12 @@ test('two administrators approving at once: one succeeds, one gets CONFLICT', as
     apiUser('Bo', ['admin']),
   ]);
 
+  const { updatedAt: reviewedUpTo } = await ada.admin.course.get.query({
+    courseId,
+  });
   const results = await Promise.allSettled([
-    ada.admin.course.approve.mutate({ courseId }),
-    bo.admin.course.approve.mutate({ courseId }),
+    ada.admin.course.approve.mutate({ courseId, reviewedUpTo }),
+    bo.admin.course.approve.mutate({ courseId, reviewedUpTo }),
   ]);
 
   const won = results.filter((result) => result.status === 'fulfilled');
@@ -67,8 +70,11 @@ test('two administrators approving at once: one succeeds, one gets CONFLICT', as
 test('an approval and a withdrawal at once: exactly one takes effect', async () => {
   const admin = await apiUser('Cy', ['admin']);
 
+  const { updatedAt: reviewedUpTo } = await admin.admin.course.get.query({
+    courseId,
+  });
   const results = await Promise.allSettled([
-    admin.admin.course.approve.mutate({ courseId }),
+    admin.admin.course.approve.mutate({ courseId, reviewedUpTo }),
     instructor.instructor.course.withdrawFromReview.mutate({ courseId }),
   ]);
 

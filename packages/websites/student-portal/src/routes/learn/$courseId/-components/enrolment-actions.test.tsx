@@ -1014,6 +1014,53 @@ describe('EnrolmentActions: leaving a course', () => {
     expect(screen.queryByRole('button', { name: 'Leave course' })).toBeNull();
   });
 
+  it("removes the course's player data from the cache once the enrolment has ended", async () => {
+    const { user, queryClient } = renderLeave({
+      'course.unenrol': () => enrolment({ status: 'dropped' }),
+    });
+    const trpcKeys = [
+      ['course', 'view'],
+      ['course', 'myItemCompletions'],
+      ['course', 'myLessonProgress'],
+      ['certificate', 'requirements'],
+      ['announcement', 'list'],
+    ];
+    const seed = () => {
+      for (const path of trpcKeys) {
+        queryClient.setQueryData(
+          [
+            path,
+            {
+              input: { courseId: 'course-1' },
+              type: path[0] === 'announcement' ? 'infinite' : 'query',
+            },
+          ],
+          { cached: true },
+        );
+      }
+    };
+    const cached = () =>
+      queryClient
+        .getQueryCache()
+        .findAll()
+        .filter((query) =>
+          trpcKeys.some(
+            ([a, b]) => query.queryKey[0]?.toString() === `${a},${b}`,
+          ),
+        );
+    seed();
+    expect(cached()).toHaveLength(trpcKeys.length);
+
+    await user.click(await leaveButton());
+    const dialog = await screen.findByRole('dialog', { name: 'Leave course' });
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Leave course' }),
+    );
+
+    expect(await screen.findByText('Your enrolment has ended.')).toBeVisible();
+    expect(cached()).toHaveLength(0);
+  });
+
   it('offers it to a completed student too', async () => {
     renderLeave({
       'course.myEnrolment': () =>

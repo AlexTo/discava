@@ -147,6 +147,29 @@ describe('publishCourse', () => {
     });
   });
 
+  describe('when course review is not required', () => {
+    beforeEach(() => givenReviewRequired(false));
+
+    it('publishes the draft at once and writes a published event by the instructor', async () => {
+      givenPublishCommits({});
+
+      const result = await callAs().publishCourse(input);
+
+      expect(result).toMatchObject({ status: 'published' });
+      expect(coursePatchSet).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'published' }),
+      );
+      expect(courseReviewEventCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          courseId: course.courseId,
+          type: 'published',
+          actorId: INSTRUCTOR_SUB,
+          actorRole: 'instructor',
+        }),
+      );
+    });
+  });
+
   it('publishes a draft course that has content, recording when', async () => {
     givenPublishCommits({ publishedAt: '2024-02-01T00:00:00.000Z' });
 

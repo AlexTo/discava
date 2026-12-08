@@ -2,6 +2,7 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { useBreadcrumbLabel } from '@discava/common-shadcn/components/breadcrumb-label';
 import { getBreadcrumbs } from '@discava/common-shadcn/components/portal-shell';
 import { RuntimeConfigContext } from '@discava/common-web-utils/runtime-config';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -86,7 +87,15 @@ describe('the admin breadcrumb links', () => {
   });
 });
 
-const renderLayout = () => {
+const CourseTitle = ({ title }: { title?: string }) => {
+  useBreadcrumbLabel(title);
+  return <h1>Course page</h1>;
+};
+
+const renderLayout = (
+  initialPath = '/',
+  courseTitle: string | undefined = undefined,
+) => {
   const root = createRootRoute({
     component: () => (
       <AppLayout>
@@ -105,10 +114,15 @@ const renderLayout = () => {
       path: '/payments',
       component: () => <h1>Payments</h1>,
     }),
+    createRoute({
+      getParentRoute: () => root,
+      path: '/courses/$courseId',
+      component: () => <CourseTitle title={courseTitle} />,
+    }),
   ]);
   const testRouter = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    history: createMemoryHistory({ initialEntries: [initialPath] }),
   });
   const auth = {
     isLoading: false,
@@ -130,6 +144,31 @@ const renderLayout = () => {
   );
   return { user };
 };
+
+describe('the course breadcrumb', () => {
+  const courseId = '01a24e08-a361-759b-afb8-3517b3a22b12';
+  const crumbs = async () =>
+    within(await screen.findByRole('navigation', { name: /breadcrumb/i }))
+      .getAllByText(/./)
+      .map((el) => el.textContent);
+
+  it('shows "Course", not the id, while the title is unknown', async () => {
+    renderLayout(`/courses/${courseId}`);
+    await screen.findByRole('heading', { level: 1, name: 'Course page' });
+
+    expect(await crumbs()).toContain('Course');
+    expect(await crumbs()).not.toContain(courseId);
+  });
+
+  it('shows the title once it is known', async () => {
+    renderLayout(`/courses/${courseId}`, 'Intro to Rust');
+
+    await waitFor(async () =>
+      expect(await crumbs()).toContain('Intro to Rust'),
+    );
+    expect(await crumbs()).not.toContain(courseId);
+  });
+});
 
 describe('the admin layout', () => {
   it('focuses the new page heading after navigating from / to /payments', async () => {

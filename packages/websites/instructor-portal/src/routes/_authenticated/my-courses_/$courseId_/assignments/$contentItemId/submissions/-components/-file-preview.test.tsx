@@ -9,8 +9,12 @@ import { renderWithInstructorApi } from '../../../../../../../../test/render-wit
 import { FilePreview } from './file-preview';
 
 let pdfFails = false;
+let pdfThrows = false;
 vi.mock('./pdf-preview', () => ({
   PdfPreview: ({ url, onError }: { url: string; onError: () => void }) => {
+    if (pdfThrows) {
+      throw new Error('InvalidPDFException');
+    }
     if (pdfFails) {
       queueMicrotask(onError);
     }
@@ -53,6 +57,23 @@ describe('FilePreview', () => {
     expect(await screen.findByTestId('pdf')).toHaveTextContent(
       'https://files.test/a',
     );
+  });
+
+  it('falls back to the message when the PDF preview throws while loading', async () => {
+    pdfThrows = true;
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    renderWithInstructorApi(<FilePreview {...ref} file={file()} />, {
+      handlers,
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "This file can't be previewed",
+    );
+    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+    pdfThrows = false;
+    consoleError.mockRestore();
   });
 
   it('offers only the details and Download for any other type', async () => {

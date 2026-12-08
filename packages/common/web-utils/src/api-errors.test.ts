@@ -9,7 +9,37 @@ import { apiErrorMessage } from './api-errors';
 const trpcError = (code: string, message: string = code) =>
   Object.assign(new Error(message), { data: { code } });
 
+// As a tRPC client error carries an answer API Gateway gave itself: its body
+// isn't tRPC's, so there is no code, only the response's status (#1698).
+const gatewayError = (status: number) =>
+  Object.assign(new Error('Unable to transform response from server'), {
+    meta: { response: { status } },
+  });
+
 describe('apiErrorMessage', () => {
+  it.each([
+    [401, 'Your session has ended. Sign in again to carry on.'],
+    [403, "You don't have permission to do that."],
+    [429, 'Too many requests. Wait a moment and try again.'],
+    [500, 'Something went wrong on our side. Try again in a moment.'],
+    [502, 'Something went wrong on our side. Try again in a moment.'],
+  ])(
+    'words an answer API Gateway gave itself with status %i',
+    (status, message) => {
+      expect(apiErrorMessage(gatewayError(status))).toBe(message);
+    },
+  );
+
+  it('prefers the code the API gave over the response status', () => {
+    expect(
+      apiErrorMessage(
+        Object.assign(trpcError('NOT_FOUND'), {
+          meta: { response: { status: 401 } },
+        }),
+      ),
+    ).toBe("This doesn't exist, or is no longer available.");
+  });
+
   it('keeps a message the API wrote for people', () => {
     expect(
       apiErrorMessage(

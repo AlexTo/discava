@@ -88,6 +88,51 @@ function OpenACourse() {
   );
 }
 
+function FindByTitle({ state, title }: { state: CourseState; title?: string }) {
+  const navigate = useNavigate();
+  const [text, setText] = useState(title ?? '');
+  // The address can change under the field (back, a cleared search).
+  useEffect(() => setText(title ?? ''), [title]);
+
+  return (
+    <form
+      className="max-w-xl space-y-1"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void navigate({
+          to: '/courses',
+          search: { state, title: text.trim() || undefined },
+        });
+      }}
+    >
+      <Label htmlFor="find-course">Find by title</Label>
+      <div className="flex flex-wrap items-start gap-2">
+        <Input
+          id="find-course"
+          className="min-w-0 flex-1 basis-60"
+          value={text}
+          maxLength={200}
+          placeholder="Part of a course title"
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
+        {title !== undefined && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => void navigate({ to: '/courses', search: { state } })}
+          >
+            Clear
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
 const cell = 'px-2 py-2 max-sm:block max-sm:px-0 max-sm:py-0.5 sm:first:pl-0';
 const label = 'text-muted-foreground sm:hidden';
 
@@ -95,12 +140,15 @@ const label = 'text-muted-foreground sm:hidden';
 export function CoursesScreen() {
   usePageTitle('Courses');
   const trpc = useAdminApi();
-  const { state } = useSearch({ strict: false }) as { state: CourseState };
+  const { state, title } = useSearch({ strict: false }) as {
+    state: CourseState;
+    title?: string;
+  };
   const navigate = useNavigate();
   const list = useRef<HTMLDivElement>(null);
   const query = useInfiniteQuery(
     trpc.course.list.infiniteQueryOptions(
-      { state, limit: 20 },
+      { state, title, limit: 20 },
       {
         getNextPageParam: (lastPage) => lastPage.cursor ?? undefined,
         placeholderData: keepPreviousData,
@@ -140,7 +188,7 @@ export function CoursesScreen() {
             onChange={(event) =>
               void navigate({
                 to: '/courses',
-                search: { state: event.target.value as CourseState },
+                search: { state: event.target.value as CourseState, title },
               })
             }
           >
@@ -151,7 +199,10 @@ export function CoursesScreen() {
             ))}
           </select>
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-60">
+          <FindByTitle state={state} title={title} />
+        </div>
+        <div className="min-w-0 flex-1 basis-60">
           <OpenACourse />
         </div>
       </div>
@@ -170,9 +221,11 @@ export function CoursesScreen() {
       )}
       {query.data && items.length === 0 && !looking && (
         <p className="text-sm text-muted-foreground">
-          {queue
-            ? 'No courses are waiting for review'
-            : `No ${STATE_LABELS[state].toLowerCase()} courses.`}
+          {title !== undefined
+            ? `No ${STATE_LABELS[state].toLowerCase()} courses have a title containing "${title}".`
+            : queue
+              ? 'No courses are waiting for review'
+              : `No ${STATE_LABELS[state].toLowerCase()} courses.`}
         </p>
       )}
       {items.length > 0 && (
@@ -247,6 +300,11 @@ export function CoursesScreen() {
                   <td className={cell}>
                     <span className={label}>Last change: </span>
                     {date(course.updatedAt)}
+                    {course.changedAfterSubmission && (
+                      <Badge variant="outline" className="ml-1">
+                        Changed after submission
+                      </Badge>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -23,7 +23,7 @@ const course = (status: string) => ({
 type State = 'draft' | 'in_review' | 'published' | 'taken_down' | 'archived';
 
 const renderActions = (
-  state: State | 'draft_review_required',
+  state: State | 'draft_review_required' | 'taken_down_review_off',
   handlers = {},
   submittedAt?: string,
 ) =>
@@ -32,7 +32,12 @@ const renderActions = (
       courseId={COURSE_ID}
       title="Intro to DynamoDB"
       review={{
-        state: state === 'draft_review_required' ? 'draft' : state,
+        state:
+          state === 'draft_review_required'
+            ? 'draft'
+            : state === 'taken_down_review_off'
+              ? 'taken_down'
+              : state,
         required: state === 'draft_review_required' || state === 'taken_down',
         submittedAt,
       }}
@@ -48,6 +53,7 @@ describe('CourseStatusActions', () => {
     ['published', false, false, false],
     ['taken_down', false, true, false],
     ['archived', false, false, true],
+    ['taken_down_review_off', false, false, false],
   ] as const)(
     'for a %s course shows Publish: %s, Submit for review: %s, Restore: %s',
     (state, publish, submit, restore) => {
@@ -76,6 +82,42 @@ describe('CourseStatusActions', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Archive/ })).toBeNull();
+  });
+
+  describe('with review not required', () => {
+    it('offers Ask for it to be restored to a taken-down course, and no Submit for review', () => {
+      renderActions('taken_down_review_off');
+
+      expect(
+        screen.getByRole('button', { name: 'Ask for it to be restored' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Submit for review' }),
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    });
+
+    it('puts the course in the queue on confirm, with the submit action', async () => {
+      const { calls, user } = renderActions('taken_down_review_off', {
+        'course.submitForReview': () => ({}),
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: 'Ask for it to be restored' }),
+      );
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Ask for it to be restored',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(calls).toEqual([
+        { path: 'course.submitForReview', input: { courseId: COURSE_ID } },
+      ]);
+    });
   });
 
   it('says since when a course has been waiting for review', () => {

@@ -7,12 +7,40 @@ import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { formatFileSize } from '@discava/common-web-utils/file-size';
 import { useMutation } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import {
+  Component,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useState,
+} from 'react';
 import { useInstructorApi } from '../../../../../../../../api';
 
 const PdfPreview = lazy(() =>
   import('./pdf-preview').then((m) => ({ default: m.PdfPreview })),
 );
+
+// pdf.js load errors surface as render errors, which would otherwise reach the
+// root error boundary and replace the whole grading page.
+class PreviewErrorBoundary extends Component<
+  { onError: () => void; children: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch() {
+    this.props.onError();
+  }
+
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 export interface PreviewFile {
   fileName: string;
@@ -91,9 +119,11 @@ export function FilePreview({
     );
   } else if (canShow && url) {
     preview = (
-      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-        <PdfPreview url={url} onError={() => setFailed(true)} />
-      </Suspense>
+      <PreviewErrorBoundary key={url} onError={() => setFailed(true)}>
+        <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+          <PdfPreview url={url} onError={() => setFailed(true)} />
+        </Suspense>
+      </PreviewErrorBoundary>
     );
   } else if (previewable) {
     preview = (

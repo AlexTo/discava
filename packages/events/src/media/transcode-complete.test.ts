@@ -504,6 +504,59 @@ describe('transcodeComplete leaves archive state and visibility alone', () => {
   );
 });
 
+describe('a lesson video duration (#1710)', () => {
+  const withDuration = (durationInMs: number) => ({
+    ...buildEvent('COMPLETE'),
+    detail: {
+      ...buildEvent('COMPLETE').detail,
+      outputGroupDetails: [
+        { outputDetails: [{ durationInMs }] },
+        { outputDetails: [{ durationInMs: durationInMs - 40 }] },
+      ],
+    },
+  });
+
+  it('records the transcoded duration, rounded to whole seconds', async () => {
+    await transcodeComplete(withDuration(9400) as any);
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'ready', durationSeconds: 9 }),
+    );
+  });
+
+  it('records the new duration when a replacement is shorter', async () => {
+    await transcodeComplete(withDuration(1500) as any);
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith(
+      expect.objectContaining({ durationSeconds: 2 }),
+    );
+  });
+
+  it('does not cap a long lesson video at the preview limit', async () => {
+    await transcodeComplete(withDuration(3_600_000) as any);
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith(
+      expect.objectContaining({ durationSeconds: 3600 }),
+    );
+  });
+
+  it('never records less than one second', async () => {
+    await transcodeComplete(withDuration(200) as any);
+
+    expect(contentItemPatchSet).toHaveBeenCalledWith(
+      expect.objectContaining({ durationSeconds: 1 }),
+    );
+  });
+
+  it('leaves the stored duration alone when MediaConvert reports none', async () => {
+    await transcodeComplete(buildEvent('COMPLETE') as any);
+
+    expect(contentItemPatchSet.mock.calls[0]?.[0]).not.toHaveProperty(
+      'durationSeconds',
+    );
+  });
+});
+
 describe('a completed replacement (#209)', () => {
   const PREVIOUS = `courses/${COURSE_ID}/modules/${MODULE_ID}/lessons/${LESSON_ID}/content-items/${CONTENT_ITEM_ID}/old-nonce/master.m3u8`;
 

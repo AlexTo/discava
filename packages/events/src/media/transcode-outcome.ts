@@ -315,14 +315,16 @@ export const applyTranscodeOutcome = async (
           // Captioning starts below; until it ends the version is waiting.
           captionsStatus: 'pending',
           captionsPendingSince: new Date().toISOString(),
-          // A preview's duration becomes the transcoded one.
-          ...(isPreview &&
-            outcome.durationSeconds !== undefined && {
-              durationSeconds: Math.min(
-                PREVIEW_MAX_SECONDS,
-                Math.max(1, Math.round(outcome.durationSeconds)),
-              ),
-            }),
+          // The duration becomes the transcoded one, so a replacement
+          // overwrites the old version's (#1710). A preview's is capped.
+          ...(outcome.durationSeconds !== undefined && {
+            durationSeconds: isPreview
+              ? Math.min(
+                  PREVIEW_MAX_SECONDS,
+                  Math.max(1, Math.round(outcome.durationSeconds)),
+                )
+              : Math.max(1, Math.round(outcome.durationSeconds)),
+          }),
         })
         // This version replaces the one students kept playing meanwhile
         // (#209); the old attributes, returned below, say which. Every

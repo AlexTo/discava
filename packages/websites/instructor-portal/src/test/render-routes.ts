@@ -6,6 +6,10 @@ import { resolveBrand } from '@discava/common-branding/brand';
 import { BrandContextProvider } from '@discava/common-web-utils/brand';
 import { RuntimeConfigContext } from '@discava/common-web-utils/runtime-config';
 import {
+  parseSearch,
+  stringifySearch,
+} from '@discava/common-web-utils/search-text';
+import {
   type ApiCall,
   fakeTrpcFetch,
   type Handler,
@@ -61,6 +65,8 @@ export const renderRoute = (
     signoutRedirect: async () => {},
   } as unknown as AuthContextProps;
   const router = createRouter({
+    parseSearch,
+    stringifySearch,
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
     context: { runtimeConfig: undefined, auth },

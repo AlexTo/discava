@@ -531,7 +531,8 @@ export const expireOrder = async (
  * false means another writer moved the order first (so it may be settled).
  * A transaction cancelled for any other reason (a conflict on the shared
  * coupon item, throttling) throws, so the delivery is retried. Keeps `paidAt`,
- * setting it from `now` if the order never got one. Releases the order's
+ * setting it from `now` if the order never got one, and records the payment
+ * intent so a failed refund can be found in Stripe. Releases the order's
  * coupon redemption, since the student got the money back and no enrolment.
  */
 export const refundUndeliverable = async (
@@ -539,6 +540,7 @@ export const refundUndeliverable = async (
   order: Pick<OrderRecord, 'orderId'>,
   reason: Exclude<OrderRefundReason, 'requested'>,
   now: string,
+  paymentIntentId?: string,
 ): Promise<boolean> => {
   const current = await get(coreTable, order.orderId);
   if (!current) throw new NotFoundError();
@@ -552,6 +554,7 @@ export const refundUndeliverable = async (
           refundedAt: now,
           refundedAmount: current.amount,
           paidAt: current.paidAt ?? now,
+          ...(paymentIntentId ? { paymentIntentId } : {}),
         })
         .where((attr, op) => op.eq(attr.status, 'pending'))
         .commit(),
