@@ -82,6 +82,21 @@ test.describe('lesson questions in the instructor portal', () => {
     await screenshot(page, 'the thread with the instructor reply');
     await expect(dialog.getByLabel('Your reply')).toHaveValue('');
     await screenshot(page, 'the reply form ready for the next reply');
+
+    await dialog.getByRole('button', { name: 'Post reply' }).click();
+    await expect(dialog.getByText('Write a reply')).toBeVisible();
+    await expect(dialog.getByLabel('Your reply')).toBeFocused();
+    await screenshot(page, 'an empty reply asks for text');
+
+    await dialog.getByLabel('Your reply').fill('A draft not yet sent.');
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Discard unsaved changes?')).toBeVisible();
+    await screenshot(page, 'closing with a typed reply asks to discard');
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(dialog.getByLabel('Your reply')).toHaveValue(
+      'A draft not yet sent.',
+    );
+    await dialog.getByLabel('Your reply').clear();
     await page.keyboard.press('Escape');
 
     await page.reload();
