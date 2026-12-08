@@ -45,14 +45,16 @@ export function NotificationPreferences({
   // The type whose save failed, with the sentence to show beside its switch.
   const [failure, setFailure] = useState<{ type: string; message: string }>();
 
-  const change = async (type: string, emailEnabled: boolean) => {
+  const change = async (
+    { type, name }: NotificationPreferenceRow,
+    emailEnabled: boolean,
+  ) => {
     setSaved(undefined);
     setFailure(undefined);
     setPending((p) => ({ ...p, [type]: emailEnabled }));
     try {
       await onChange(type, emailEnabled);
       setSaved(type);
-      const name = preferences.find((p) => p.type === type)?.name ?? type;
       announce(`${name}: email ${emailEnabled ? 'on' : 'off'} saved.`);
     } catch (error) {
       setFailure({
@@ -136,7 +138,7 @@ export function NotificationPreferences({
                   }
                   checked={checked}
                   disabled={preference.required}
-                  onCheckedChange={(next) => change(preference.type, next)}
+                  onCheckedChange={(next) => change(preference, next)}
                 />
               </div>
             </li>

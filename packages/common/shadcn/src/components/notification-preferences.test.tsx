@@ -107,6 +107,16 @@ describe('NotificationPreferences', () => {
       ),
     );
     expect(screen.getByText('Saved')).not.toHaveAttribute('role');
+
+    await userEvent.click(
+      screen.getByRole('switch', { name: /Name of assignment\.graded/ }),
+    );
+
+    await waitFor(() =>
+      expect(status).toHaveTextContent(
+        'Name of assignment.graded: email on saved.',
+      ),
+    );
   });
 
   it('shows a required type as Always on, with its switch disabled', async () => {

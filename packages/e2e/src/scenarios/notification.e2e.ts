@@ -92,7 +92,13 @@ test('a student is notified in the bell and by email, and switches the email off
   await toggle.click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(
+    page.getByRole('status').filter({
+      hasText: 'Course announcements: email off saved.',
+    }),
+  ).toBeAttached();
   await screenshot(page, 'announcements switched off');
+  await screenshot(page, 'saved message announced for the setting');
 
   const third = uniqueName('Third');
   await publishAnnouncement(studentId, third);
