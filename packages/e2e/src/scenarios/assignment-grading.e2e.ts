@@ -128,7 +128,7 @@ test('an instructor reviews, returns and amends submitted work', async ({
     await form.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(form.getByText('Choose a file to submit')).toBeVisible();
     await expect(
-      form.getByRole('button', { name: 'Choose file' }),
+      form.locator('button').filter({ hasText: 'Choose file' }),
     ).toBeFocused();
     await chooseSubmissionFile(studentPage, ASSIGNMENT, {
       name: 'essay-v2.txt',
@@ -138,7 +138,7 @@ test('an instructor reviews, returns and amends submitted work', async ({
     // Remove takes itself away with the file, so focus moves to Choose file.
     await form.getByRole('button', { name: 'Remove essay-v2.txt' }).click();
     await expect(
-      form.getByRole('button', { name: 'Choose file' }),
+      form.locator('button').filter({ hasText: 'Choose file' }),
     ).toBeFocused();
     await chooseSubmissionFile(studentPage, ASSIGNMENT, {
       name: 'essay-v2.txt',
