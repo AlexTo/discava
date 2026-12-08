@@ -36,7 +36,7 @@ import { Trash2 } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { RichTextEditor } from '../rich-text-editor';
-import { ROW_CONTROLS } from '../sortable-list';
+import { ITEM_BUTTON_FADE, ROW_CONTROLS } from '../sortable-list';
 import { studentActivityNote } from '../student-activity';
 import { plainText } from './quiz/quiz-form';
 
@@ -315,7 +315,7 @@ export function RemoveLessonTextButton({
           size="icon-sm"
           type="button"
           aria-label={`Remove ${title}`}
-          className="-ml-2 transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+          className={`-ml-2 ${ITEM_BUTTON_FADE}`}
         >
           <Trash2 />
         </Button>

@@ -41,6 +41,7 @@ import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useInstructorApi } from '../../../../../../api';
 import { putFileWithProgress } from '../../../../../../lib/put-file-with-progress';
+import { ITEM_BUTTON_FADE } from '../sortable-list';
 import { studentActivityNote } from '../student-activity';
 import type { VideoItem } from './video-questions/video-questions-form';
 import {
@@ -535,7 +536,7 @@ export function RemoveLessonVideoButton({
           size="icon-sm"
           type="button"
           aria-label={`Remove ${title}`}
-          className="-ml-2 transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+          className={cn('-ml-2', ITEM_BUTTON_FADE)}
         >
           <Trash2 />
         </Button>
