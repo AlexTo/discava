@@ -66,7 +66,7 @@ test('an instructor posts, edits and deletes an announcement', async ({
   await expect(page.getByText(/edited/)).toBeVisible();
 
   // A failed list offers Try again, and focus is not left on the body after it.
-  const listCalls = /localhost:2025\/.*announcement\.list/;
+  const listCalls = '**/announcement.list*';
   await page.route(listCalls, (route) => route.abort('connectionfailed'));
   await page.reload();
   const alert = page.getByRole('alert').filter({
