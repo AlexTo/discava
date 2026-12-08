@@ -85,9 +85,9 @@
 
 - 🗂️ Manage the category taxonomy that organises the catalogue
 - ✅ Review submitted courses in a queue, oldest first, and read each one as a learner would without enrolling. Approve it to publish it, or send it back with feedback. Approval is refused if the course changed after you read it
-- 🏠 See on the admin home how many courses are waiting for review and for how long, and have new submissions emailed to the addresses you choose
+- 🏠 See on the admin home how many courses are waiting for review and for how long, and have new submissions emailed to the addresses set for the stage
 - 🚫 Take down a live course with a reason, and restore it later. Enrolled learners keep read-only access while it is down
-- 🔎 Find any course by title, or filter the course list by state
+- 🔎 List courses by state, and find one by title within that list
 - ⭐ Moderate course reviews from one admin portal
 - 🎨 Brand the platform with your logo, icon, name, share image and colour, or reset to the default
 - 🏆 Revoke and restore any certificate, with a recorded reason
