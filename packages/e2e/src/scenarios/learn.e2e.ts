@@ -237,6 +237,9 @@ test('Continue skips a lesson with no items, and the course completes without it
   await expect(
     student.getByRole('link', { name: 'Review', exact: true }),
   ).toBeVisible();
+  // The empty lesson has nothing to complete, so the outline doesn't count it.
+  await expect(student.getByText('2/2 lessons complete')).toBeVisible();
+  await screenshot(student, 'outline counts only lessons with items');
   await screenshot(student, 'course completed with an empty lesson');
 });
 

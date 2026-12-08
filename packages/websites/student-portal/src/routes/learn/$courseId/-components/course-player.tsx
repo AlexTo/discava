@@ -150,7 +150,12 @@ function CourseOutline({
   return (
     <nav aria-label="Course outline" className="space-y-3">
       {modules.map((module, moduleIndex) => {
-        const done = module.lessons.filter(isLessonComplete).length;
+        // A lesson with no items has nothing to complete, so it isn't counted
+        // (the same rule as allDone).
+        const countable = module.lessons.filter(
+          (lesson) => lesson.contentItems.length > 0,
+        );
+        const done = countable.filter(isLessonComplete).length;
         const open = !closedModuleIds.has(module.moduleId);
         return (
           <Collapsible
@@ -173,7 +178,7 @@ function CourseOutline({
                       {module.title}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {done}/{module.lessons.length} lessons complete
+                      {done}/{countable.length} lessons complete
                     </span>
                   </span>
                   <ChevronDown
