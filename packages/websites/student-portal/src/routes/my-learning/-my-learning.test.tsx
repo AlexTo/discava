@@ -311,6 +311,27 @@ describe('/my-learning', () => {
     ).toHaveLength(1);
   });
 
+  it('shows the fresh counts after the Completed tab has been opened', async () => {
+    let all = enrolments;
+    const { user, router } = open('/my-learning', {
+      'course.myEnrolments': (input) =>
+        pageOf(input as { status: 'active' | 'completed' }, all),
+    });
+    await screen.findByRole('tab', { name: 'In progress (2)' });
+    await user.click(screen.getByRole('tab', { name: 'Completed (1)' }));
+    await screen.findByText('Course c3');
+    await user.click(screen.getByRole('tab', { name: /^In progress/ }));
+
+    // The student leaves a course elsewhere in the portal and comes back.
+    all = enrolments.filter((e) => e.courseId !== 'c2');
+    await router.navigate({ to: '/' });
+    await router.navigate({ to: '/my-learning' });
+
+    expect(
+      await screen.findByRole('tab', { name: 'In progress (1)' }),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the open tab in the address', async () => {
     const { user, router } = open('/my-learning?tab=completed');
     expect(await screen.findByText('Course c3')).toBeInTheDocument();
