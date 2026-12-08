@@ -73,12 +73,23 @@ export function GradingForm({
   const queryClient = useQueryClient();
   const draftRef = { courseId, contentItemId, userId };
   const returned = submission.state === 'returned';
-  const [initial] = useState(() => readGradingDraft(draftRef));
+  const savedPoints =
+    submission.points !== undefined ? String(submission.points) : '';
+  // The saved grade on its own is not something typed, so it isn't a draft.
+  const isUntouched = (
+    draft: { points?: string; feedback?: string },
+    isEditing: boolean,
+  ) =>
+    returned &&
+    !hasText(draft.feedback) &&
+    (!isEditing || (draft.points ?? '') === savedPoints);
+  const [initial] = useState(() => {
+    const draft = readGradingDraft(draftRef);
+    // Earlier versions saved the grade as a draft on every view.
+    return draft && isUntouched(draft, true) ? null : draft;
+  });
   const [editing, setEditing] = useState(!returned || initial !== null);
-  const [points, setPoints] = useState(
-    initial?.points ??
-      (submission.points !== undefined ? String(submission.points) : ''),
-  );
+  const [points, setPoints] = useState(initial?.points ?? savedPoints);
   const [feedback, setFeedback] = useState<string | undefined>(
     initial?.feedback,
   );
@@ -110,14 +121,17 @@ export function GradingForm({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (points === '' && !hasText(feedback)) {
+      if (
+        (points === '' && !hasText(feedback)) ||
+        isUntouched({ points, feedback }, editing)
+      ) {
         clearGradingDraft(draftRef);
       } else {
         writeGradingDraft(draftRef, { points, feedback });
       }
     }, DRAFT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [points, feedback, courseId, contentItemId, userId]);
+  }, [points, feedback, editing, savedPoints, courseId, contentItemId, userId]);
 
   useEffect(() => {
     const target = {
