@@ -199,6 +199,30 @@ describe('ReportedView', () => {
     expect(again).not.toHaveAttribute('aria-disabled');
   });
 
+  it('shows the pending label only on the row that was pressed', async () => {
+    const gate = new Promise<void>(() => {});
+    const { user } = render({
+      'discussion.reported': () => ({
+        items: [
+          post({ postId: 'r1', body: 'First post' }),
+          post({ postId: 'r2', body: 'Second post' }),
+        ],
+      }),
+      'discussion.hide': () => gate,
+    });
+
+    const rows = await screen.findAllByRole('listitem');
+    await user.click(within(rows[0]).getByRole('button', { name: 'Hide' }));
+
+    expect(
+      await within(rows[0]).findByRole('button', { name: 'Hiding…' }),
+    ).toBeVisible();
+    expect(
+      within(rows[1]).getByRole('button', { name: 'Hide' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(within(rows[1]).queryByText('Hiding…')).not.toBeInTheDocument();
+  });
+
   it('shows the empty state', async () => {
     render({ 'discussion.reported': () => ({ items: [] }) });
     expect(await screen.findByText('No reported posts.')).toBeVisible();

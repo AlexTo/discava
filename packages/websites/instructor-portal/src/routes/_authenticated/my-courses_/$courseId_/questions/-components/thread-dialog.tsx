@@ -35,7 +35,7 @@ import {
 import { useRef, useState } from 'react';
 import { useCoreApi } from '../../../../../../api';
 import type { LessonRef, LessonState } from './lessons';
-import { DeletePostButton, useModeration } from './moderation';
+import { DeletePostButton, runningOn, useModeration } from './moderation';
 
 interface Post {
   postId: string;
@@ -204,7 +204,10 @@ export function ThreadDialog({
                 type="button"
                 size="sm"
                 variant="outline"
-                pending={accept.isPending}
+                pending={
+                  accept.isPending &&
+                  (accept.variables?.postId ?? post.postId) === post.postId
+                }
                 pendingLabel="Marking…"
                 aria-disabled={moderation.busy || undefined}
                 onClick={() => {
@@ -225,9 +228,10 @@ export function ThreadDialog({
               type="button"
               size="sm"
               variant="outline"
-              pending={
-                hidden ? moderation.unhide.isPending : moderation.hide.isPending
-              }
+              pending={runningOn(
+                hidden ? moderation.unhide : moderation.hide,
+                post.postId,
+              )}
               pendingLabel={hidden ? 'Unhiding…' : 'Hiding…'}
               aria-disabled={
                 moderation.remove.isPending ||
@@ -258,7 +262,7 @@ export function ThreadDialog({
             </PendingButton>
             <DeletePostButton
               kind={post.kind}
-              pending={moderation.remove.isPending}
+              pending={runningOn(moderation.remove, post.postId)}
               busy={busy}
               onConfirm={() => moderation.remove.mutate(ref)}
             />

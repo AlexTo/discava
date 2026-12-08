@@ -18,6 +18,7 @@ import { lessonStateLabel, useCourseLessons } from './lessons';
 import {
   DeletePostButton,
   type ModerationAction,
+  runningOn,
   useModeration,
 } from './moderation';
 import { PagedList } from './paged-list';
@@ -120,7 +121,7 @@ export function ReportedView({ courseId }: { courseId: string }) {
                   type="button"
                   size="sm"
                   variant="outline"
-                  pending={moderation.hide.isPending}
+                  pending={runningOn(moderation.hide, row.postId)}
                   pendingLabel="Hiding…"
                   aria-disabled={moderation.busy || undefined}
                   onClick={() => {
@@ -133,7 +134,7 @@ export function ReportedView({ courseId }: { courseId: string }) {
                 </PendingButton>
                 <DeletePostButton
                   kind={row.kind}
-                  pending={moderation.remove.isPending}
+                  pending={runningOn(moderation.remove, row.postId)}
                   busy={moderation.busy}
                   onConfirm={() => moderation.remove.mutate(ref)}
                 />
@@ -141,7 +142,7 @@ export function ReportedView({ courseId }: { courseId: string }) {
                   type="button"
                   size="sm"
                   variant="outline"
-                  pending={moderation.dismissReports.isPending}
+                  pending={runningOn(moderation.dismissReports, row.postId)}
                   pendingLabel="Dismissing…"
                   aria-disabled={moderation.busy || undefined}
                   onClick={() => {

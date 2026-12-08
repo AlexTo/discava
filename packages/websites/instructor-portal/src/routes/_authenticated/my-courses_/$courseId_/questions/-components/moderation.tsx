@@ -26,7 +26,13 @@ export interface PostRef extends LessonRef {
 interface PostAction {
   mutate: (ref: PostRef) => void;
   isPending: boolean;
+  /** The post the running (or last) call was for. */
+  variables: PostRef | undefined;
 }
+
+// The action is running on this post, not on another row's.
+export const runningOn = (action: PostAction, postId: string) =>
+  action.isPending && action.variables?.postId === postId;
 
 // Spelled out so the declaration emit doesn't have to name the API router's
 // inferred types.
