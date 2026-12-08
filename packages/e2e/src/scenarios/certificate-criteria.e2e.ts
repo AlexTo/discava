@@ -12,7 +12,9 @@ import {
   openLesson,
   openSubmissionReview,
   openSubmissions,
+  requestResubmission,
   returnSubmission,
+  uploadSubmissionFile,
 } from '../helpers/assignment.js';
 import {
   certificateControl,
@@ -21,6 +23,7 @@ import {
   setGradedUploadCriterion,
 } from '../helpers/certificate.js';
 import { WORKSHEET_PDF } from '../helpers/files.js';
+import { solidPng } from '../helpers/images.js';
 import {
   addLesson,
   addModule,
@@ -335,6 +338,29 @@ test('an instructor requires graded work to reach a score for a certificate', as
     ).toBeVisible();
     await expect(student.getByText(/Waiting to be graded/)).toBeVisible();
     await expect(student.getByText('You earned a certificate')).toHaveCount(0);
+  });
+
+  await test.step('work sent back for resubmission says so, then waits again once resubmitted', async () => {
+    await openSubmissions(instructor, ref, ASSIGNMENT);
+    await openSubmissionReview(instructor, 'Sam');
+    await requestResubmission(instructor, 'Please add your sources');
+    await student.reload();
+    await expect(student.getByText(/Resubmission requested/)).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(student.getByText(/Waiting to be graded/)).toHaveCount(0);
+    await screenshot(
+      student,
+      'certificate-requirements-resubmission-requested',
+    );
+    const samApi = await apiUserFor(sam);
+    await samApi.core.assignment.submit.mutate(
+      await uploadSubmissionFile(samApi, ref, 'essay.png', solidPng(300, 200)),
+    );
+    await student.reload();
+    await expect(student.getByText(/Waiting to be graded/)).toBeVisible({
+      timeout: 30_000,
+    });
   });
 
   await test.step('work returned below the score shows the score needed', async () => {
