@@ -32,8 +32,7 @@ import { date, price, STATE_LABELS } from './courses-screen';
 import { RequestChangesDialog } from './request-changes-dialog';
 import { TakeDownDialog } from './take-down-dialog';
 
-const count = (n: number, noun: string) =>
-  `${n} ${noun}${n === 1 ? '' : 's'}`;
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 const EVENT_LABELS = {
   submitted: 'Submitted for review',
