@@ -121,7 +121,6 @@
         "!packages/common/shadcn/src/components/video-question-card.tsx",
         "!packages/websites/instructor-portal/src/components/image-crop-dialog.tsx",
         "!packages/websites/instructor-portal/src/routes/_authenticated/earnings/-components/course-lines.tsx",
-        "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/announcements/announcements-section.tsx",
         "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/announcements/delete-announcement-dialog.tsx",
         "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/attach-lesson-file-dialog.tsx",
         "!packages/websites/instructor-portal/src/routes/_authenticated/my-courses_/$courseId/-components/content-items/attach-lesson-video-dialog.tsx",
