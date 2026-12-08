@@ -90,6 +90,16 @@ test('an administrator reviews a submitted course as a learner, then approves it
     await admin.goto(`${PORTALS.admin}/courses`);
     await expect(admin.getByRole('link', { name: title })).toBeVisible();
     await screenshot(admin, 'review queue with the submitted course');
+    await admin
+      .getByLabel('Find by title')
+      .fill(title.toLowerCase().slice(-12));
+    await admin.getByRole('button', { name: 'Search' }).click();
+    await expect(admin.getByRole('link', { name: title })).toBeVisible();
+    await expect(admin).toHaveURL(/title=/);
+    await screenshot(admin, 'review queue found by part of the title');
+    await admin.getByRole('button', { name: 'Clear' }).click();
+    await expect(admin).not.toHaveURL(/title=/);
+    await expect(admin.getByRole('link', { name: title })).toBeVisible();
     await admin.getByRole('link', { name: title }).click();
     await expect(
       admin.getByRole('heading', { level: 1, name: title }),

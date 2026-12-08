@@ -155,52 +155,62 @@ const readCourses = async (coreTable: CoreTable, courseIds: string[]) => {
 // `in_review` is the queue, oldest submission first. Every other state is the
 // status index, newest first (course IDs are UUIDv7), with taken_down and
 // archived splitting the archived courses on `takedown`, and draft and
-// archived leaving out the courses waiting for review.
+// archived leaving out the courses waiting for review. `title` keeps the
+// courses whose title contains it, ignoring case.
 const readPage = async (
   coreTable: CoreTable,
   state: CourseReviewState,
+  title: string | undefined,
   cursor: string | undefined,
   limit: number,
 ) => {
-  if (state === 'in_review') {
-    const page = await withCursor(cursor, () =>
-      coreTable.entities.courseReviewQueueEntry.query
-        .primary({})
-        .go({ cursor, limit }),
-    );
-    return {
-      courses: await readCourses(
-        coreTable,
-        page.data.map(({ courseId }) => courseId),
-      ),
-      cursor: page.cursor,
-    };
-  }
+  const needle = title?.toLowerCase();
+  const matches = (course: NonNullable<StoredCourse>) =>
+    needle === undefined || course.title.toLowerCase().includes(needle);
+  // Narrowed by the queue branch below, which never reads the status index.
   const status = state === 'taken_down' ? 'archived' : state;
-  // `limit` counts items before the filter, so a page can come back short or
+  // `limit` counts items before the filters, so a page can come back short or
   // empty with a cursor. Read on until `limit` are kept or the index ends; the
   // cursor then resumes after the last item read.
   const courses: NonNullable<StoredCourse>[] = [];
   let next: string | null = cursor ?? null;
   do {
     const from: string | undefined = next ?? undefined;
-    const page = await withCursor(cursor, () =>
-      coreTable.entities.course.query
-        .byStatus({ status })
-        .where(({ submittedForReviewAt, takedown }, { exists, notExists }) => {
-          const notWaiting = notExists(submittedForReviewAt);
-          if (state === 'taken_down') {
-            return `${notWaiting} AND ${exists(takedown)}`;
-          }
-          if (state === 'archived') {
-            return `${notWaiting} AND ${notExists(takedown)}`;
-          }
-          return notWaiting;
-        })
-        .go({ cursor: from, limit: limit - courses.length, order: 'desc' }),
-    );
-    courses.push(...page.data);
-    next = page.cursor;
+    const size = limit - courses.length;
+    let read: NonNullable<StoredCourse>[];
+    if (state === 'in_review') {
+      const page = await withCursor(cursor, () =>
+        coreTable.entities.courseReviewQueueEntry.query
+          .primary({})
+          .go({ cursor: from, limit: size }),
+      );
+      read = await readCourses(
+        coreTable,
+        page.data.map(({ courseId }) => courseId),
+      );
+      next = page.cursor;
+    } else {
+      const page = await withCursor(cursor, () =>
+        coreTable.entities.course.query
+          .byStatus({ status: status as Exclude<typeof status, 'in_review'> })
+          .where(
+            ({ submittedForReviewAt, takedown }, { exists, notExists }) => {
+              const notWaiting = notExists(submittedForReviewAt);
+              if (state === 'taken_down') {
+                return `${notWaiting} AND ${exists(takedown)}`;
+              }
+              if (state === 'archived') {
+                return `${notWaiting} AND ${notExists(takedown)}`;
+              }
+              return notWaiting;
+            },
+          )
+          .go({ cursor: from, limit: size, order: 'desc' }),
+      );
+      read = page.data;
+      next = page.cursor;
+    }
+    courses.push(...read.filter(matches));
   } while (courses.length < limit && next !== null);
   return { courses, cursor: next };
 };
@@ -209,8 +219,8 @@ const listCourses = adminProcedure
   .input(ListAdminCoursesInputSchema)
   .output(ListAdminCoursesOutputSchema)
   .query(async ({ ctx, input }) => {
-    const { state, cursor, limit } = input;
-    const page = await readPage(ctx.coreTable, state, cursor, limit);
+    const { state, title, cursor, limit } = input;
+    const page = await readPage(ctx.coreTable, state, title, cursor, limit);
     const instructors = await readInstructors(
       ctx.coreTable,
       page.courses.map(({ courseId }) => courseId),

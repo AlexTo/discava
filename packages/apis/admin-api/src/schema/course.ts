@@ -54,6 +54,8 @@ export const AdminCourseSummarySchema = z.object({
 
 export const ListAdminCoursesInputSchema = z.object({
   state: CourseReviewStateSchema,
+  // Only courses whose title contains this text, ignoring case.
+  title: z.string().trim().min(1).max(200).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
