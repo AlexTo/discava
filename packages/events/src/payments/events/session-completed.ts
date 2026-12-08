@@ -90,7 +90,15 @@ export const handleSessionCompleted = async (
       receivedCurrency: session.currency,
     });
     if (order.status === 'pending') {
-      if (await refundUndeliverable(coreTable, order, 'mismatch', deps.now())) {
+      if (
+        await refundUndeliverable(
+          coreTable,
+          order,
+          'mismatch',
+          deps.now(),
+          paymentIntentId,
+        )
+      ) {
         await refund(deps, orderId, paymentIntentId);
       }
     } else if (isUndeliverableRefund(order)) {
@@ -129,7 +137,15 @@ export const handleSessionCompleted = async (
   });
   // The decision is recorded before money moves, and only the delivery that
   // wins the conditional `pending` write refunds.
-  if (await refundUndeliverable(coreTable, order, settled.reason, deps.now())) {
+  if (
+    await refundUndeliverable(
+      coreTable,
+      order,
+      settled.reason,
+      deps.now(),
+      paymentIntentId,
+    )
+  ) {
     await refund(deps, orderId, paymentIntentId);
   }
 };

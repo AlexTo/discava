@@ -54,4 +54,27 @@ describe('GradingForm focus', () => {
       expect(screen.getByText(/^Returned: 8 \/ 10/).closest('p')).toHaveFocus(),
     );
   });
+
+  it('says a resubmission was requested, not "Grade returned"', async () => {
+    const { user } = renderWithInstructorApi(
+      <GradingForm
+        courseId="c1"
+        contentItemId="i1"
+        userId="u1"
+        maxPoints={10}
+        submission={{ ...submission, state: 'submitted' as const }}
+      />,
+      {
+        handlers: { 'assignmentSubmission.requestResubmission': () => ({}) },
+      },
+    );
+
+    await user.type(screen.getByLabelText('Feedback'), 'Add sources');
+    await user.click(
+      screen.getByRole('button', { name: 'Request resubmission' }),
+    );
+
+    expect(await screen.findByText('Resubmission requested')).toBeVisible();
+    expect(screen.queryByText('Grade returned')).not.toBeInTheDocument();
+  });
 });

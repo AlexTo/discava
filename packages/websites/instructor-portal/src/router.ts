@@ -2,6 +2,10 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import {
+  parseSearch,
+  stringifySearch,
+} from '@discava/common-web-utils/search-text';
 import { createRouter } from '@tanstack/react-router';
 import { RootNotFound } from './components/not-found';
 import { routeTree } from './routeTree.gen';
@@ -10,6 +14,8 @@ import { routeTree } from './routeTree.gen';
 // above <RouterProvider> and can't use useNavigate) can navigate with it.
 export const router = createRouter({
   routeTree,
+  parseSearch,
+  stringifySearch,
   defaultNotFoundComponent: RootNotFound,
   context: { runtimeConfig: undefined, auth: undefined },
 });

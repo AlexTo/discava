@@ -85,6 +85,19 @@ export const activeCourseCheck = (
     : entities.course.check({ courseId }).where(active).commit();
 };
 
+// Lets a transaction land only while the course is still a draft, and stamps
+// its `updatedAt`. A course waiting for review is still a draft, and a
+// permanent delete leaves no record behind carrying a newer `updatedAt`.
+export const stampDraftCourse = (
+  entities: TransactionEntities,
+  courseId: string,
+): TransactionItems[number] =>
+  entities.course
+    .patch({ courseId })
+    .set({ updatedAt: new Date().toISOString() })
+    .where((attr, op) => op.eq(attr.status, 'draft'))
+    .commit();
+
 // Condition checks that let a transaction land only while the course and
 // every ancestor still exist and aren't archived. They go first in the
 // transaction: their position is how a cancellation is attributed back to

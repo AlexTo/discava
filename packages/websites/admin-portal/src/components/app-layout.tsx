@@ -40,6 +40,12 @@ export const segmentLabels = {
   branding: 'Branding',
 };
 
+// Shown for a path parameter whose title hasn't loaded (or failed to), so the
+// breadcrumb never shows an ID.
+const paramLabels = {
+  courseId: 'Course',
+};
+
 // Beside the shared "Notification settings" entry.
 const userMenuItems: UserMenuItem[] = [
   { label: 'Branding', to: '/settings/branding' },
@@ -51,6 +57,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => (
     label="Admin"
     navItems={navItems}
     segmentLabels={segmentLabels}
+    paramLabels={paramLabels}
     userMenuItems={userMenuItems}
   >
     {children}

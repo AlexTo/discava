@@ -111,7 +111,11 @@ export const publishCourse = async (page: Page) => {
   }
   await submitCourseForReview(page);
   const admin = await apiUser('Reviewer', ['admin']);
-  await admin.admin.course.approve.mutate({ courseId });
+  const { updatedAt } = await admin.admin.course.get.query({ courseId });
+  await admin.admin.course.approve.mutate({
+    courseId,
+    reviewedUpTo: updatedAt,
+  });
   await page.reload();
   await expect(page.getByText('Published', { exact: true })).toBeVisible();
 };
