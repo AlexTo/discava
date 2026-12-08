@@ -162,8 +162,11 @@ export const evaluateCertificateCriteria = ({
     // "passes". The certificate lists the mark the student passed against,
     // which is at most their best score.
     const currentMark = settings.passMarkPercent as number;
-    // Only set together with `passedAt`.
-    const passedMark = summary?.passedMarkPercent ?? 0;
+    // Only set together with `passedAt`. A pass recorded before it existed has
+    // none, and is judged as it was then: best score at or above the mark.
+    const passedMark =
+      summary?.passedMarkPercent ??
+      (summary?.passedAt && summary.bestScore >= currentMark ? currentMark : 0);
     const hasPassed = passedMark > 0;
     const passMark = hasPassed
       ? Math.min(currentMark, passedMark)
