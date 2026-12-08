@@ -67,16 +67,9 @@ const invokeLambda = async (stage: string): Promise<InvokeReindex> => {
     return stdout.trim();
   };
 
-  const functionName = findStackFunction(
-    aws,
-    `${stageName}-StreamRouter`,
-    'TranscriptReindex',
-  );
-  if (!functionName) {
-    return fail(
-      `No transcript-reindex function found in ${stageName}-StreamRouter`,
-    );
-  }
+  const functionName =
+    findStackFunction(aws, `${stageName}-StreamRouter`, 'TranscriptReindex') ??
+    fail(`No transcript-reindex function found in ${stageName}-StreamRouter`);
   console.error(`[reindex-transcripts] Invoking ${functionName}`);
 
   return async (event) => {

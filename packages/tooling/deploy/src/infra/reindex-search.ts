@@ -49,14 +49,9 @@ const aws = (...args: string[]) => {
   return stdout.trim();
 };
 
-const functionName = findStackFunction(
-  aws,
-  `${stageName}-CoreApi`,
-  'SearchReindex',
-);
-if (!functionName) {
+const functionName =
+  findStackFunction(aws, `${stageName}-CoreApi`, 'SearchReindex') ??
   fail(`No search-reindex function found in ${stageName}-CoreApi`);
-}
 
 console.error(`[reindex-search] Invoking ${functionName}`);
 const dir = mkdtempSync(join(tmpdir(), 'reindex-search-'));
