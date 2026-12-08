@@ -77,6 +77,24 @@ describe('AnnouncementForm', () => {
     expect(calls).toEqual([]);
   });
 
+  it('treats text that was typed then deleted as missing, with no request', async () => {
+    const { calls, user } = renderWithInstructorApi(
+      <AnnouncementForm courseId={COURSE_ID} />,
+    );
+    await user.type(screen.getByLabelText('Title'), 'Welcome');
+    const editor = screen.getByLabelText('Announcement text');
+    await user.type(editor, 'Hello');
+    await user.type(editor, '{Backspace>5/}');
+    await user.click(screen.getByRole('button', { name: 'Post announcement' }));
+
+    expect(
+      screen.getByText('Announcement text is required'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(editor).toHaveFocus());
+    expect(editor).toBeInvalid();
+    expect(calls).toEqual([]);
+  });
+
   it('posts with a UUID v7, refreshes the list and starts a new post with a new id', async () => {
     const { calls, queryClient, user } = renderWithInstructorApi(
       <AnnouncementForm courseId={COURSE_ID} />,

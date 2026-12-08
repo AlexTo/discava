@@ -38,6 +38,7 @@ import { useInstructorApi } from '../../../../../../api';
 import { RichTextEditor } from '../rich-text-editor';
 import { ROW_CONTROLS } from '../sortable-list';
 import { studentActivityNote } from '../student-activity';
+import { plainText } from './quiz/quiz-form';
 
 export function EditLessonTextDialog({
   courseId,
@@ -82,7 +83,10 @@ export function EditLessonTextDialog({
     setSaveError(undefined);
     const found = {
       title: titleValue.trim() ? undefined : 'Enter a title.',
-      body: bodyValue ? undefined : 'Write the text students will read.',
+      body:
+        bodyValue && plainText(bodyValue)
+          ? undefined
+          : 'Write the text students will read.',
     };
     setProblems(found);
     if (found.title || found.body || !bodyValue) {

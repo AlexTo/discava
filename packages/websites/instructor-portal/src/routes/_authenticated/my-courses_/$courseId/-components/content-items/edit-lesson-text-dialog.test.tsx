@@ -93,6 +93,23 @@ describe('EditLessonTextDialog', () => {
       expect(screen.getByLabelText('Title')).toBeValid();
     });
 
+    it('treats body text that was typed then deleted as missing, with no request', async () => {
+      const { calls, user } = renderAddDialog();
+
+      await user.click(screen.getByRole('button', { name: 'Add text' }));
+      await user.type(screen.getByLabelText('Title'), 'Key concepts');
+      const body = screen.getByLabelText('Body');
+      await user.type(body, 'Hello');
+      await user.type(body, '{Backspace>5/}');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(body).toHaveFocus());
+      expect(body).toHaveAccessibleDescription(
+        'Write the text students will read.',
+      );
+      expect(calls).toEqual([]);
+    });
+
     it('creates the text item, closes, and refreshes the course view', async () => {
       const { calls, queryClient, optionsProxy, user } = renderAddDialog({
         'contentItem.createText': () => ({ contentItemId: CONTENT_ITEM_ID }),
