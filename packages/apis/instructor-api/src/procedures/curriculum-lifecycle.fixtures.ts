@@ -152,12 +152,14 @@ export const renderCondition = (
     ne: (name: string, value: unknown) => `${name} <> ${value}`,
   });
 
-// The check that ends a draft course's permanent delete: the course must
-// still be a draft when it commits.
+// The write that ends a draft course's permanent delete: the course must
+// still be a draft when it commits, and its `updatedAt` is stamped so a
+// review sees the removal.
 export const draftCourseCheck = (courseId: string) => ({
   entity: 'course',
-  op: 'check',
+  op: 'patch',
   key: { courseId },
+  set: { updatedAt: expect.any(String) },
   condition: 'status = draft',
 });
 

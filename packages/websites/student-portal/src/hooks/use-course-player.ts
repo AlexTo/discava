@@ -40,6 +40,12 @@ export const lessonDueAt = (lesson: PlayerLesson) => {
 export const errorCode = (error: unknown) =>
   (error as { data?: { code?: string } } | null)?.data?.code;
 
+// Whether the course is no longer the caller's to read: course.view answers
+// FORBIDDEN or NOT_FOUND once their enrolment ended, even if an earlier answer
+// is still cached.
+const isUnavailable = (error: unknown) =>
+  ['FORBIDDEN', 'NOT_FOUND'].includes(errorCode(error) ?? '');
+
 // What the course home and lesson pages read from useCoursePlayer. Spelled
 // out rather than inferred: the inferred type names tRPC's internal error
 // shapes, which tsc can't reference from here (TS2883).
@@ -126,6 +132,26 @@ const refetchProgress = (
   });
 };
 
+// Drops what the course player cached for a course, once the student's
+// enrolment in it has ended (they left, or a refund ended it): none of it is
+// theirs to see any more.
+export const removeCoursePlayerQueries = (
+  queryClient: QueryClient,
+  trpc: CoreApi,
+  courseId: string,
+) => {
+  for (const queryKey of [
+    trpc.course.view.queryKey({ courseId }),
+    trpc.course.myItemCompletions.queryKey({ courseId }),
+    trpc.course.myLessonProgress.queryKey({ courseId }),
+    trpc.certificate.requirements.queryKey({ courseId }),
+    trpc.announcement.list.infiniteQueryKey({ courseId }),
+    awaitedKey(courseId),
+  ]) {
+    queryClient.removeQueries({ queryKey });
+  }
+};
+
 // Starts waiting for the recalculation a completion causes.
 export const awaitProgressRecalculation = (
   queryClient: QueryClient,
@@ -179,9 +205,13 @@ const pollWhileRecalculating =
 export function useCoursePlayer(courseId: string): CoursePlayer {
   const trpc = useCoreApi();
   const courseQuery = useQuery(trpc.course.view.queryOptions({ courseId }));
+  // A failed refetch keeps the cached course; when it failed because the
+  // course is no longer the caller's, that copy must not be shown.
+  const unavailable = isUnavailable(courseQuery.error);
   // A reviewer has no enrolment, completions or progress, and each of these
   // would throw for them, so they aren't asked for.
-  const reviewer = courseQuery.data?.viewer === 'reviewer';
+  const course = unavailable ? undefined : courseQuery.data;
+  const reviewer = course?.viewer === 'reviewer';
   // Only for a course the caller may read: course.view answers FORBIDDEN or
   // NOT_FOUND for anyone else, and these would only say the same.
   const enabled = courseQuery.isSuccess && !reviewer;
@@ -203,7 +233,6 @@ export function useCoursePlayer(courseId: string): CoursePlayer {
     ),
   );
 
-  const course = courseQuery.data;
   const derived = useMemo(() => {
     const lessons: CourseLesson[] = (course?.modules ?? []).flatMap(
       (module, moduleIndex) =>
@@ -278,7 +307,7 @@ export function useCoursePlayer(courseId: string): CoursePlayer {
       }
     },
     course,
-    enrolment: enrolmentQuery.data,
+    enrolment: unavailable ? undefined : enrolmentQuery.data,
     reviewer,
     // An archived course is read-only: its items can't be completed. A
     // reviewer's reading is never saved.

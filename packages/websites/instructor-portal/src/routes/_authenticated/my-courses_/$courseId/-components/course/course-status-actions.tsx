@@ -24,8 +24,10 @@ import { type RefObject, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 
 // Draft: Publish, or Submit for review when the stage requires it. Waiting
-// for review: when it was submitted. Taken down: Submit for review. Archived:
-// Restore. A published course has none.
+// for review: when it was submitted. Taken down: Submit for review, or Ask for
+// it to be restored when the stage doesn't require review (the same action: it
+// puts the course in the administrators' queue). Archived: Restore. A
+// published course has none.
 export function CourseStatusActions(props: CourseStatusActionsProps) {
   // The withdraw dialog lives here, not in the in-review branch: when an
   // administrator decides first, the refreshed course leaves that branch and
@@ -73,7 +75,7 @@ function StatusActions({
   switch (review.state) {
     case 'draft':
       return review.required ? (
-        <SubmitForReviewDialog courseId={courseId} />
+        <SubmitForReviewDialog courseId={courseId} asRestore={false} />
       ) : (
         <PublishCourseDialog courseId={courseId} title={title} />
       );
@@ -81,10 +83,14 @@ function StatusActions({
       return (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
-            An administrator took this course down. Fix what the reason says,
-            then submit it for review to bring it back.
+            {review.required
+              ? 'An administrator took this course down. Fix what the reason says, then submit it for review to bring it back.'
+              : 'An administrator took this course down. Fix what the reason says, then ask for it to be restored.'}
           </p>
-          <SubmitForReviewDialog courseId={courseId} />
+          <SubmitForReviewDialog
+            courseId={courseId}
+            asRestore={!review.required}
+          />
         </div>
       );
     case 'in_review':
@@ -114,7 +120,16 @@ function StatusActions({
   }
 }
 
-function SubmitForReviewDialog({ courseId }: { courseId: string }) {
+// Without required review the only course that can be submitted is a taken-down
+// one, and the action is worded as asking for a restore.
+function SubmitForReviewDialog({
+  courseId,
+  asRestore,
+}: {
+  courseId: string;
+  asRestore: boolean;
+}) {
+  const label = asRestore ? 'Ask for it to be restored' : 'Submit for review';
   const [open, setOpen] = useState(false);
   const { course } = useInstructorApi();
   const queryClient = useQueryClient();
@@ -139,7 +154,7 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
         }}
       >
         <AlertDialogTrigger asChild>
-          <Button type="button">Submit for review</Button>
+          <Button type="button">{label}</Button>
         </AlertDialogTrigger>
         <AlertDialogContent
           className="sm:max-w-md"
@@ -153,16 +168,23 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>Submit for review</AlertDialogTitle>
+            <AlertDialogTitle>{label}</AlertDialogTitle>
             <AlertDialogDescription>
-              An administrator checks your course before learners can see it.
-              You can keep editing while you wait. The course needs at least one
-              visible content item before it can be submitted.
+              {asRestore
+                ? 'An administrator decides whether to bring the course back for learners. You can keep editing while you wait. The course needs at least one visible content item before it can be restored.'
+                : 'An administrator checks your course before learners can see it. You can keep editing while you wait. The course needs at least one visible content item before it can be submitted.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           {isError && (
-            <ErrorAlert type="error" header="Couldn't submit the course">
+            <ErrorAlert
+              type="error"
+              header={
+                asRestore
+                  ? "Couldn't ask for the course to be restored"
+                  : "Couldn't submit the course"
+              }
+            >
               {apiErrorMessage(error)}
             </ErrorAlert>
           )}
@@ -172,7 +194,7 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
             <PendingButton
               type="button"
               pending={isPending}
-              pendingLabel="Submitting…"
+              pendingLabel={asRestore ? 'Asking…' : 'Submitting…'}
               onClick={async () => {
                 try {
                   await submitForReview({ courseId });
@@ -189,12 +211,20 @@ function SubmitForReviewDialog({ courseId }: { courseId: string }) {
                 });
               }}
             >
-              Submit for review
+              {label}
             </PendingButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <StatusMessage message={isSuccess ? 'Submitted for review.' : null} />
+      <StatusMessage
+        message={
+          isSuccess
+            ? asRestore
+              ? 'Asked for the course to be restored.'
+              : 'Submitted for review.'
+            : null
+        }
+      />
     </>
   );
 }

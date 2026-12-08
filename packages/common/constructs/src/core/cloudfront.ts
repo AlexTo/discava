@@ -18,3 +18,14 @@ export const findCloudFrontDomainNames = (
     cfnDistribution.distributionConfig as CfnDistribution.DistributionConfigProperty;
   return [distribution.domainName, ...(distributionConfig.aliases ?? [])];
 };
+
+/**
+ * The domain users load the distribution from: its first alias (the one the
+ * stack's portal URL uses), else its default `*.cloudfront.net` domain.
+ */
+export const findCloudFrontPrimaryDomainName = (
+  distribution: Distribution,
+): string => {
+  const [defaultDomain, ...aliases] = findCloudFrontDomainNames(distribution);
+  return aliases[0] ?? defaultDomain;
+};

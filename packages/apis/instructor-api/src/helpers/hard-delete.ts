@@ -9,6 +9,7 @@ import {
   cancellationReasons,
   failedAt,
   hasTransactionConflict,
+  refreshInstructorCourseUpdatedAt,
 } from '@discava/core-table';
 import { TRPCError } from '@trpc/server';
 import {
@@ -176,6 +177,12 @@ export const hardDeleteCurriculumNode = async (
       code: staleContentItem ? 'CONFLICT' : 'INTERNAL_SERVER_ERROR',
       message: staleContentItem ? messages.contentItemChanged : messages.failed,
     });
+  }
+
+  // The draft check stamped the course's updatedAt: its instructors keep a
+  // copy.
+  if (draftCourseId !== undefined) {
+    await refreshInstructorCourseUpdatedAt(coreTable, draftCourseId);
   }
 
   // Best-effort: the DynamoDB records are the source of truth for the

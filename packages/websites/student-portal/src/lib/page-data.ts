@@ -10,9 +10,6 @@ import type { TRPCOptionsProxy } from '@trpc/tanstack-react-query';
 const PAGE_DATA_ID = 'discava-page-data';
 // The reviews' page size the course page asks for.
 const REVIEW_PAGE_SIZE = 10;
-// How long seeded answers count as fresh: the page renderer's own cache time,
-// so the first render never asks the API again for what it was just sent.
-const SEEDED_STALE_MS = 5 * 60 * 1000;
 
 type Trpc = TRPCOptionsProxy<AppRouter>;
 type PageData = Record<string, unknown>;
@@ -41,7 +38,8 @@ const readPageData = (): PageData | undefined => {
 /**
  * Puts what the page renderer wrote into the page (`#discava-page-data`, keyed
  * by tRPC path) into the query cache under the keys the components use, so a
- * landing page or profile shows its content at first paint with no request.
+ * landing page or profile shows its content at first paint. The seeded data
+ * is initial data only: it counts as stale, so the API is asked again on mount.
  * Reads the element once and removes it.
  */
 export const seedFromPageData = (
@@ -54,8 +52,11 @@ export const seedFromPageData = (
   }
 
   const seed = (key: readonly unknown[], value: unknown) => {
-    queryClient.setQueryData(key, value);
-    queryClient.setQueryDefaults(key, { staleTime: SEEDED_STALE_MS });
+    // `updatedAt: 0` makes the seeded answer stale at once: it is what the
+    // first paint shows, but the page renderer's copy can be minutes old (it is
+    // cached by CloudFront), so each observer's mount refetches the API's
+    // current answer.
+    queryClient.setQueryData(key, value, { updatedAt: 0 });
   };
 
   const course = data['course.publicView'];

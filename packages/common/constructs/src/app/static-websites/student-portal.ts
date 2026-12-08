@@ -5,6 +5,7 @@
 import { Duration } from 'aws-cdk-lib';
 import {
   AllowedMethods,
+  CacheHeaderBehavior,
   CachePolicy,
   Function as CloudFrontFunction,
   FunctionCode,
@@ -115,14 +116,16 @@ export class StudentPortal extends StaticWebsite {
     });
     const origin = FunctionUrlOrigin.withOriginAccessControl(functionUrl);
 
-    // Keyed on the path alone: no query, cookies or headers reach the cache
-    // key, and the renderer gets only the viewer's host (`x-discava-host`), so
-    // a response never depends on who asks. The renderer's `s-maxage` is
-    // honoured, up to five minutes.
+    // Keyed on the path and the viewer's host (`x-discava-host`, set by the
+    // `ForwardHost` function): the renderer writes that host into canonical
+    // links, `og:url`, sitemap entries and robots.txt, so each alias needs its
+    // own entry. No query or cookies reach the cache key. The renderer's
+    // `s-maxage` is honoured, up to five minutes.
     const cachePolicy = new CachePolicy(this, 'PageRendererCachePolicy', {
       minTtl: Duration.seconds(0),
       defaultTtl: Duration.seconds(0),
       maxTtl: Duration.seconds(300),
+      headerBehavior: CacheHeaderBehavior.allowList('x-discava-host'),
     });
     const originRequestPolicy = new OriginRequestPolicy(
       this,
