@@ -256,7 +256,11 @@ function MyLearning() {
                 </>
               }
               renderCard={(course) => (
-                <CourseProgressCard key={course.courseId} course={course} />
+                <CourseProgressCard
+                  key={course.courseId}
+                  course={course}
+                  headingLevel="h2"
+                />
               )}
             />
           </TabsContent>
@@ -268,7 +272,11 @@ function MyLearning() {
                 const certificate = certificatesByCourse.get(course.courseId);
                 return (
                   <div key={course.courseId} className="flex flex-col gap-3">
-                    <CourseProgressCard course={course} className="flex-1" />
+                    <CourseProgressCard
+                      course={course}
+                      className="flex-1"
+                      headingLevel="h2"
+                    />
                     {certificate ? (
                       <CertificateActions
                         courseId={course.courseId}
