@@ -123,6 +123,13 @@ test('an instructor reviews, returns and amends submitted work', async ({
     await expect(
       studentPage.getByText(`Resubmission requested: "${ASSIGNMENT}"`),
     ).toBeVisible();
+    // An item is a link, so it can be opened in a new tab.
+    await expect(
+      studentPage.getByRole('link', {
+        name: new RegExp(`Resubmission requested: "${ASSIGNMENT}"`),
+      }),
+    ).toHaveAttribute('href', /.+/);
+    await screenshot(studentPage, 'notification bell items are links');
   });
 
   await test.step('the student resubmits and the work waits again at version 2', async () => {
