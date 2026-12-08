@@ -68,7 +68,7 @@
 ### 📚 For instructors
 
 - 🎬 Build courses from video, text, files, quizzes and assignments, and add questions to a video's timeline
-- 📨 When review is on, submit a finished course for review and be notified when an administrator approves it and it goes live
+- 📨 When review is on, submit a finished course for review and be notified when an administrator approves it and it goes live, or sends it back with feedback. Withdraw it while it waits, follow its review history, and resubmit a course that was taken down
 - ✏️ Keep editing a course after it's published, and give it a public landing page with a preview video and your instructor profile that search engines can find
 - 👀 Mark lessons as free previews that anyone can watch before enrolling
 - 🌐 Choose the languages your captions are machine-translated into, or upload your own caption file, which always wins
@@ -84,7 +84,10 @@
 ### 🛡️ For admins
 
 - 🗂️ Manage the category taxonomy that organises the catalogue
-- ✅ Review newly submitted courses in a queue, look through each one as a learner would, and approve it to publish it
+- ✅ Review submitted courses in a queue, oldest first, and read each one as a learner would without enrolling. Approve it to publish it, or send it back with feedback. Approval is refused if the course changed after you read it
+- 🏠 See on the admin home how many courses are waiting for review and for how long, and have new submissions emailed to the addresses you choose
+- 🚫 Take down a live course with a reason, and restore it later. Enrolled learners keep read-only access while it is down
+- 🔎 Find any course by title, or filter the course list by state
 - ⭐ Moderate course reviews from one admin portal
 - 🎨 Brand the platform with your logo, icon, name, share image and colour, or reset to the default
 - 🏆 Revoke and restore any certificate, with a recorded reason
