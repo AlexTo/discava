@@ -17,6 +17,7 @@
 ### Session 2026-11-30
 
 Resolved without asking, using the recommended defaults (non-interactive run). Each is listed again under "Decisions to confirm" in the pull request.
+The maintainer confirmed every answer below unchanged on 2026-12-08 (T047).
 
 - Q: Does review apply only to a course's first publication, or also to edits of a published course? → A: First publication only, plus bringing a taken-down course back. Edits to a published course go live as today (live course editing); takedown is the control for them.
 - Q: What do learners already enrolled in a course keep when it is taken down? → A: What they keep when an instructor archives a course today: they can open and read it, read-only, with their progress and certificates, and see that it is no longer available. New enrolments, checkouts and free previews stop, and a checkout that completes afterwards is refunded as for an archived course.
