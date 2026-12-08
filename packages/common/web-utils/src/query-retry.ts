@@ -17,10 +17,16 @@ const COLD_START_STEADY_DELAY_MS = 20_000;
 // being told to slow down.
 const RETRYABLE_CLIENT_ERRORS = new Set([408, 429]);
 
-// The HTTP status of a tRPC error, which the APIs put in its `data`.
+// The HTTP status of a tRPC error, which the APIs put in its `data`. An
+// answer API Gateway gives itself (an expired session, throttling) isn't
+// tRPC's, so its status is only on the response the client kept (#1698).
 export const httpStatusOf = (error: unknown): number | undefined => {
-  const status = (error as { data?: { httpStatus?: unknown } } | null)?.data
-    ?.httpStatus;
+  const { data, meta } =
+    (error as {
+      data?: { httpStatus?: unknown };
+      meta?: { response?: { status?: unknown } };
+    } | null) ?? {};
+  const status = data?.httpStatus ?? meta?.response?.status;
   return typeof status === 'number' ? status : undefined;
 };
 
