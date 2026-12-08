@@ -2,7 +2,7 @@
 
 **Branch**: `20261116-013315-stripe-checkout` | **Date**: 2026-11-16 (amended 2026-11-18: admin-configured Stripe; 2026-11-19: learner refunds and leaving a course) | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261116-013315-stripe-checkout/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261116-013315-stripe-checkout/spec.md`
 
 ## Summary
 
@@ -105,7 +105,7 @@ No violations, so Complexity Tracking is empty.
 ### Documentation (this feature)
 
 ```text
-specs/20261116-013315-stripe-checkout/
+specs/_archive/20261116-013315-stripe-checkout/
 ├── plan.md
 ├── research.md
 ├── data-model.md
