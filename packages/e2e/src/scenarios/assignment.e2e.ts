@@ -32,6 +32,7 @@ import {
 } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
+import { expectTargetAtLeast24 } from '../helpers/viewport.js';
 
 // Submitting to an upload assignment (#102): the file goes to S3Mock's upload
 // bucket through the presigned PUT, core-api copies it into a folder of its
@@ -370,6 +371,9 @@ test.describe('submitting to an upload assignment', () => {
         timeout: 30_000,
       });
       // Waiting for grading again, with the request still reachable.
+      await expectTargetAtLeast24(
+        item.getByRole('button', { name: /Earlier feedback/ }),
+      );
       await item.getByRole('button', { name: /Earlier feedback/ }).click();
       await expect(item.getByText('Cite your sources')).toBeVisible();
       const current =
