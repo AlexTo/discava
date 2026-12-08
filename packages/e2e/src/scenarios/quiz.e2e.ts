@@ -257,4 +257,19 @@ test('an instructor keeps their place in the quiz builder and the course editor'
       )
       .toBe(true);
   });
+
+  await test.step('deleting the last lesson focuses "New lesson" in the empty module', async () => {
+    await page
+      .getByRole('button', { name: 'Remove lesson Lesson two' })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Delete lesson' })
+      .getByRole('button', { name: 'Delete lesson' })
+      .click();
+    await expect(page.getByText('No lessons yet')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'New lesson' }),
+    ).toBeFocused();
+    await screenshot(page, 'last lesson deleted focus on new lesson');
+  });
 });
