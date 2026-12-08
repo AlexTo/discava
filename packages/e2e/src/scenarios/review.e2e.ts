@@ -106,9 +106,15 @@ test.describe('course reviews in the instructor portal', () => {
     await screenshot(page, 'a review waiting for a response');
 
     await page.getByRole('button', { name: /^Respond to .* review$/ }).click();
-    await page
-      .getByRole('textbox', { name: 'Response', exact: true })
-      .fill('Thanks, Sam!');
+    const response = page.getByRole('textbox', {
+      name: 'Response',
+      exact: true,
+    });
+    await page.getByRole('button', { name: 'Save response' }).click();
+    await expect(page.getByText('Write a response')).toBeVisible();
+    await expect(response).toBeFocused();
+    await screenshot(page, 'an empty response refused with an error');
+    await response.fill('Thanks, Sam!');
     await screenshot(page, 'the response dialog');
     await page.getByRole('button', { name: 'Save response' }).click();
     await expect(page.getByText('Thanks, Sam!')).toBeVisible();
