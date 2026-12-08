@@ -22,6 +22,12 @@ export interface NotificationType<P extends string = string> {
   params: readonly P[];
   emailPolicy: EmailPolicy;
   /**
+   * Who can receive it: `instructor` types are about courses the user
+   * teaches and are only offered in settings to instructors and admins.
+   * Leave out for a type every user can receive.
+   */
+  audience?: 'instructor';
+  /**
    * This type's email follows the named type's setting, unsubscribe and
    * label. The named type exists, has none itself and has the same policy.
    */
@@ -122,6 +128,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'assignment.submissions_received': defineType({
     id: 'assignment.submissions_received',
+    audience: 'instructor',
     name: 'New assignment submissions',
     description:
       'Students submit work to an assignment in a course you teach (once a day per assignment).',
@@ -167,6 +174,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'course_review.approved': defineType({
     id: 'course_review.approved',
+    audience: 'instructor',
     name: 'Course approved',
     description: 'An administrator approves a course you teach for publishing.',
     params: ['courseId', 'courseTitle'],
@@ -179,6 +187,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'course_review.changes_requested': defineType({
     id: 'course_review.changes_requested',
+    audience: 'instructor',
     name: 'Course changes requested',
     description:
       'An administrator asks for changes to a course you submitted for review.',
@@ -192,6 +201,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'course_review.taken_down': defineType({
     id: 'course_review.taken_down',
+    audience: 'instructor',
     name: 'Course taken down',
     description: 'An administrator takes down a course you teach.',
     params: ['courseId', 'courseTitle', 'message'],
@@ -204,6 +214,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'course_review.restored': defineType({
     id: 'course_review.restored',
+    audience: 'instructor',
     name: 'Course restored',
     description: 'An administrator lifts the takedown of a course you teach.',
     params: ['courseId', 'courseTitle'],
@@ -303,7 +314,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'order.refunded': defineType({
     id: 'order.refunded',
-    name: 'Refunds',
+    name: 'Refund completed',
     description: 'A refund of a course you bought has gone through.',
     params: ['courseTitle', 'courseId', 'amount'],
     emailPolicy: 'required',
@@ -315,7 +326,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'order.refund_failed': defineType({
     id: 'order.refund_failed',
-    name: 'Refunds',
+    name: 'Refund failed',
     description: 'A refund of a course you bought has failed.',
     params: ['courseTitle', 'courseId'],
     emailPolicy: 'required',
@@ -327,7 +338,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'order.refund_failed_operator': defineType({
     id: 'order.refund_failed_operator',
-    name: 'Refunds',
+    name: 'Refund failed',
     description:
       'A refund of a course you bought, made by the platform operator, has failed.',
     params: ['courseTitle', 'courseId'],
@@ -341,7 +352,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'order.refund_failed_repurchased': defineType({
     id: 'order.refund_failed_repurchased',
-    name: 'Refunds',
+    name: 'Refund failed',
     description:
       'A refund of an earlier purchase of a course you bought again has failed.',
     params: ['courseTitle', 'courseId'],
@@ -355,7 +366,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'order.refund_failed_automatic': defineType({
     id: 'order.refund_failed_automatic',
-    name: 'Refunds',
+    name: 'Refund failed',
     description:
       'The automatic refund of a payment for a course you could not get has failed.',
     params: ['courseTitle', 'courseId'],
@@ -369,6 +380,7 @@ export const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   }),
   'review.received': defineType({
     id: 'review.received',
+    audience: 'instructor',
     name: 'Course reviews',
     description: 'A student reviews one of your courses.',
     params: ['courseId', 'courseTitle', 'rating'],
