@@ -54,7 +54,7 @@ describe('CourseCaptionLanguagesForm', () => {
 
     expect(await box('French (Français)')).toBeChecked();
     expect(await box('Spanish (Español)')).not.toBeChecked();
-    expect(screen.getByText('1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 languages chosen.')).toBeInTheDocument();
   });
 
   it('saves the list in the order languages were ticked, after the saved ones', async () => {
@@ -85,6 +85,24 @@ describe('CourseCaptionLanguagesForm', () => {
 
     expect(await box('English (English)')).toBeDisabled();
     expect(await box('Spanish (Español)')).toBeEnabled();
+  });
+
+  it('says why the unticked boxes are disabled at the limit', async () => {
+    renderForm({ languages: ['es-ES', 'fr-FR', 'de-DE'] });
+
+    const message = await screen.findByText(
+      '3 of 3 languages chosen. Untick one to choose another.',
+    );
+    expect(message).toBeVisible();
+    const list = screen.getByRole('list');
+    expect(list).toHaveAttribute('aria-describedby', message.id);
+  });
+
+  it('shows no limit message below the limit', async () => {
+    renderForm({ languages: ['es-ES'] });
+
+    await box('English (English)');
+    expect(screen.queryByText(/Untick one/)).not.toBeInTheDocument();
   });
 
   it('is unavailable when translation is off', async () => {

@@ -253,6 +253,13 @@ test('the course editor fits a phone', async ({ page }) => {
     await screenshot(page, 'course editor at phone width', { fullPage: true });
   });
 
+  await test.step('the landing page checklist\'s "Add it" links are big enough to hit', async () => {
+    const addIt = page.getByRole('link', { name: /^Add it: / });
+    for (const link of await addIt.all()) {
+      await expectTargetAtLeast24(link);
+    }
+  });
+
   await test.step('the editor does not scroll sideways at 200% text zoom on a desktop', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     // Scaling the root font size makes rem lengths follow, as text-only zoom
