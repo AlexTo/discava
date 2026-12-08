@@ -2,7 +2,7 @@
 
 **Branch**: `20261116-183449-stream-event-router` | **Date**: 2026-11-16 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261116-183449-stream-event-router/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261116-183449-stream-event-router/spec.md`
 
 ## Summary
 
@@ -90,7 +90,7 @@ No new counted or related record and no meaning changed, so no existing invarian
 ### Documentation (this feature)
 
 ```text
-specs/20261116-183449-stream-event-router/
+specs/_archive/20261116-183449-stream-event-router/
 ├── plan.md
 ├── research.md
 ├── data-model.md

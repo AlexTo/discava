@@ -5,7 +5,7 @@ description: "Task list for the core table stream event router"
 
 # Tasks: Core Table Stream Event Router
 
-**Input**: Design documents from `/specs/20261116-183449-stream-event-router/`
+**Input**: Design documents from `/specs/_archive/20261116-183449-stream-event-router/`
 
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 
