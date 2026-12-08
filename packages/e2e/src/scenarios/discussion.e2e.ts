@@ -86,6 +86,13 @@ test.describe('lesson discussions', () => {
     await expect(
       questions.getByText('It begins on the first line.'),
     ).toBeVisible();
+    // Opening the thread moves focus into it, and Back returns it to the
+    // question's button (#1812).
+    await expect(
+      page
+        .locator('[tabindex="-1"]', { hasText: 'It begins on the first line.' })
+        .first(),
+    ).toBeFocused();
     await expect(questions.getByText('1 upvote')).toBeVisible();
     await screenshot(page, 'a question with a classmate reply');
 
