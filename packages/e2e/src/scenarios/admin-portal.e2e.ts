@@ -277,9 +277,17 @@ test('Back to courses keeps the state and title the list was filtered by', async
   await page.getByLabel('Find by title').fill(title);
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('link', { name: title }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: title }),
+  ).toBeVisible();
+  await screenshot(page, 'admin course opened from the Published list');
   await page.getByRole('link', { name: 'Back to courses' }).click();
 
   await expect(page).toHaveURL(/\/courses\?state=published&title=/);
   await expect(page.getByLabel('Show')).toHaveValue('published');
   await expect(page.getByRole('link', { name: title })).toBeVisible();
+  await screenshot(
+    page,
+    'admin Published list kept its filter after Back to courses',
+  );
 });

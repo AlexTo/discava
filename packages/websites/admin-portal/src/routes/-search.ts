@@ -50,7 +50,7 @@ export const coursesSearch = (
 // Absent when the course was opened directly: back then goes to the queue.
 export const courseSearch = (
   search: Record<string, unknown>,
-): { state: CourseState | undefined; title: string | undefined } => {
+): { state?: CourseState | undefined; title?: string | undefined } => {
   const title = typeof search.title === 'string' ? search.title.trim() : '';
   return {
     state: COURSE_STATES.find((state) => state === search.state),
