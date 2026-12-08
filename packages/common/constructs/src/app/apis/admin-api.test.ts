@@ -7,6 +7,9 @@
 import { appRouter } from '@discava/admin-api';
 import { App, Stack } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
+import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
+import { Distribution } from 'aws-cdk-lib/aws-cloudfront';
+import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { UserPool } from 'aws-cdk-lib/aws-cognito';
 import { describe, expect, it } from 'vitest';
 import { routerToOperations } from '../../core/api/trpc-utils.js';
@@ -91,5 +94,36 @@ describe('AdminApi gateway responses', () => {
         },
       });
     }
+  });
+
+  it("allows the portal distribution's custom domain", () => {
+    const stack = new Stack(new App(), 'Stack', {
+      env: { account: '111122223333', region: 'ap-southeast-2' },
+    });
+    const api = new AdminApi(stack, 'AdminApi', {
+      integrations: AdminApi.defaultIntegrations(stack).build(),
+      identity: { userPool: new UserPool(stack, 'Pool') },
+      enableWaf: false,
+    });
+    api.restrictCorsTo(
+      new Distribution(stack, 'Portal', {
+        defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
+        domainNames: ['admin.example.com'],
+        certificate: Certificate.fromCertificateArn(
+          stack,
+          'Cert',
+          'arn:aws:acm:us-east-1:111122223333:certificate/abc',
+        ),
+      }),
+    );
+    Template.fromStack(stack).hasResourceProperties(
+      'AWS::ApiGateway::GatewayResponse',
+      {
+        ResponseParameters: {
+          'gatewayresponse.header.Access-Control-Allow-Origin':
+            "'https://admin.example.com'",
+        },
+      },
+    );
   });
 });

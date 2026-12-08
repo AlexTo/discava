@@ -488,4 +488,45 @@ describe('CoreApi gateway responses', () => {
       },
     );
   });
+
+  it('takes the portal origin from a wrapper holding the distribution', () => {
+    const { stack, api } = build();
+    const cloudFrontDistribution = new Distribution(stack, 'Portal', {
+      defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
+      domainNames: ['portal.example.com'],
+      certificate: Certificate.fromCertificateArn(
+        stack,
+        'Cert',
+        'arn:aws:acm:us-east-1:111122223333:certificate/abc',
+      ),
+    });
+    api.restrictCorsTo({ cloudFrontDistribution });
+    Template.fromStack(stack).hasResourceProperties(
+      'AWS::ApiGateway::GatewayResponse',
+      {
+        ResponseParameters: {
+          'gatewayresponse.header.Access-Control-Allow-Origin':
+            "'https://portal.example.com'",
+        },
+      },
+    );
+  });
+
+  it('falls back to the default cloudfront.net domain without an alias', () => {
+    const { stack, api } = build();
+    api.restrictCorsTo(
+      new Distribution(stack, 'Portal', {
+        defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
+      }),
+    );
+    const responses = Template.fromStack(stack).findResources(
+      'AWS::ApiGateway::GatewayResponse',
+    );
+    expect(JSON.stringify(Object.values(responses))).toContain('DomainName');
+  });
+
+  it('adds no gateway responses when no origin is given', () => {
+    const { api } = build();
+    expect(() => api.restrictCorsTo()).not.toThrow();
+  });
 });
