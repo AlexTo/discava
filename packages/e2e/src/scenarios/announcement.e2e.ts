@@ -84,6 +84,17 @@ test('an announcement is posted, read by the enrolled students, edited and delet
   await page.getByLabel('Title', { exact: true }).fill(title);
   const editor = page.getByRole('textbox', { name: 'Announcement text' });
   await editor.click();
+  // Text typed then deleted leaves an empty document, which is still missing.
+  await page.keyboard.type('Draft');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await page.getByRole('button', { name: 'Post announcement' }).click();
+  await expect(page.getByText('Announcement text is required')).toBeVisible();
+  await expect(editor).toBeFocused();
+  await screenshot(
+    page,
+    'the announcement form with its text typed then deleted',
+  );
   await page.keyboard.press('ControlOrMeta+b');
   await page.keyboard.type('Welcome to the course.');
   await screenshot(page, 'the announcement form filled in');
