@@ -174,6 +174,49 @@ describe('NotificationBell container', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('marks an item read on a middle-click, leaving the page to the browser', async () => {
+    const { calls, user } = renderWithCoreApi(
+      <NotificationBell portal="instructor" />,
+      { handlers: handlers(), runtimeConfig: { portals } },
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Notifications/ }),
+    );
+    const link = await screen.findByRole('link', { name: /Title c/ });
+
+    await user.pointer({ keys: '[MouseMiddle]', target: link });
+
+    await waitFor(() =>
+      expect(callsTo(calls, 'notification.markRead')).toHaveLength(1),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: /Title c/ })).toBeInTheDocument();
+  });
+
+  it('links to the bare path when the other portal has no address', async () => {
+    const { user } = renderWithCoreApi(
+      <NotificationBell portal="instructor" />,
+      {
+        handlers: handlers({
+          'notification.list': () => ({
+            items: [
+              item('c', { link: { portal: 'student', path: '/over/there' } }),
+            ],
+            unreadCount: 1,
+          }),
+        }),
+        runtimeConfig: { portals: {} },
+      },
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Notifications/ }),
+    );
+
+    expect(
+      await screen.findByRole('link', { name: /Title c/ }),
+    ).toHaveAttribute('href', '/over/there');
+  });
+
   it("links to another portal's address in a new tab", async () => {
     const { user } = renderWithCoreApi(
       <NotificationBell portal="instructor" />,
