@@ -263,3 +263,23 @@ test('Escape on Remove review with a reason typed asks before discarding', async
   await page.getByRole('button', { name: 'Keep editing' }).click();
   await expect(page.getByLabel('Reason')).toHaveValue('Abusive language');
 });
+
+// "Back to courses" returns to the list the admin came from, not the queue.
+test('Back to courses keeps the state and title the list was filtered by', async ({
+  page,
+}) => {
+  const title = uniqueName('E2E back to list');
+  const instructor = await apiUser('Ivy', ['instructor']);
+  await createPublishedCourseViaApi(instructor, title);
+
+  await page.goto(`${PORTALS.admin}/courses?state=published`);
+  await signIn(page, newUser('Cara', ['admin']));
+  await page.getByLabel('Find by title').fill(title);
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('link', { name: title }).click();
+  await page.getByRole('link', { name: 'Back to courses' }).click();
+
+  await expect(page).toHaveURL(/\/courses\?state=published&title=/);
+  await expect(page.getByLabel('Show')).toHaveValue('published');
+  await expect(page.getByRole('link', { name: title })).toBeVisible();
+});
