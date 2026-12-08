@@ -42,7 +42,7 @@ test('an admin creates, renames and archives a category', async ({
     await expect(
       admin.getByRole('status').filter({ hasText: `${name} added.` }),
     ).toBeVisible();
-    await screenshot(admin, 'category-added');
+    await screenshot(admin, 'category-added-with-visible-confirmation');
   });
 
   await test.step('a duplicate name, ignoring case, is refused', async () => {
@@ -84,7 +84,7 @@ test('an admin creates, renames and archives a category', async ({
     await expect(admin.getByRole('alertdialog')).toContainText(
       "This can't be undone",
     );
-    await screenshot(admin, 'category-archive-confirmation');
+    await screenshot(admin, 'category-archive-says-it-cannot-be-undone');
     await admin
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Archive' })
