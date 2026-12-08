@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {
+  StatusMessage,
+  useStatusMessage,
+} from '@discava/common-shadcn/components/status-message';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { Card } from '@discava/common-shadcn/components/ui/card';
@@ -41,7 +45,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { RichTextEditor } from '../../rich-text-editor';
 import {
   EMPTY_DOC,
@@ -93,6 +97,38 @@ export function QuestionCard({
   const update = (change: Partial<QuestionState>) =>
     onChange({ ...question, ...change });
 
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null);
+  const [status, announce] = useStatusMessage();
+  // Where focus goes once the change has rendered; the control that had it is
+  // gone or disabled by then.
+  const focusAfter = useRef<(() => HTMLElement | null | undefined) | null>(
+    null,
+  );
+  useEffect(() => {
+    const find = focusAfter.current;
+    focusAfter.current = null;
+    find?.()?.focus();
+  });
+  const inRow = (optionId: string, selector: string) =>
+    fieldsetRef.current?.querySelector<HTMLElement>(
+      `[data-option-id="${optionId}"] ${selector}`,
+    );
+
+  const moveOption = (index: number, by: -1 | 1) => {
+    const { optionId } = question.options[index];
+    // Keep focus on the button just used, or on the other one when moving to
+    // an end disables it.
+    focusAfter.current = () =>
+      inRow(
+        optionId,
+        `[data-move="${by === -1 ? 'up' : 'down'}"]:not(:disabled)`,
+      ) ?? inRow(optionId, '[data-move]:not(:disabled)');
+    announce(
+      `Option ${index + 1} moved to position ${index + 1 + by} of ${question.options.length}`,
+    );
+    update({ options: move(question.options, index, index + by) });
+  };
+
   const setKind = (kind: QuestionKind) => {
     if (kind === question.kind) {
       return;
@@ -130,6 +166,13 @@ export function QuestionCard({
 
   const removeOption = (index: number) => {
     const { optionId } = question.options[index];
+    // The option that took its place, else the one before it.
+    const neighbour =
+      question.options[index + 1] ?? question.options[index - 1];
+    focusAfter.current = () =>
+      neighbour
+        ? inRow(neighbour.optionId, 'input[data-option-text]')
+        : fieldsetRef.current?.querySelector<HTMLElement>('[data-add]');
     update({
       options: question.options.filter((_, i) => i !== index),
       correct: question.correct.filter((id) => id !== optionId),
@@ -152,7 +195,11 @@ export function QuestionCard({
   const options = (
     <ol className="space-y-2">
       {question.options.map((option, index) => (
-        <li key={option.optionId} className="flex items-center gap-2">
+        <li
+          key={option.optionId}
+          data-option-id={option.optionId}
+          className="flex items-center gap-2"
+        >
           {question.kind === 'single' ? (
             <RadioGroupItem
               value={option.optionId}
@@ -174,6 +221,7 @@ export function QuestionCard({
           )}
           <Input
             value={option.text}
+            data-option-text
             onChange={(event) => setOption(index, event.target.value)}
             aria-label={`Option ${index + 1}`}
             placeholder={`Option ${index + 1}`}
@@ -192,12 +240,9 @@ export function QuestionCard({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Move option ${index + 1} up`}
+                data-move="up"
                 disabled={index === 0}
-                onClick={() =>
-                  update({
-                    options: move(question.options, index, index - 1),
-                  })
-                }
+                onClick={() => moveOption(index, -1)}
               >
                 <ArrowUp />
               </Button>
@@ -206,12 +251,9 @@ export function QuestionCard({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Move option ${index + 1} down`}
+                data-move="down"
                 disabled={index === question.options.length - 1}
-                onClick={() =>
-                  update({
-                    options: move(question.options, index, index + 1),
-                  })
-                }
+                onClick={() => moveOption(index, 1)}
               >
                 <ArrowDown />
               </Button>
@@ -313,7 +355,7 @@ export function QuestionCard({
             )}
           </div>
 
-          <fieldset className="space-y-2" disabled={readOnly}>
+          <fieldset ref={fieldsetRef} className="space-y-2" disabled={readOnly}>
             <legend className="text-sm font-medium">Answers</legend>
             <ToggleGroup
               type="single"
@@ -348,11 +390,13 @@ export function QuestionCard({
             ) : (
               options
             )}
+            <StatusMessage {...status} visuallyHidden />
             {!readOnly && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                data-add
                 disabled={question.options.length >= MAX_OPTIONS}
                 onClick={() =>
                   update({ options: [...question.options, newOption()] })
