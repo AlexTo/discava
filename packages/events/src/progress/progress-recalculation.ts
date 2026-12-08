@@ -64,10 +64,9 @@ const changesWhatStudentsSee = (record: StreamRecord) => {
 
 type Settings = { passMarkPercent?: unknown } | undefined;
 
-// A quiz's pass mark changed. The rule counts a quiz as passed only when the
-// student's best score reaches the current mark, so any change (0 to 70, or
-// 80 down to 60 bringing a best score of 70 back to passed) can change who
-// is eligible.
+// A quiz's pass mark changed. A recorded pass stands whatever the mark becomes,
+// but a mark crossing 0 changes which quizzes are assessed, and so who is
+// eligible. Any change is recalculated, which is cheap and never wrong.
 const changesQuizPassMark = (record: StreamRecord) => {
   if (record.eventName !== 'MODIFY') {
     return false;
@@ -83,8 +82,8 @@ const changesQuizPassMark = (record: StreamRecord) => {
 };
 
 // A student's quiz record that can make them eligible: a first pass, or a
-// better best score on a quiz already passed (the pass only counts while the
-// best score reaches the current pass mark).
+// better best score on a quiz already passed (it raises the score the
+// certificate records).
 const improvesQuizPass = (record: StreamRecord) => {
   const before: Image = record.dynamodb.OldImage;
   const after: Image = record.dynamodb.NewImage;

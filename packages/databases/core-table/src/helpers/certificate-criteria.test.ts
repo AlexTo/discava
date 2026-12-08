@@ -200,19 +200,6 @@ describe('evaluateCertificateCriteria', () => {
     expect(assessment.assessedItemCount).toBe(0);
   });
 
-  it('does not count a quiz passed under a pass mark that has since been raised past the best score', () => {
-    const { met, requirements } = evaluateCertificateCriteria({
-      criteria: required,
-      curriculum: curriculumOf([quiz('q1', 70)]),
-      // Passed at 60 when the mark was 50; the mark is now 70.
-      quizSummaries: [summary('q1', 60, true)],
-    });
-    expect(met).toBe(false);
-    expect(quizzesOf(requirements[0])).toEqual([
-      { contentItemId: 'q1', state: 'not-passed' },
-    ]);
-  });
-
   it('still counts it when the best score reaches the raised mark', () => {
     const { met, assessment } = evaluateCertificateCriteria({
       criteria: required,
@@ -224,6 +211,32 @@ describe('evaluateCertificateCriteria', () => {
       scorePercent: 70,
       passMarkPercent: 70,
     });
+  });
+
+  it('keeps a pass when the pass mark is raised past the best score', () => {
+    const { met, requirements, assessment } = evaluateCertificateCriteria({
+      criteria: required,
+      curriculum: curriculumOf([quiz('q1', 80, { settings: { passMarkPercent: 80, attemptsAllowed: 1 } })]),
+      quizSummaries: [summary('q1', 50, true)],
+    });
+    expect(met).toBe(true);
+    expect(quizzesOf(requirements[0]).map((q) => q.state)).toEqual(['passed']);
+    expect(assessment.assessedItems[0]).toMatchObject({
+      scorePercent: 50,
+      passMarkPercent: 50,
+    });
+  });
+
+  it('adds a quiz whose mark moves from 0 to a positive value', () => {
+    const { met, requirements } = evaluateCertificateCriteria({
+      criteria: required,
+      curriculum: curriculumOf([quiz('q1', 80)]),
+      quizSummaries: [],
+    });
+    expect(met).toBe(false);
+    expect(quizzesOf(requirements[0]).map((q) => q.state)).toEqual([
+      'not-attempted',
+    ]);
   });
 
   it('gives each requirement state', () => {

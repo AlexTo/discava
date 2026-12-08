@@ -152,12 +152,14 @@ export const evaluateCertificateCriteria = ({
   const quizzes = assessedQuizzes.map((item) => {
     const settings = item.settings as QuizSettings;
     const summary = summaries.get(item.contentItemId);
-    const passMark = settings.passMarkPercent ?? 0;
-    // `passedAt` is permanent, so a quiz whose pass mark was raised past the
-    // student's best score no longer counts: the certificate records both, and
-    // the score must reach the mark it lists.
+    // `passedAt` is permanent: a pass stands when the pass mark is raised
+    // later. The certificate lists the mark the student actually passed
+    // against, which for a raised mark is at most their best score.
+    const passMark = summary?.passedAt
+      ? Math.min(settings.passMarkPercent ?? 0, summary.bestScore)
+      : (settings.passMarkPercent ?? 0);
     const state: QuizRequirementState =
-      summary?.passedAt && summary.bestScore >= passMark
+      summary?.passedAt
         ? 'passed'
         : !summary
           ? 'not-attempted'
