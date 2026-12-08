@@ -27,6 +27,7 @@ import {
   Info,
   ListChecks,
   Megaphone,
+  Pencil,
   Presentation,
   Tags,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ import { CourseCatalogueForm } from './-components/course/course-catalogue-form'
 import { CourseCertificateCriteria } from './-components/course/course-certificate-criteria';
 import { CourseCertificatesList } from './-components/course/course-certificates-list';
 import { CourseCertificatesSwitch } from './-components/course/course-certificates-switch';
+import { CourseDetailsForm } from './-components/course/course-details-form';
 import { CourseFirstLessonPromptForm } from './-components/course/course-first-lesson-prompt-form';
 import { CourseImage } from './-components/course/course-image';
 import { CourseModules } from './-components/course/course-modules';
@@ -254,6 +256,7 @@ function RouteComponent() {
             ...(readOnly
               ? []
               : [
+                  { id: 'details', label: 'Details' },
                   { id: 'landing-page', label: 'Landing page' },
                   { id: 'catalogue', label: 'Catalogue' },
                 ]),
@@ -347,6 +350,33 @@ function RouteComponent() {
                   hasProfile={hasProfile}
                   profileFailed={profileQuery.isError}
                   onRetryProfile={() => void profileQuery.refetch()}
+                />
+              </Card>
+            </section>
+
+            <section aria-labelledby="details" className="space-y-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Pencil className="size-5 text-primary" />
+                  <h2
+                    id="details"
+                    tabIndex={-1}
+                    className="scroll-mt-20 text-xl font-semibold"
+                  >
+                    Course details
+                  </h2>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  The title and summary shown in search and on the public course
+                  page.
+                </p>
+              </div>
+              <Card className="p-5 sm:p-6">
+                <CourseDetailsForm
+                  courseId={course.courseId}
+                  title={course.title}
+                  description={course.description}
+                  readOnly={readOnly}
                 />
               </Card>
             </section>

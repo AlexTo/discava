@@ -104,6 +104,18 @@ describe('renderNotificationEmail', () => {
     });
   });
 
+  it('offers no way to stop an email that cannot be switched off', () => {
+    const email = renderNotificationEmail(input({ required: true }));
+    expect(email.headers).toEqual({});
+    expect(email.text).toContain("can't be switched off");
+    expect(email.html).toContain('can&#39;t be switched off');
+    for (const part of [email.text, email.html]) {
+      expect(part).not.toContain('Stop these emails');
+      expect(part).not.toContain('unsubscribe');
+      expect(part).toContain('https://student.example.com/settings');
+    }
+  });
+
   it('joins the portal URL and path without a double slash', () => {
     const email = renderNotificationEmail(
       input({ portalUrl: 'https://student.example.com/' }),

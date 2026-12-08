@@ -230,21 +230,21 @@ Write each task's tests first and see them fail. Never weaken an existing test t
 
 **Independent Test**: spec User Story 5.
 
-- [ ] T039 [US5] Test first, then cover the setting off in instructor-api and the instructor portal:
+- [x] T039 [US5] Test first, then cover the setting off in instructor-api and the instructor portal:
   - `course.publish` publishes and writes a `published` event;
   - `course.view` returns `review.required: false`;
   - the portal shows "Publish" for a draft, and "Ask for it to be restored" (the submit action, so it puts the course in the queue) for a taken-down course.
   Tests in `course.test.ts` and the portal's component tests, with the setting mocked off. Add a core-table test for FR-024: a course published with review off stays published, and the invariants hold, once review is on. The e2e suite runs with review required only (research R-9). So this PR carries the `no-ui-screenshots` label, says why in its description, and relies on T042 for screenshots.
-- [ ] T040 [US5] Document the setting in `packages/common/infra-config/CLAUDE.md` and in the design page's "Stage setting" section (T043): what it changes, its default, and that switching it on leaves published courses published (FR-024).
+- [x] T040 [US5] Document the setting in `packages/common/infra-config/CLAUDE.md` and in the design page's "Stage setting" section (T043): what it changes, its default, and that switching it on leaves published courses published (FR-024).
 
-- [ ] T041 [US5] Check the changed instructor portal screens (Publish with review off, "Ask for it to be restored") against `packages/websites/CLAUDE.md`, as T021, using the component tests' rendered states.
-- [ ] T042 [US5] **(human)** Run `pnpm dev` with `DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED=false` and check User Story 5 by hand: publish a draft directly, take it down as Carol, and see "Ask for it to be restored" as Alice. Save screenshots at 375px and 1440px to `tmp/screenshots/pr-<number>/`, standing in for the e2e screenshots this phase can't take.
+- [x] T041 [US5] Check the changed instructor portal screens (Publish with review off, "Ask for it to be restored") against `packages/websites/CLAUDE.md`, as T021, using the component tests' rendered states.
+- [x] T042 [US5] **(human)** Run `pnpm dev` with `DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED=false` and check User Story 5 by hand: publish a draft directly, take it down as Carol, and see "Ask for it to be restored" as Alice. Save screenshots at 375px and 1440px to `tmp/screenshots/pr-<number>/`, standing in for the e2e screenshots this phase can't take. *(Checked on 2026-12-08 in #1666, on `a9184c2`; the results are in the PR.)*
 
 ---
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T043 Write `docs/src/content/docs/en/design/course-review.mdx` with a `**Spec:**` link to this folder:
+- [x] T043 Write `docs/src/content/docs/en/design/course-review.mdx` with a `**Spec:**` link to this folder:
   - the lifecycle diagram (d2) from data-model.md;
   - the states and transitions;
   - reviewer mode, and why it is read-only;
@@ -253,10 +253,10 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   - the backfill script;
   - the follow-ups (notifying administrators, re-review of edits, title search).
   Add it to `design/index.mdx`'s table. In `design/live-course-editing.mdx`'s "Lifecycle of a course", link to it and note that publishing goes through review.
-- [ ] T044 Open the follow-up issues named in the design page: notifying administrators of new submissions (research R-7), re-review of edits to a published course, and finding courses by title in the admin portal. Link them from the design page.
-- [ ] T045 **(human)** Run [quickstart.md](./quickstart.md) "Local stack" steps 1 to 9 against `pnpm dev`, saving screenshots to `tmp/screenshots/pr-<number>/`.
-- [ ] T046 **(human)** After the last PR merges and deploys to `discava-development` (a post-merge check, as course-outline's T028 was), run `backfill-course-review-events` against the stage's table, then quickstart "Deployed stage" steps 2 and 3: real Cognito sign-in to the student portal as the administrator, a video playing in reviewer mode through CloudFront cookies, and the two emails' plain-text feedback and reason.
-- [ ] T047 **(human)** The maintainer confirms or changes the choices this spec made by default (spec "Clarifications"):
+- [x] T044 Open the follow-up issues named in the design page: notifying administrators of new submissions (research R-7), re-review of edits to a published course, and finding courses by title in the admin portal. Link them from the design page.
+- [x] T045 **(human)** Run [quickstart.md](./quickstart.md) "Local stack" steps 1 to 9 against `pnpm dev`, saving screenshots to `tmp/screenshots/pr-<number>/`.
+- [x] T046 **(human)** After the last PR merges and deploys to `discava-development` (a post-merge check, as course-outline's T028 was), run `backfill-course-review-events` against the stage's table, then quickstart "Deployed stage" steps 2 and 3: real Cognito sign-in to the student portal as the administrator, a video playing in reviewer mode through CloudFront cookies, and the two emails' plain-text feedback and reason.
+- [x] T047 **(human)** The maintainer confirms or changes the choices this spec made by default (spec "Clarifications"):
   1. review applies to first publication and to bringing back a taken-down course, not to edits;
   2. a takedown leaves enrolled learners read-only access, as an archive does;
   3. administrators review in the student portal's player, read-only;
@@ -265,6 +265,7 @@ Write each task's tests first and see them fail. Never weaken an existing test t
   6. an administrator can't review a course they teach;
   7. instructors can keep editing while a course waits, and approval publishes it as it is then.
   A changed answer is an amendment to this spec before the phase it affects is merged.
+  Confirmed unchanged by the maintainer on 2026-12-08, with #1733 opened for choice 7: approval doesn't publish edits the reviewer hasn't seen.
 
 ---
 

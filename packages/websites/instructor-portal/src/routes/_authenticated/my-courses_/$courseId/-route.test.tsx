@@ -203,7 +203,7 @@ describe('course editor', () => {
       name: 'Course sections',
     });
     await vi.waitFor(() =>
-      expect(within(nav).getAllByRole('link')).toHaveLength(9),
+      expect(within(nav).getAllByRole('link')).toHaveLength(10),
     );
     for (const link of within(nav).getAllByRole('link')) {
       const id = link.getAttribute('href')?.split('#')[1] ?? '';

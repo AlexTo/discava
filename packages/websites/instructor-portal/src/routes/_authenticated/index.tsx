@@ -22,9 +22,10 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { BookOpen, CirclePlus } from 'lucide-react';
 import { useAuth } from 'react-oidc-context';
-import { useCoreApi, useInstructorApi } from '../../api';
+import { useInstructorApi } from '../../api';
 import { CreateCourseDialog } from '../../components/create-course-dialog';
 import { courseStatusStyles, reviewStateLabels } from '../../lib/course-status';
+import { useInstructorCourses } from '../../lib/use-instructor-courses';
 
 export const Route = createFileRoute('/_authenticated/')({
   component: RouteComponent,
@@ -44,25 +45,18 @@ function RouteComponent() {
     month: 'long',
   }).format(new Date());
 
-  const instructorId = auth.user?.profile.sub;
-  const trpc = useCoreApi();
   const publicMediaUrl = usePublicMediaUrl();
-  const coursesQuery = useQuery(
-    trpc.course.listByInstructor.queryOptions(
-      { instructorId: instructorId ?? '', limit: 100 },
-      { enabled: Boolean(instructorId) },
-    ),
-  );
+  const coursesQuery = useInstructorCourses();
 
   const instructorApi = useInstructorApi();
   const queueQuery = useQuery(
     instructorApi.gradingQueue.list.queryOptions({ limit: HOME_QUEUE_LIMIT }),
   );
 
-  const activeCourses = (coursesQuery.data?.items ?? []).filter(
+  const activeCourses = coursesQuery.items.filter(
     (course) => course.status !== 'archived',
   );
-  const isPending = !instructorId || coursesQuery.isPending;
+  const isPending = coursesQuery.isPending;
 
   return (
     <div className="w-full space-y-6 pb-8">

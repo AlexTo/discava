@@ -1,0 +1,105 @@
+---
+title: Course review
+description: How a draft course reaches learners only after an administrator approves it, how administrators read a course as a learner would, and how a course is taken down and restored.
+sidebar:
+  order: 14
+---
+
+import Link from '@components/link.astro';
+
+**Spec:** [`specs/20261130-002921-admin-course-review/`](https://github.com/AlexTo/discava/tree/main/specs/20261130-002921-admin-course-review/)
+
+An instructor submits a draft course for review. An administrator reads it as a learner would, then approves it, which publishes it, or sends it back with feedback. An administrator can also take down a course that is already live. Every step is recorded in the course's review history.
+
+## States and transitions
+
+`course.status` keeps its three values (`draft`, `published`, `archived`). Two optional attributes carry the rest: `submittedForReviewAt` while the course waits, and `takedown` (`at`, `byUserId`, `byName`, `reason`, `priorStatus`) while it is taken down. `courseReviewState(course)` in `@discava/core-table` turns them into the five states every portal shows:
+
+| State | `status` | `submittedForReviewAt` | `takedown` |
+|---|---|---|---|
+| Draft | `draft` | absent | absent |
+| Waiting for review | `draft` | set | absent |
+| Published | `published` | absent | absent |
+| Taken down | `archived` | absent | set |
+| Archived | `archived` | absent | absent |
+
+A taken-down course that its instructor has resubmitted is "Waiting for review (taken down)": `archived`, with both attributes set.
+
+Because a waiting course is still a `draft` and a taken-down one still `archived`, every existing check keeps working: a waiting course is invisible to learners, and a taken-down one is closed to new enrolments and checkouts.
+
+```d2 title="Lifecycle of a course under review: submit, then approve or send back; a published course can be taken down, and restore returns it to the status it had"
+direction: right
+
+draft: Draft
+in_review: Waiting for review
+published: Published
+archived: Archived {style.stroke-dash: 3}
+taken_down: Taken down {style.stroke-dash: 3}
+resubmitted: "Waiting for review\n(taken down)"
+
+draft -> in_review: submit
+in_review -> draft: "withdraw /\nrequest changes"
+in_review -> published: approve
+published -> taken_down: take down
+archived -> taken_down: take down
+taken_down -> published: "restore\n(was published)"
+taken_down -> archived: "restore\n(was archived)"
+taken_down -> resubmitted: submit
+resubmitted -> taken_down: "withdraw /\nrequest changes"
+resubmitted -> published: approve
+```
+
+| Transition | Who | Effect |
+|---|---|---|
+| Submit | Instructor | Course joins the queue, oldest first |
+| Withdraw | Instructor | Leaves the queue |
+| Approve | Administrator | Published through the same checks as a direct publish: at least one item learners would see. `publishedAt` is set when absent and never moved |
+| Request changes | Administrator | Leaves the queue with required feedback, shown to the instructor |
+| Take down | Administrator | Archived, with a required reason. Instructors are notified |
+| Restore | Administrator | Back to `takedown.priorStatus`: `published`, or `archived` if the instructor had archived it first |
+
+Every transition is one transaction in `helpers/course-review.ts`, written by instructor-api and admin-api through core-table and never directly. It writes the course, one `courseReviewEvent`, the queue entry, and one notification per instructor for the decisions (`course_review.approved`, `changes_requested`, `taken_down`, `restored`). A transition is conditioned on the `submittedForReviewAt` or `takedown.at` it read, so two administrators, or a decision and a withdrawal, can't both apply: the loser sees "The course is no longer waiting for review".
+
+An instructor can't archive a course while it waits (withdraw first) or while it is taken down.
+
+## Reviewer mode
+
+An administrator reads a course in the student portal's own player, so they see what a learner sees. core-api's `requireLearnerOrReviewer` returns `'reviewer'` for a user in the `admin` group when the course is waiting, published, taken down or archived. `course.view` returns `viewer: 'learner' | 'reviewer'`.
+
+**Reviewer mode is read-only.** Review is a judgement, not an enrolment, so a reviewer:
+
+- reads content, quizzes, video questions, transcripts, announcements and discussions, and plays video and files through the usual signed URLs;
+- can't write anything. Completing items, saving a position, submitting a quiz or assignment, answering a video question, posting to a discussion, rating the course, enrolling and checking out are refused exactly as for a user who isn't enrolled. The shared access helpers take `mode: 'read' | 'write'`, default `'write'`, and only `'read'` accepts a reviewer, so a new write can't admit a reviewer by accident;
+- leaves no record. Without an enrolment, progress, attempt or order, there is nothing to count in analytics, clean up, or refund.
+
+The learner's own reads (`course.myEnrolment`, `myLessonProgress`, `quiz.myAttempts` and the like) still throw for a reviewer, so the portal doesn't call them in reviewer mode. `/learn/<id>` shows the landing page, with the price, and "Start reviewing" in place of Enrol or Buy.
+
+## Takedown and what learners keep
+
+A takedown is an archive that an administrator did, with a reason. Enrolled learners keep **read-only** access, as for any archived course: they can read and watch, but not complete items or submit work, and their progress, certificates and orders are untouched. The course leaves the catalogue and search, and takes no new enrolments or checkouts. Orders that settle afterwards are refunded as undeliverable, as for an archived course.
+
+The instructor sees the reason, can edit the course (and edits to it recalculate enrolled learners' progress as for a published course), and can resubmit it. An administrator can restore it directly.
+
+## Stage setting
+
+`courseReview.required` (per stage, in `src/stages.config.ts`) decides whether a draft reaches learners only through approval. It is `true` on the platform's own stages.
+
+- With it `false`, instructors publish a draft directly, and a `published` event is written. Takedown works as before, and the instructor's action on a taken-down course reads "Ask for it to be restored" and puts it in the queue.
+- A trial stage turns it off with `DISCAVA_DEVELOPMENT_COURSE_REVIEW_REQUIRED=false`; under `pnpm dev`, `DISCAVA_COURSE_REVIEW_SETTINGS_REQUIRED=false` does.
+- Switching it on leaves published courses published. Only drafts need review from then on.
+
+## Backfill
+
+Courses published before review existed have no event saying how they went live, which the `course-published-has-approval` invariant would report. `backfill-course-review-events` (in `packages/tooling/deploy`) scans for published courses with no `approved`, `restored` or `published` event and writes a system `published` event for each. It logs `Backfilled` or `Already recorded` per course, and is safe to run twice. Run it once on every deployed stage.
+
+## Records
+
+`courseReviewEvent` is the append-only history of a course's review (`pk` = `courseId`, `sk` = `occurredAt#eventId`), recording the actor's name and role as they were at the time. `courseReviewQueueEntry` is one per waiting course, in a single partition (`sk` = `submittedAt#courseId`), so the queue is one query, oldest first. Four invariants cover them: `course-review-queue-matches-course`, `course-review-state-valid`, `course-published-has-approval` and `course-review-event-actor`.
+
+## Not covered yet
+
+- **Notifying administrators of new submissions.** The admin home shows how many courses wait and for how long, but nothing is sent. Administrators are known only to the sign-in service, so this needs its own design: [#1722](https://github.com/AlexTo/discava/issues/1722).
+- **Re-review of edits to a published course.** Review applies to first publication and to bringing back a taken-down course. Edits go live as before, and takedown is the control for them: [#1723](https://github.com/AlexTo/discava/issues/1723).
+- **Finding courses by title.** The admin course list filters by state only: [#1724](https://github.com/AlexTo/discava/issues/1724).
+
+See also <Link path="design/live-course-editing">Live course editing</Link>.

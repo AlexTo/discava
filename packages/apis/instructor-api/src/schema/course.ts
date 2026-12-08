@@ -48,6 +48,24 @@ export const CourseSchema = z.object({
   updatedAt: z.string(),
 });
 
+// A field left out is kept. A blank description removes it, as the course
+// then has none; a title can't be blank, as at creation.
+export const UpdateCourseInputSchema = z
+  .object({
+    courseId: entityId().max(128),
+    title: CreateCourseInputSchema.shape.title.optional(),
+    description: CreateCourseInputSchema.shape.description,
+  })
+  .refine(
+    ({ title, description }) =>
+      title !== undefined || description !== undefined,
+    { message: 'Give a title or a description to change' },
+  );
+
+export type IUpdateCourseInput = z.output<typeof UpdateCourseInputSchema>;
+
+export const UpdateCourseOutputSchema = CourseSchema;
+
 export type ICourse = z.output<typeof CourseSchema>;
 
 export const CreateCourseOutputSchema = CourseSchema;

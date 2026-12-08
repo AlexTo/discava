@@ -97,6 +97,18 @@ test('the admin home page leads to every area, and a missing page leads home', a
     );
   });
 
+  await test.step('a course that cannot be loaded keeps "Course" as its crumb, never the id', async () => {
+    const missingId = '01a24e08-0000-7000-8000-000000000000';
+    await page.goto(`${PORTALS.admin}/courses/${missingId}`);
+    await expect(
+      page.getByRole('alert').filter({ hasText: "Couldn't load the course" }),
+    ).toBeVisible();
+    const crumbs = page.getByRole('navigation', { name: /breadcrumb/i });
+    await expect(crumbs.getByText('Course', { exact: true })).toBeVisible();
+    await expect(crumbs).not.toContainText(missingId);
+    await screenshot(page, 'admin course crumb when the course is missing');
+  });
+
   for (const { title, path, heading } of areas) {
     await test.step(`the ${title} card opens its page`, async () => {
       await page.goto(PORTALS.admin);

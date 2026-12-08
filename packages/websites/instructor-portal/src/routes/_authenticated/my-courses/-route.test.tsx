@@ -372,9 +372,55 @@ describe('My courses', () => {
     expect(calls).toEqual([
       {
         path: 'course.listByInstructor',
-        input: { instructorId: 'instructor-1', limit: 100 },
+        input: {
+          instructorId: 'instructor-1',
+          limit: 100,
+          direction: 'forward',
+        },
       },
     ]);
+  });
+
+  it('pages through every course, so search finds one past the first page', async () => {
+    const { calls, user } = renderPage({
+      'course.listByInstructor': (input: { cursor?: string }) =>
+        input.cursor === 'page-2'
+          ? {
+              items: [course('c101', 'Late arrival', 'draft')],
+              cursor: null,
+            }
+          : {
+              items: [course('c1', 'Intro to DynamoDB', 'published')],
+              cursor: 'page-2',
+            },
+    });
+
+    expect(await screen.findByText('Late arrival')).toBeInTheDocument();
+    expect(screen.getByText('Intro to DynamoDB')).toBeInTheDocument();
+    expect(screen.getByText('2 courses shown')).toBeInTheDocument();
+    expect(calls).toEqual([
+      {
+        path: 'course.listByInstructor',
+        input: {
+          instructorId: 'instructor-1',
+          limit: 100,
+          direction: 'forward',
+        },
+      },
+      {
+        path: 'course.listByInstructor',
+        input: {
+          instructorId: 'instructor-1',
+          limit: 100,
+          cursor: 'page-2',
+          direction: 'forward',
+        },
+      },
+    ]);
+
+    await user.type(screen.getByLabelText('Search courses'), 'late');
+    expect(screen.getByText('Late arrival')).toBeInTheDocument();
+    expect(screen.queryByText('Intro to DynamoDB')).not.toBeInTheDocument();
   });
 
   it('shows the count and status of each course shown', async () => {

@@ -9,6 +9,7 @@ import {
   apiUser,
   createDraftCourseViaApi,
   createPublishedCourseViaApi,
+  textBody,
 } from '../helpers/api.js';
 import { apiUserFor } from '../helpers/assignment.js';
 import {
@@ -89,6 +90,16 @@ test('an administrator reviews a submitted course as a learner, then approves it
     await admin.goto(`${PORTALS.admin}/courses`);
     await expect(admin.getByRole('link', { name: title })).toBeVisible();
     await screenshot(admin, 'review queue with the submitted course');
+    await admin
+      .getByLabel('Find by title')
+      .fill(title.toLowerCase().slice(-12));
+    await admin.getByRole('button', { name: 'Search' }).click();
+    await expect(admin.getByRole('link', { name: title })).toBeVisible();
+    await expect(admin).toHaveURL(/title=/);
+    await screenshot(admin, 'review queue found by part of the title');
+    await admin.getByRole('button', { name: 'Clear' }).click();
+    await expect(admin).not.toHaveURL(/title=/);
+    await expect(admin.getByRole('link', { name: title })).toBeVisible();
     await admin.getByRole('link', { name: title }).click();
     await expect(
       admin.getByRole('heading', { level: 1, name: title }),
@@ -218,7 +229,10 @@ test('an administrator requests changes, the instructor resubmits, and another c
   const ivy = newUser('Ivy', ['instructor']);
   const hana = newUser('Hana', ['admin']);
   const instructorApi = await apiUserFor(ivy);
-  const { courseId } = await createDraftCourseViaApi(instructorApi, title);
+  const { courseId, moduleId, lessonId } = await createDraftCourseViaApi(
+    instructorApi,
+    title,
+  );
   const other = await createDraftCourseViaApi(instructorApi, withdrawnTitle);
   await instructorApi.instructor.course.submitForReview.mutate({
     courseId: other.courseId,
@@ -233,9 +247,49 @@ test('an administrator requests changes, the instructor resubmits, and another c
     await submitCourseForReview(instructor);
   });
 
-  await test.step('the administrator requests changes', async () => {
-    await admin.goto(`${PORTALS.admin}/courses/${courseId}`);
+  await test.step('the administrator sees a content edit made after submission', async () => {
+    await instructorApi.instructor.contentItem.createText.mutate({
+      courseId,
+      moduleId,
+      lessonId,
+      title: 'Added after submission',
+      body: textBody('Added after submission'),
+    });
+    await admin.goto(`${PORTALS.admin}/courses`);
     await signIn(admin, hana);
+    const row = admin.getByRole('row').filter({ hasText: title });
+    await expect(row.getByText('Changed after submission')).toBeVisible();
+    await screenshot(
+      admin,
+      'review queue marking a course changed after submission',
+    );
+    await admin.goto(`${PORTALS.admin}/courses/${courseId}`);
+    await expect(admin.getByText('Changed after submission')).toBeVisible();
+    await screenshot(admin, 'review screen marking a change after submission');
+  });
+
+  await test.step('approving is refused when the course changed after the administrator opened it', async () => {
+    await instructorApi.instructor.contentItem.createText.mutate({
+      courseId,
+      moduleId,
+      lessonId,
+      title: 'Added while reviewing',
+      body: textBody('Added while reviewing'),
+    });
+    await admin.getByRole('button', { name: 'Approve' }).click();
+    const dialog = admin.getByRole('dialog', { name: 'Approve this course' });
+    await dialog.getByRole('button', { name: 'Approve course' }).click();
+    await expect(dialog).toContainText('Added while reviewing');
+    await expect(dialog).toContainText('Look through it again');
+    await screenshot(
+      admin,
+      'approval refused for a change the reviewer has not seen',
+    );
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('the administrator requests changes', async () => {
     await admin.getByRole('button', { name: 'Request changes' }).click();
     const dialog = admin.getByRole('dialog', { name: 'Request changes' });
     await dialog.getByRole('button', { name: 'Send feedback' }).click();
@@ -474,5 +528,28 @@ test('an administrator takes a course down and restores it', async ({
     ).toBeVisible();
     await screenshot(admin, 'restored course stays archived');
     await searchGone(student);
+  });
+
+  await test.step('an archived course that was never published offers no take down', async () => {
+    const draft = await createDraftCourseViaApi(
+      instructorApi,
+      uniqueName('E2E never published'),
+    );
+    await instructorApi.instructor.course.archive.mutate({
+      courseId: draft.courseId,
+    });
+    await admin.goto(`${PORTALS.admin}/courses/${draft.courseId}`);
+    await expect(
+      admin.getByText('Archived', { exact: true }).first(),
+    ).toBeVisible();
+    await expect(admin.getByRole('button', { name: 'Take down' })).toHaveCount(
+      0,
+    );
+    await expect(
+      admin.getByText(
+        "This course was never published, so there's nothing to take down.",
+      ),
+    ).toBeVisible();
+    await screenshot(admin, 'archived course never published has no take down');
   });
 });

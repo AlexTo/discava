@@ -80,6 +80,8 @@ const callAs = (groups: string[] | null = ['admin'], sub = 'admin-1') =>
 const ID_1 = '0197c0a0-0000-7000-8000-000000000001';
 const ID_2 = '0197c0a0-0000-7000-8000-000000000002';
 
+const SEEN = '2026-11-12T00:00:00.000Z';
+
 const aStoredCourse = (overrides: Record<string, unknown> = {}) => ({
   courseId: ID_1,
   title: 'Course 1',
@@ -191,8 +193,48 @@ describe('course.list', () => {
       currency: 'usd',
       submittedAt: '2026-11-10T00:00:00.000Z',
       updatedAt: '2026-11-02T00:00:00.000Z',
+      changedAfterSubmission: false,
     });
     expect(result.items[1]?.takenDown).toBe(false);
+  });
+
+  it.each([
+    ['module', { module: [{ updatedAt: '2026-11-15T00:00:00.000Z' }] }],
+    ['lesson', { lesson: [{ updatedAt: '2026-11-15T00:00:00.000Z' }] }],
+    [
+      'content item',
+      { contentItem: [{ updatedAt: '2026-11-15T00:00:00.000Z' }] },
+    ],
+  ])(
+    'reports a %s edited after submission as the last change',
+    async (_kind, curriculum) => {
+      queueQueryPrimary.mockReturnValue(
+        resolves([{ courseId: ID_1, submittedAt: '2026-11-10T00:00:00.000Z' }]),
+      );
+      courseGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: [
+            aStoredCourse({ submittedForReviewAt: '2026-11-10T00:00:00.000Z' }),
+          ],
+          unprocessed: [],
+        }),
+      });
+      curriculumGo.mockResolvedValue({
+        data: { module: [], lesson: [], contentItem: [], ...curriculum },
+      });
+
+      const { items } = await callAs().list({ state: 'in_review' });
+
+      expect(items[0]?.updatedAt).toBe('2026-11-15T00:00:00.000Z');
+      expect(items[0]?.changedAfterSubmission).toBe(true);
+    },
+  );
+
+  it('does not read the curriculum of courses outside the queue', async () => {
+    byStatusPage([aStoredCourse({ status: 'published' })]);
+    const { items } = await callAs().list({ state: 'published' });
+    expect(curriculumGo).not.toHaveBeenCalled();
+    expect(items[0]?.changedAfterSubmission).toBeUndefined();
   });
 
   it('returns a null cursor on the last page', async () => {
@@ -283,6 +325,77 @@ describe('course.list', () => {
 
     expect(result.items).toHaveLength(1);
     expect(result.cursor).toBeNull();
+  });
+
+  it('keeps the drafts whose title contains the text, ignoring case, and reads on to fill the page', async () => {
+    const go = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: [
+          aStoredCourse({ courseId: ID_1, title: 'Cooking' }),
+          aStoredCourse({ courseId: ID_2, title: 'Intro to PHYSICS' }),
+        ],
+        cursor: 'c1',
+      })
+      .mockResolvedValueOnce({
+        data: [aStoredCourse({ courseId: ID_1, title: 'Physics II' })],
+        cursor: null,
+      });
+    courseQueryByStatus.mockReturnValue({ where: () => ({ go }) });
+
+    const result = await callAs().list({
+      state: 'draft',
+      title: '  physics ',
+      limit: 5,
+    });
+
+    expect(result.items.map(({ title }) => title)).toEqual([
+      'Intro to PHYSICS',
+      'Physics II',
+    ]);
+    expect(result.cursor).toBeNull();
+  });
+
+  it('searches the queue by title', async () => {
+    queueQueryPrimary.mockReturnValue(
+      resolves([
+        { courseId: ID_1, submittedAt: '2026-11-10T00:00:00.000Z' },
+        { courseId: ID_2, submittedAt: '2026-11-11T00:00:00.000Z' },
+      ]),
+    );
+    courseGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: [
+          aStoredCourse({
+            courseId: ID_1,
+            title: 'Cooking',
+            submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+          }),
+          aStoredCourse({
+            courseId: ID_2,
+            title: 'Physics',
+            submittedForReviewAt: '2026-11-11T00:00:00.000Z',
+          }),
+        ],
+        unprocessed: [],
+      }),
+    });
+
+    const { items } = await callAs().list({
+      state: 'in_review',
+      title: 'phys',
+    });
+
+    expect(items.map(({ courseId }) => courseId)).toEqual([ID_2]);
+  });
+
+  it('refuses a blank or over-long title', async () => {
+    await expect(
+      callAs().list({ state: 'draft', title: '   ' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      callAs().list({ state: 'draft', title: 'x'.repeat(201) }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
   it('marks a taken-down course', async () => {
@@ -478,6 +591,7 @@ describe('course.get', () => {
           actorRole: 'system',
         },
       ],
+      wasPublished: false,
       teachesCourse: false,
     });
   });
@@ -488,6 +602,20 @@ describe('course.get', () => {
     eventQueryPrimary.mockReturnValue({ go });
     await callAs().get({ courseId: ID_1 });
     expect(go).toHaveBeenCalledWith({ pages: 'all', order: 'desc' });
+  });
+
+  it('says whether the course was ever published', async () => {
+    courseGet.mockReturnValue(resolves(aStoredCourse({ status: 'archived' })));
+    expect((await callAs().get({ courseId: ID_1 })).wasPublished).toBe(false);
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({
+          status: 'archived',
+          publishedAt: '2026-11-05T00:00:00.000Z',
+        }),
+      ),
+    );
+    expect((await callAs().get({ courseId: ID_1 })).wasPublished).toBe(true);
   });
 
   it('says whether the caller teaches the course', async () => {
@@ -512,6 +640,41 @@ describe('course.get', () => {
     expect(result.state).toBe('in_review');
     expect(result.submittedAt).toBe('2026-11-10T00:00:00.000Z');
     expect(result.takenDown).toBe(false);
+  });
+
+  it('shows a content edit after submission as the last change', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({ submittedForReviewAt: '2026-11-10T00:00:00.000Z' }),
+      ),
+    );
+    curriculumGo.mockResolvedValue({
+      data: {
+        module: [{ updatedAt: '2026-11-09T00:00:00.000Z' }],
+        lesson: [{ updatedAt: '2026-11-12T00:00:00.000Z' }],
+        contentItem: [{ updatedAt: '2026-11-11T00:00:00.000Z' }],
+      },
+    });
+    const result = await callAs().get({ courseId: ID_1 });
+    expect(result.updatedAt).toBe('2026-11-12T00:00:00.000Z');
+    expect(result.changedAfterSubmission).toBe(true);
+  });
+
+  it('does not mark a waiting course whose content is unchanged', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({ submittedForReviewAt: '2026-11-10T00:00:00.000Z' }),
+      ),
+    );
+    curriculumGo.mockResolvedValue({
+      data: {
+        module: [{ updatedAt: '2026-11-09T00:00:00.000Z' }],
+        lesson: [],
+        contentItem: [],
+      },
+    });
+    const result = await callAs().get({ courseId: ID_1 });
+    expect(result.changedAfterSubmission).toBe(false);
   });
 
   it('is NOT_FOUND for an unknown course and BAD_REQUEST for a bad ID', async () => {
@@ -544,7 +707,10 @@ describe('course.approve', () => {
       resolves({ userId: 'admin-1', givenName: 'Ada', familyName: 'Admin' }),
     );
 
-    const result = await callAs().approve({ courseId: ID_1 });
+    const result = await callAs().approve({
+      courseId: ID_1,
+      reviewedUpTo: SEEN,
+    });
 
     expect(userGet).toHaveBeenCalledWith({ userId: 'admin-1' });
     expect(approveCourse).toHaveBeenCalledWith(
@@ -561,7 +727,7 @@ describe('course.approve', () => {
     approveCourse.mockResolvedValue({ outcome: 'ok', course: {} });
     userGet.mockReturnValue(resolves(null));
 
-    await callAs().approve({ courseId: ID_1 });
+    await callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN });
 
     expect(approveCourse).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -587,9 +753,50 @@ describe('course.approve', () => {
     ['content_changed', 'CONFLICT', undefined],
   ] as const)('refuses %s as %s', async (outcome, code, message) => {
     approveCourse.mockResolvedValue({ outcome });
-    await expect(callAs().approve({ courseId: ID_1 })).rejects.toMatchObject({
+    await expect(
+      callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN }),
+    ).rejects.toMatchObject({
       code,
       ...(message && { message }),
+    });
+  });
+
+  describe('when the course changed after the administrator opened it', () => {
+    beforeEach(() => {
+      courseGet.mockReturnValue(
+        resolves(
+          aStoredCourse({
+            status: 'draft',
+            submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+          }),
+        ),
+      );
+      approveCourse.mockResolvedValue({ outcome: 'ok', course: {} });
+    });
+
+    it('refuses, naming what changed, and does not approve', async () => {
+      curriculumGo.mockResolvedValue({
+        data: {
+          module: [],
+          lesson: [{ title: 'Intro', updatedAt: '2026-11-15T00:00:00.000Z' }],
+          contentItem: [
+            { title: 'Old', updatedAt: '2026-11-01T00:00:00.000Z' },
+          ],
+        },
+      });
+
+      await expect(
+        callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: expect.stringContaining('"Intro"'),
+      });
+      expect(approveCourse).not.toHaveBeenCalled();
+    });
+
+    it('approves when nothing changed after it', async () => {
+      await callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN });
+      expect(approveCourse).toHaveBeenCalled();
     });
   });
 

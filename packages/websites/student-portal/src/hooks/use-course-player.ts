@@ -40,6 +40,12 @@ export const lessonDueAt = (lesson: PlayerLesson) => {
 export const errorCode = (error: unknown) =>
   (error as { data?: { code?: string } } | null)?.data?.code;
 
+// Whether the course is no longer the caller's to read: course.view answers
+// FORBIDDEN or NOT_FOUND once their enrolment ended, even if an earlier answer
+// is still cached.
+const isUnavailable = (error: unknown) =>
+  ['FORBIDDEN', 'NOT_FOUND'].includes(errorCode(error) ?? '');
+
 // What the course home and lesson pages read from useCoursePlayer. Spelled
 // out rather than inferred: the inferred type names tRPC's internal error
 // shapes, which tsc can't reference from here (TS2883).
@@ -83,14 +89,17 @@ export interface CompleteItem {
 // progress and enrolment every couple of seconds, so the course's progress
 // catches up without a reload, then stops, or gives up after a while.
 const RECALCULATION_POLL_MS = 2_000;
-const RECALCULATION_WAIT_MS = 20_000;
+// Measured on the development stage, recalculation took 8.7 to 21 s.
+const RECALCULATION_WAIT_MS = 60_000;
 
 type CoreApi = ReturnType<typeof useCoreApi>;
 
 interface AwaitedRecalculation {
   until: number;
-  // The enrolment's progress when the completion was made.
-  before: string;
+  // The enrolment's progress when the completion was made; undefined when the
+  // enrolment hadn't loaded yet, in which case the first one to load is taken
+  // as the baseline (it was requested before the recalculation could land).
+  before: string | undefined;
 }
 
 const awaitedKey = (courseId: string) =>
@@ -105,6 +114,7 @@ const enrolmentProgress = (
     trpc.course.myEnrolment.queryKey({ courseId }),
   );
   return {
+    loaded: enrolment != null,
     key: JSON.stringify([enrolment?.status, enrolment?.progressPercent]),
     // Recalculation writes the percentage and then, separately, the
     // completion; until both are in, 100% isn't the end of it.
@@ -126,6 +136,26 @@ const refetchProgress = (
   });
 };
 
+// Drops what the course player cached for a course, once the student's
+// enrolment in it has ended (they left, or a refund ended it): none of it is
+// theirs to see any more.
+export const removeCoursePlayerQueries = (
+  queryClient: QueryClient,
+  trpc: CoreApi,
+  courseId: string,
+) => {
+  for (const queryKey of [
+    trpc.course.view.queryKey({ courseId }),
+    trpc.course.myItemCompletions.queryKey({ courseId }),
+    trpc.course.myLessonProgress.queryKey({ courseId }),
+    trpc.certificate.requirements.queryKey({ courseId }),
+    trpc.announcement.list.infiniteQueryKey({ courseId }),
+    awaitedKey(courseId),
+  ]) {
+    queryClient.removeQueries({ queryKey });
+  }
+};
+
 // Starts waiting for the recalculation a completion causes.
 export const awaitProgressRecalculation = (
   queryClient: QueryClient,
@@ -134,7 +164,10 @@ export const awaitProgressRecalculation = (
 ) => {
   queryClient.setQueryData<AwaitedRecalculation>(awaitedKey(courseId), {
     until: Date.now() + RECALCULATION_WAIT_MS,
-    before: enrolmentProgress(queryClient, trpc, courseId).key,
+    before: (() => {
+      const baseline = enrolmentProgress(queryClient, trpc, courseId);
+      return baseline.loaded ? baseline.key : undefined;
+    })(),
   });
   refetchProgress(queryClient, trpc, courseId);
 };
@@ -154,8 +187,21 @@ const pollWhileRecalculating =
     }
     const now = enrolmentProgress(queryClient, trpc, courseId);
     if (
+      awaited.before === undefined &&
+      now.loaded &&
+      Date.now() < awaited.until
+    ) {
+      queryClient.setQueryData<AwaitedRecalculation>(awaitedKey(courseId), {
+        ...awaited,
+        before: now.key,
+      });
+      return RECALCULATION_POLL_MS;
+    }
+    if (
       Date.now() >= awaited.until ||
-      (now.key !== awaited.before && now.settled)
+      (awaited.before !== undefined &&
+        now.key !== awaited.before &&
+        now.settled)
     ) {
       queryClient.removeQueries({
         queryKey: awaitedKey(courseId),
@@ -179,9 +225,13 @@ const pollWhileRecalculating =
 export function useCoursePlayer(courseId: string): CoursePlayer {
   const trpc = useCoreApi();
   const courseQuery = useQuery(trpc.course.view.queryOptions({ courseId }));
+  // A failed refetch keeps the cached course; when it failed because the
+  // course is no longer the caller's, that copy must not be shown.
+  const unavailable = isUnavailable(courseQuery.error);
   // A reviewer has no enrolment, completions or progress, and each of these
   // would throw for them, so they aren't asked for.
-  const reviewer = courseQuery.data?.viewer === 'reviewer';
+  const course = unavailable ? undefined : courseQuery.data;
+  const reviewer = course?.viewer === 'reviewer';
   // Only for a course the caller may read: course.view answers FORBIDDEN or
   // NOT_FOUND for anyone else, and these would only say the same.
   const enabled = courseQuery.isSuccess && !reviewer;
@@ -203,7 +253,6 @@ export function useCoursePlayer(courseId: string): CoursePlayer {
     ),
   );
 
-  const course = courseQuery.data;
   const derived = useMemo(() => {
     const lessons: CourseLesson[] = (course?.modules ?? []).flatMap(
       (module, moduleIndex) =>
@@ -278,7 +327,7 @@ export function useCoursePlayer(courseId: string): CoursePlayer {
       }
     },
     course,
-    enrolment: enrolmentQuery.data,
+    enrolment: unavailable ? undefined : enrolmentQuery.data,
     reviewer,
     // An archived course is read-only: its items can't be completed. A
     // reviewer's reading is never saved.

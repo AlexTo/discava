@@ -99,6 +99,7 @@ const CASES: Case[] = [
         moduleCount: 0,
         lessonCount: 0,
         itemCount: 0,
+        wasPublished: false,
         teachesCourse: false,
         history: [],
       }),

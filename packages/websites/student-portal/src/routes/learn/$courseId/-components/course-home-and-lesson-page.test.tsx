@@ -565,7 +565,55 @@ describe('CourseHome', () => {
       );
       expect(screen.queryByText(/Up next/)).not.toBeInTheDocument();
     });
+
+    it('leaves it out of the module’s lesson count', async () => {
+      renderWithCoreApi(<CourseHome courseId="course-1" />, {
+        handlers: handlers({
+          'course.view': () => withEmptyLesson(),
+          'course.myItemCompletions': () => ({
+            items: [completion('text-1'), completion('text-3', 'lesson-3')],
+          }),
+        }),
+      });
+
+      expect(
+        await within(await outline()).findByText('2/2 lessons complete'),
+      ).toBeInTheDocument();
+    });
   });
+
+  it.each([
+    ['CourseHome', <CourseHome key="home" courseId="course-1" />],
+    [
+      'LessonPage',
+      <LessonPage key="lesson" courseId="course-1" lessonId="lesson-1" />,
+    ],
+  ])(
+    'shows %s as not enrolled when the course turns FORBIDDEN after it was cached',
+    async (_name, ui) => {
+      const first = renderWithCoreApi(ui, { handlers: handlers() });
+      expect(
+        (await screen.findAllByText('Linear Algebra')).length,
+      ).toBeGreaterThan(0);
+
+      // Back to the page, with the cache the first visit left, after leaving.
+      first.unmount();
+      cleanup();
+      renderWithCoreApi(ui, {
+        handlers: handlers({
+          'course.view': () => {
+            throw new ApiError('FORBIDDEN', 'Enrol in the course to view it');
+          },
+        }),
+        queryClient: first.queryClient,
+      });
+
+      expect(
+        await screen.findByRole('heading', { name: 'Enrol to start learning' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Linear Algebra')).not.toBeInTheDocument();
+    },
+  );
 
   it('sends a student who isn’t enrolled to the course page', async () => {
     renderWithCoreApi(<CourseHome courseId="course-1" />, {

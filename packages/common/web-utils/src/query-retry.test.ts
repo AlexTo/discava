@@ -52,6 +52,16 @@ describe('retryQuery', () => {
 });
 
 describe('httpStatusOf', () => {
+  it('reads the status of an answer API Gateway gave itself', () => {
+    const gatewayError = (status: number) =>
+      Object.assign(new Error('Unable to transform response from server'), {
+        meta: { response: { status } },
+      });
+    expect(httpStatusOf(gatewayError(401))).toBe(401);
+    expect(retryQuery(0, gatewayError(401))).toBe(false);
+    expect(retryQuery(0, gatewayError(429))).toBe(true);
+  });
+
   it('reads the status a tRPC error carries, and nothing from anything else', () => {
     expect(httpStatusOf(trpcError(404, 'NOT_FOUND'))).toBe(404);
     expect(httpStatusOf(new Error('no data'))).toBeUndefined();

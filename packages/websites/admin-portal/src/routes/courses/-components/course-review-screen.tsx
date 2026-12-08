@@ -46,12 +46,15 @@ const EVENT_LABELS = {
 // dialog and the course is read again.
 function ApproveDialog({
   courseId,
+  reviewedUpTo,
   open,
   onClose,
   onCloseAutoFocus,
   onApproved,
 }: {
   courseId: string;
+  // The course's `updatedAt` as shown on the screen: what was reviewed.
+  reviewedUpTo: string;
   open: boolean;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
@@ -70,7 +73,7 @@ function ApproveDialog({
       return;
     }
     try {
-      const updated = await approve.mutateAsync({ courseId });
+      const updated = await approve.mutateAsync({ courseId, reviewedUpTo });
       queryClient.setQueryData(trpc.course.get.queryKey({ courseId }), updated);
     } catch {
       // Shown in the dialog.
@@ -293,7 +296,14 @@ export function CourseReviewScreen() {
                 </>
               )}
               <dt className="text-muted-foreground">Last change</dt>
-              <dd>{date(course.updatedAt)}</dd>
+              <dd>
+                {date(course.updatedAt)}
+                {course.changedAfterSubmission && (
+                  <Badge variant="outline" className="ml-1">
+                    Changed after submission
+                  </Badge>
+                )}
+              </dd>
             </dl>
             {course.takedown && (
               <p className="break-words text-sm">
@@ -345,7 +355,7 @@ export function CourseReviewScreen() {
                   </div>
                 )}
                 {(course.state === 'published' ||
-                  course.state === 'archived') && (
+                  (course.state === 'archived' && course.wasPublished)) && (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       ref={takeDownButton}
@@ -369,6 +379,12 @@ export function CourseReviewScreen() {
                       Restore
                     </Button>
                   </div>
+                )}
+                {course.state === 'archived' && !course.wasPublished && (
+                  <p className="text-sm text-muted-foreground">
+                    This course was never published, so there's nothing to take
+                    down.
+                  </p>
                 )}
                 {course.state === 'draft' && (
                   <p className="text-sm text-muted-foreground">
@@ -410,6 +426,7 @@ export function CourseReviewScreen() {
 
       <ApproveDialog
         courseId={courseId}
+        reviewedUpTo={course?.updatedAt ?? ''}
         open={approving}
         onClose={() => setApproving(false)}
         onCloseAutoFocus={(event) => {

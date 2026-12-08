@@ -110,6 +110,7 @@ export const sendNotificationEmail = async (
       unsubscribePageUrl: `${trim(config.portalUrls.student)}/unsubscribe?token=${encodeURIComponent(token)}`,
       settingsUrl: `${trim(config.portalUrls.student)}/settings/notifications`,
       typeName: entry.name,
+      required: entry.emailPolicy === 'required',
     }),
   };
 

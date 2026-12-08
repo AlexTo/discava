@@ -18,6 +18,7 @@ import { TRPCError } from '@trpc/server';
 import { adminReviewActor } from '../helpers/course-review-actor.js';
 import { adminProcedure } from '../init.js';
 import {
+  ApproveCourseInputSchema,
   CourseIdInputSchema,
   CourseQueueSummaryOutputSchema,
   GetAdminCourseOutputSchema,
@@ -86,10 +87,32 @@ const readInstructors = async (coreTable: CoreTable, courseIds: string[]) => {
 
 type Instructors = Awaited<ReturnType<typeof readInstructors>>;
 
+type Curriculum = { updatedAt?: string }[];
+
+// Content writes in instructor-api never touch the course record, so the
+// course's last change is the latest of its own and every curriculum record's.
+const lastChange = (
+  course: NonNullable<StoredCourse>,
+  curriculum: Curriculum,
+) =>
+  curriculum.reduce(
+    (latest, { updatedAt }) =>
+      updatedAt !== undefined && updatedAt > latest ? updatedAt : latest,
+    course.updatedAt,
+  );
+
+const readCurriculum = async (coreTable: CoreTable, courseId: string) => {
+  const {
+    data: { module: modules, lesson: lessons, contentItem: contentItems },
+  } = await coreTable.collections.curriculum({ courseId }).go({ pages: 'all' });
+  return { modules, lessons, contentItems };
+};
+
 const toSummary = (
   course: NonNullable<StoredCourse>,
   state: CourseReviewState,
   instructors: Instructors,
+  curriculum: Curriculum = [],
 ): IAdminCourseSummary => ({
   courseId: course.courseId,
   title: course.title,
@@ -102,7 +125,12 @@ const toSummary = (
     course.submittedForReviewAt !== undefined && {
       submittedAt: course.submittedForReviewAt,
     }),
-  updatedAt: course.updatedAt,
+  updatedAt: lastChange(course, curriculum),
+  ...(state === 'in_review' &&
+    course.submittedForReviewAt !== undefined && {
+      changedAfterSubmission:
+        lastChange(course, curriculum) > course.submittedForReviewAt,
+    }),
 });
 
 // The courses behind a page of queue entries, in the entries' order. An entry
@@ -128,52 +156,62 @@ const readCourses = async (coreTable: CoreTable, courseIds: string[]) => {
 // `in_review` is the queue, oldest submission first. Every other state is the
 // status index, newest first (course IDs are UUIDv7), with taken_down and
 // archived splitting the archived courses on `takedown`, and draft and
-// archived leaving out the courses waiting for review.
+// archived leaving out the courses waiting for review. `title` keeps the
+// courses whose title contains it, ignoring case.
 const readPage = async (
   coreTable: CoreTable,
   state: CourseReviewState,
+  title: string | undefined,
   cursor: string | undefined,
   limit: number,
 ) => {
-  if (state === 'in_review') {
-    const page = await withCursor(cursor, () =>
-      coreTable.entities.courseReviewQueueEntry.query
-        .primary({})
-        .go({ cursor, limit }),
-    );
-    return {
-      courses: await readCourses(
-        coreTable,
-        page.data.map(({ courseId }) => courseId),
-      ),
-      cursor: page.cursor,
-    };
-  }
+  const needle = title?.toLowerCase();
+  const matches = (course: NonNullable<StoredCourse>) =>
+    needle === undefined || course.title.toLowerCase().includes(needle);
+  // Narrowed by the queue branch below, which never reads the status index.
   const status = state === 'taken_down' ? 'archived' : state;
-  // `limit` counts items before the filter, so a page can come back short or
+  // `limit` counts items before the filters, so a page can come back short or
   // empty with a cursor. Read on until `limit` are kept or the index ends; the
   // cursor then resumes after the last item read.
   const courses: NonNullable<StoredCourse>[] = [];
   let next: string | null = cursor ?? null;
   do {
     const from: string | undefined = next ?? undefined;
-    const page = await withCursor(cursor, () =>
-      coreTable.entities.course.query
-        .byStatus({ status })
-        .where(({ submittedForReviewAt, takedown }, { exists, notExists }) => {
-          const notWaiting = notExists(submittedForReviewAt);
-          if (state === 'taken_down') {
-            return `${notWaiting} AND ${exists(takedown)}`;
-          }
-          if (state === 'archived') {
-            return `${notWaiting} AND ${notExists(takedown)}`;
-          }
-          return notWaiting;
-        })
-        .go({ cursor: from, limit: limit - courses.length, order: 'desc' }),
-    );
-    courses.push(...page.data);
-    next = page.cursor;
+    const size = limit - courses.length;
+    let read: NonNullable<StoredCourse>[];
+    if (state === 'in_review') {
+      const page = await withCursor(cursor, () =>
+        coreTable.entities.courseReviewQueueEntry.query
+          .primary({})
+          .go({ cursor: from, limit: size }),
+      );
+      read = await readCourses(
+        coreTable,
+        page.data.map(({ courseId }) => courseId),
+      );
+      next = page.cursor;
+    } else {
+      const page = await withCursor(cursor, () =>
+        coreTable.entities.course.query
+          .byStatus({ status: status as Exclude<typeof status, 'in_review'> })
+          .where(
+            ({ submittedForReviewAt, takedown }, { exists, notExists }) => {
+              const notWaiting = notExists(submittedForReviewAt);
+              if (state === 'taken_down') {
+                return `${notWaiting} AND ${exists(takedown)}`;
+              }
+              if (state === 'archived') {
+                return `${notWaiting} AND ${notExists(takedown)}`;
+              }
+              return notWaiting;
+            },
+          )
+          .go({ cursor: from, limit: size, order: 'desc' }),
+      );
+      read = page.data;
+      next = page.cursor;
+    }
+    courses.push(...read.filter(matches));
   } while (courses.length < limit && next !== null);
   return { courses, cursor: next };
 };
@@ -182,15 +220,28 @@ const listCourses = adminProcedure
   .input(ListAdminCoursesInputSchema)
   .output(ListAdminCoursesOutputSchema)
   .query(async ({ ctx, input }) => {
-    const { state, cursor, limit } = input;
-    const page = await readPage(ctx.coreTable, state, cursor, limit);
+    const { state, title, cursor, limit } = input;
+    const page = await readPage(ctx.coreTable, state, title, cursor, limit);
     const instructors = await readInstructors(
       ctx.coreTable,
       page.courses.map(({ courseId }) => courseId),
     );
+    // Only the queue shows content changes, and it is short.
+    const curricula = new Map<string, Curriculum>();
+    if (state === 'in_review') {
+      await Promise.all(
+        page.courses.map(async ({ courseId }) => {
+          const { modules, lessons, contentItems } = await readCurriculum(
+            ctx.coreTable,
+            courseId,
+          );
+          curricula.set(courseId, [...modules, ...lessons, ...contentItems]);
+        }),
+      );
+    }
     return {
       items: page.courses.map((course) =>
-        toSummary(course, state, instructors),
+        toSummary(course, state, instructors, curricula.get(course.courseId)),
       ),
       cursor: page.cursor ?? null,
     };
@@ -221,23 +272,22 @@ const loadCourse = async (
   if (!course) {
     throw new TRPCError({ code: 'NOT_FOUND' });
   }
-  const [
-    instructors,
-    {
-      data: { module: modules, lesson: lessons, contentItem: contentItems },
-    },
-    { data: events },
-  ] = await Promise.all([
-    readInstructors(coreTable, [courseId]),
-    coreTable.collections.curriculum({ courseId }).go({ pages: 'all' }),
-    coreTable.entities.courseReviewEvent.query
-      .primary({ courseId })
-      .go({ pages: 'all', order: 'desc' }),
-  ]);
+  const [instructors, { modules, lessons, contentItems }, { data: events }] =
+    await Promise.all([
+      readInstructors(coreTable, [courseId]),
+      readCurriculum(coreTable, courseId),
+      coreTable.entities.courseReviewEvent.query
+        .primary({ courseId })
+        .go({ pages: 'all', order: 'desc' }),
+    ]);
   const visible = filterEffectivelyVisible({ modules, lessons, contentItems });
   const state = courseReviewState(course);
   return {
-    ...toSummary(course, state, instructors),
+    ...toSummary(course, state, instructors, [
+      ...modules,
+      ...lessons,
+      ...contentItems,
+    ]),
     description: course.description ?? '',
     moduleCount: visible.modules.length,
     lessonCount: visible.lessons.length,
@@ -257,6 +307,7 @@ const loadCourse = async (
       actorRole: event.actorRole,
       ...(event.message !== undefined && { message: event.message }),
     })),
+    wasPublished: course.publishedAt !== undefined,
     teachesCourse: instructors.get(courseId)?.ids.includes(callerId) ?? false,
   };
 };
@@ -296,11 +347,53 @@ const refuse = (
   }
 };
 
+// Refuses an approval of a waiting course that changed after the
+// administrator last read it, naming what changed. An edit between this read
+// and the approval is not caught; the window is the length of one request.
+const refuseUnseenChanges = async (
+  coreTable: CoreTable,
+  courseId: string,
+  reviewedUpTo: string,
+) => {
+  const { data: course } = await coreTable.entities.course
+    .get({ courseId })
+    .go();
+  if (!course || courseReviewState(course) !== 'in_review') {
+    return;
+  }
+  const { modules, lessons, contentItems } = await readCurriculum(
+    coreTable,
+    courseId,
+  );
+  const changed = [
+    ...(course.updatedAt > reviewedUpTo ? ['the course details'] : []),
+    ...[...modules, ...lessons, ...contentItems]
+      .filter(
+        ({ updatedAt }) => updatedAt !== undefined && updatedAt > reviewedUpTo,
+      )
+      .map(({ title }) => `"${title}"`),
+  ];
+  if (changed.length === 0) {
+    return;
+  }
+  const shown = changed.slice(0, 5).join(', ');
+  const more = changed.length > 5 ? ` and ${changed.length - 5} more` : '';
+  throw new TRPCError({
+    code: 'CONFLICT',
+    message: `The course changed after you opened it: ${shown}${more}. Look through it again, then approve`,
+  });
+};
+
 const approve = adminProcedure
-  .input(CourseIdInputSchema)
+  .input(ApproveCourseInputSchema)
   .output(GetAdminCourseOutputSchema)
   .mutation(async ({ ctx, input }) => {
     const { sub } = ctx.user;
+    await refuseUnseenChanges(
+      ctx.coreTable,
+      input.courseId,
+      input.reviewedUpTo,
+    );
     const result = await approveCourse({
       coreTable: ctx.coreTable,
       courseId: input.courseId,
