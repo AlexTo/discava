@@ -2,7 +2,7 @@
 
 **Branch**: `20261120-154550-certificate-criteria-revocation` | **Date**: 2026-11-20 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/20261120-154550-certificate-criteria-revocation/spec.md`
+**Input**: Feature specification from `/specs/_archive/20261120-154550-certificate-criteria-revocation/spec.md`
 
 ## Summary
 
@@ -88,7 +88,7 @@ No violations, so Complexity Tracking is empty. Re-checked after design: unchang
 ### Documentation (this feature)
 
 ```text
-specs/20261120-154550-certificate-criteria-revocation/
+specs/_archive/20261120-154550-certificate-criteria-revocation/
 ├── plan.md
 ├── research.md
 ├── data-model.md
