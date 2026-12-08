@@ -16,6 +16,7 @@ const {
   contentItemDelete,
   contentItemDeleteWhere,
   courseCheck,
+  courseSet,
   transactionWrite,
   transactionGo,
   bestEffortDeleteContentItemVideos,
@@ -24,6 +25,7 @@ const {
 } = await vi.hoisted(async () => ({
   contentItemDeleteWhere: vi.fn(),
   courseCheck: vi.fn(),
+  courseSet: vi.fn(),
   transactionGo: vi.fn(),
   bestEffortDeleteContentItemVideos: vi.fn(),
   bestEffortCancelTranscodeJobs: vi.fn(),
@@ -124,11 +126,12 @@ beforeEach(() => {
   // draft, conditioned on the item still being as it was read.
   contentItemDelete.mockReturnValue({ where: contentItemDeleteWhere });
   contentItemDeleteWhere.mockReturnValue({ commit: () => ({}) });
-  courseCheck.mockReturnValue({ where: () => ({ commit: () => ({}) }) });
+  courseCheck.mockReturnValue({ set: courseSet });
+  courseSet.mockReturnValue({ where: () => ({ commit: () => ({}) }) });
   transactionWrite.mockImplementation((build) => {
     build({
       contentItem: { delete: contentItemDelete },
-      course: { check: courseCheck },
+      course: { patch: courseCheck },
     });
     return { go: transactionGo };
   });
@@ -180,6 +183,9 @@ describe('deleteContentItem', () => {
 
     expect(contentItemDelete).toHaveBeenCalledWith(input);
     expect(courseCheck).toHaveBeenCalledWith({ courseId: COURSE_ID });
+    // A course waiting for review is still a draft: stamping it is what shows
+    // the admin that content was removed after submission.
+    expect(courseSet).toHaveBeenCalledWith({ updatedAt: expect.any(String) });
     expect(bestEffortDeleteContentItemVideos).toHaveBeenCalledWith(
       expect.anything(),
       [videoContentItem],
@@ -253,7 +259,7 @@ describe('deleteContentItem', () => {
   // permanent delete in a course students can see.
   it('is guarded by the course still being a draft', async () => {
     const whereSpy = vi.fn().mockReturnValue({ commit: () => ({}) });
-    courseCheck.mockReturnValue({ where: whereSpy });
+    courseSet.mockReturnValue({ where: whereSpy });
 
     await callAs().deleteContentItem(input);
 
@@ -267,6 +273,24 @@ describe('deleteContentItem', () => {
         { eq: (attribute, value) => `${attribute} = ${value}` },
       ),
     ).toBe('status = draft');
+  });
+
+  it('stamps the course of a draft waiting for review, so the review sees the removal', async () => {
+    courseGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: {
+          status: 'draft',
+          submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+        },
+      }),
+    });
+
+    await callAs().deleteContentItem(input);
+
+    expect(courseCheck).toHaveBeenCalledWith({ courseId: COURSE_ID });
+    expect(courseSet).toHaveBeenCalledWith({
+      updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+    });
   });
 
   it('refuses once the course is published, and cleans up nothing', async () => {

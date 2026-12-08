@@ -133,12 +133,18 @@ export const requireAncestorsNotArchived = async (
 // is published in between, the delete would destroy something in a course
 // students can see. Added as the last item of the delete's transaction, so it
 // lands only while the course is still a draft.
+//
+// It also stamps the course's `updatedAt`. A course waiting for review is
+// still a draft, and a permanent delete leaves no record behind carrying a
+// newer `updatedAt`, so without the stamp the admin review screens would not
+// see that content was removed after submission.
 export const draftCourseCheck = (
   entities: TransactionEntities,
   courseId: string,
 ) =>
   entities.course
-    .check({ courseId })
+    .patch({ courseId })
+    .set({ updatedAt: new Date().toISOString() })
     .where((attr, op) => op.eq(attr.status, 'draft'))
     .commit();
 

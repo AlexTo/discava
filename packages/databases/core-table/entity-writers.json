@@ -71,6 +71,7 @@
     ],
     "instructor-api": [
       "packages/apis/instructor-api/src/helpers/ancestor-writes.ts",
+      "packages/apis/instructor-api/src/helpers/curriculum-guards.ts",
       "packages/apis/instructor-api/src/procedures/course-image.ts",
       "packages/apis/instructor-api/src/procedures/course.ts"
     ]

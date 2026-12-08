@@ -161,6 +161,9 @@ beforeEach(() => {
     fn({
       course: {
         check: () => ({ where: () => ({ commit: () => ({}) }) }),
+        patch: () => ({
+          set: () => ({ where: () => ({ commit: () => ({}) }) }),
+        }),
       },
       module: {
         check: () => ({ where: () => ({ commit: () => ({}) }) }),
