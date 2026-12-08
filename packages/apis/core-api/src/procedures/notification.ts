@@ -61,10 +61,15 @@ const unreadCountOf = async (coreTable: CoreTable, userId: string) => {
 
 // The types a user can set: every registered type that is emailed at all and
 // has a setting of its own, in registry order.
-const settableTypes = () =>
-  Object.values(NOTIFICATION_TYPES).filter(
-    (type) => type.emailPolicy !== 'never' && !type.emailPreferenceType,
+const settableTypes = (groups: string[]) => {
+  const teaches = groups.includes('instructor') || groups.includes('admin');
+  return Object.values(NOTIFICATION_TYPES).filter(
+    (type) =>
+      type.emailPolicy !== 'never' &&
+      !type.emailPreferenceType &&
+      (type.audience !== 'instructor' || teaches),
   );
+};
 
 const preferenceFor = (
   type: (typeof NOTIFICATION_TYPES)[string],
@@ -156,7 +161,9 @@ export const notificationPreferences = courseProcedure
       })
       .go({ pages: 'all' });
     const stored = new Map(data.map((p) => [p.type, p.emailEnabled]));
-    return settableTypes().map((type) => preferenceFor(type, stored));
+    return settableTypes(ctx.user.groups).map((type) =>
+      preferenceFor(type, stored),
+    );
   });
 
 export const setNotificationPreferenceProcedure = courseProcedure
