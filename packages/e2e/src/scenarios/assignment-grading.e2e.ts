@@ -122,6 +122,24 @@ test('an instructor reviews, returns and amends submitted work', async ({
 
   await test.step('the student resubmits and the work waits again at version 2', async () => {
     await studentPage.reload();
+    const form = assignmentItem(studentPage, ASSIGNMENT);
+    // Submit is not disabled: with no file it says what is missing and
+    // focuses Choose file.
+    await form.getByRole('button', { name: 'Submit', exact: true }).click();
+    await expect(form.getByText('Choose a file to submit')).toBeVisible();
+    await expect(
+      form.getByRole('button', { name: 'Choose file' }),
+    ).toBeFocused();
+    await chooseSubmissionFile(studentPage, ASSIGNMENT, {
+      name: 'essay-v2.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('second draft'),
+    });
+    // Remove takes itself away with the file, so focus moves to Choose file.
+    await form.getByRole('button', { name: 'Remove essay-v2.txt' }).click();
+    await expect(
+      form.getByRole('button', { name: 'Choose file' }),
+    ).toBeFocused();
     await chooseSubmissionFile(studentPage, ASSIGNMENT, {
       name: 'essay-v2.txt',
       mimeType: 'text/plain',
