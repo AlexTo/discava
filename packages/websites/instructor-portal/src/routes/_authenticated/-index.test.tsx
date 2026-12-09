@@ -434,8 +434,8 @@ describe('Instructor home: waiting for grading', () => {
 
     expect(await screen.findByText('Ada')).toBeVisible();
     expect(screen.getByText('Grace')).toBeVisible();
-    expect(screen.getByText('12')).toBeVisible();
-    expect(screen.getAllByText(/Waited 3 days ago/)).toHaveLength(2);
+    expect(screen.getByText('12 waiting')).toBeVisible();
+    expect(screen.getAllByText(/Submitted 3 days ago/)).toHaveLength(2);
     expect(linkProps).toContainEqual({
       to: '/my-courses/$courseId/assignments/$contentItemId/submissions/$userId',
       params: { courseId: 'c2', contentItemId: 'item-1', userId: 'u2' },
@@ -443,6 +443,78 @@ describe('Instructor home: waiting for grading', () => {
     expect(instructorCalls).toEqual([
       { path: 'gradingQueue.list', input: { limit: 10 } },
     ]);
+  });
+
+  it('says how many of the total it shows and loads the rest on request', async () => {
+    const user = userEvent.setup();
+    const names = Array.from({ length: 24 }, (_, i) => `Student ${i + 1}`);
+    // The longer list is held back until the test lets it through.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { instructorCalls } = renderPage(listing([]), {
+      'gradingQueue.list': async (input: unknown) => {
+        const { limit } = input as { limit: number };
+        if (limit > 10) await held;
+        return {
+          total: 24,
+          items: names
+            .slice(0, limit)
+            .map((name, i) => queueItem(`u${i}`, name)),
+        };
+      },
+    });
+
+    expect(
+      await screen.findByText('Showing the 10 longest-waiting of 24'),
+    ).toBeVisible();
+    expect(screen.getByText('24 waiting')).toBeVisible();
+    expect(screen.getAllByText(/^Student \d+$/)).toHaveLength(10);
+
+    await user.click(screen.getByRole('button', { name: 'Show all 24' }));
+
+    // The control stays (and says it is working) while the longer list loads.
+    expect(screen.getByRole('button', { name: 'Loading…' })).toBeVisible();
+    release();
+    expect(await screen.findByText('Student 24')).toBeVisible();
+    // The control is gone now, so focus moves to the section heading.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Waiting for grading' }),
+      ).toHaveFocus(),
+    );
+    expect(screen.getAllByText(/^Student \d+$/)).toHaveLength(24);
+    expect(
+      screen.queryByRole('button', { name: /Show/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing the/)).not.toBeInTheDocument();
+    expect(instructorCalls.at(-1)).toEqual({
+      path: 'gradingQueue.list',
+      input: { limit: 50 },
+    });
+  });
+
+  it('says what it cannot show when more than 50 are waiting', async () => {
+    const user = userEvent.setup();
+    renderPage(listing([]), {
+      'gradingQueue.list': (input: unknown) => ({
+        total: 60,
+        items: Array.from(
+          { length: Math.min(60, (input as { limit: number }).limit) },
+          (_, i) => queueItem(`u${i}`, `Student ${i + 1}`),
+        ),
+      }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Show 50' }));
+
+    expect(
+      await screen.findByText('Showing the 50 longest-waiting of 60'),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /Show/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('says so when nothing is waiting', async () => {
