@@ -282,6 +282,16 @@ test('an instructor sees which quiz question a learner missed', async ({
     await expect(scores.getByRole('row', { name: /0-9/ })).toContainText('1');
     await expect(scores.getByRole('row')).toHaveCount(11);
     await screenshot(instructor, 'quiz analysis with a missed question');
+
+    // Changing the range keeps the figures on screen and the analysis open.
+    await instructor.getByRole('link', { name: '30 days' }).click();
+    await expect(instructor).toHaveURL(/days=30/);
+    await expect(
+      instructor.getByRole('button', { name: 'Hide analysis' }),
+    ).toBeVisible();
+    await expect(questions).toBeVisible();
+    await expect(instructor.locator('[aria-busy="true"]')).toHaveCount(0);
+    await screenshot(instructor, 'quiz analysis still open over 30 days');
   });
 });
 

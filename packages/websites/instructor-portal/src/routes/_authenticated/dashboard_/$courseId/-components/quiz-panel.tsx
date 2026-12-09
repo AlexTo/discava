@@ -14,7 +14,6 @@ import {
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useInstructorApi } from '../../../../../api';
 import { ScoreChart } from './score-chart';
 
@@ -32,11 +31,15 @@ const percent = (value: number | null) => (value === null ? '–' : `${value}%`)
 export function QuizPanel({
   courseId,
   quiz,
+  open,
+  onOpenChange,
 }: {
   courseId: string;
   quiz: QuizFigures;
+  // Owned by the page, so an open analysis outlives a change of range.
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const trpc = useInstructorApi();
   const query = useQuery({
     ...trpc.analytics.quiz.queryOptions({
@@ -71,7 +74,7 @@ export function QuizPanel({
           size="sm"
           variant="outline"
           aria-expanded={open}
-          onClick={() => setOpen((was) => !was)}
+          onClick={() => onOpenChange(!open)}
         >
           {open ? 'Hide analysis' : 'Show analysis'}
         </Button>

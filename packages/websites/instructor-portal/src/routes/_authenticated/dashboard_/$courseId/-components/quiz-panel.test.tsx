@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   ApiError,
@@ -45,8 +46,21 @@ const figures = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+// The page owns whether a panel is open; this stands in for it.
+const OpenablePanel = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <QuizPanel
+      courseId="c1"
+      quiz={quiz}
+      open={isOpen}
+      onOpenChange={setIsOpen}
+    />
+  );
+};
+
 const renderPanel = (handler: (input: unknown) => unknown = () => figures()) =>
-  renderWithInstructorApi(<QuizPanel courseId="c1" quiz={quiz} />, {
+  renderWithInstructorApi(<OpenablePanel />, {
     handlers: { 'analytics.quiz': handler },
   });
 
