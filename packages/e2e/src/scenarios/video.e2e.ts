@@ -518,6 +518,9 @@ test('an instructor uploads a video, and a student watches it', async ({
       instructor.getByRole('button', { name: 'Remove Video two' }),
     ).toHaveCount(0);
     await expect(instructor.locator('body')).not.toBeFocused();
-    await screenshot(instructor, 'focus stays in the lesson after a video goes');
+    await screenshot(
+      instructor,
+      'focus stays in the lesson after a video goes',
+    );
   });
 });
