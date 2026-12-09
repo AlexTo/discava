@@ -32,6 +32,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
+import { formatDate } from '../../../../../../lib/date-time';
 
 export const NOTE_MAX = 500;
 
@@ -47,8 +48,6 @@ const reasonLabel = (reason: string | undefined) =>
   reason === 'refunded'
     ? 'Order refunded'
     : (REASONS.find((r) => r.value === reason)?.label ?? 'Other');
-
-const date = (iso: string) => new Date(iso).toLocaleDateString();
 
 interface Row {
   certificateId: string;
@@ -341,7 +340,7 @@ function History({
     <ul className="space-y-1 text-sm">
       {query.data.map((event) => (
         <li key={`${event.type}-${event.occurredAt}`}>
-          {`${event.type === 'revoked' ? 'Revoked' : 'Restored'} on ${date(event.occurredAt)} by ${event.actorName}`}
+          {`${event.type === 'revoked' ? 'Revoked' : 'Restored'} on ${formatDate(event.occurredAt)} by ${event.actorName}`}
           {event.reason ? `. Reason: ${reasonLabel(event.reason)}` : ''}
           {event.note ? `. Note: ${event.note}` : ''}
         </li>
@@ -352,7 +351,7 @@ function History({
 
 const statusText = (row: Row) =>
   row.status === 'revoked'
-    ? `Revoked on ${row.revokedAt ? date(row.revokedAt) : ''}: ${reasonLabel(row.revocationReason)}`
+    ? `Revoked on ${row.revokedAt ? formatDate(row.revokedAt) : ''}: ${reasonLabel(row.revocationReason)}`
     : 'Valid';
 
 /**
@@ -493,7 +492,7 @@ export function CourseCertificatesList({ courseId }: { courseId: string }) {
                     <span className="block font-medium sm:hidden">
                       Completed
                     </span>
-                    {date(item.completedAt)}
+                    {formatDate(item.completedAt)}
                   </td>
                   <td role="cell" className="block p-0 sm:table-cell sm:p-3">
                     <span className="block font-medium sm:hidden">Status</span>
