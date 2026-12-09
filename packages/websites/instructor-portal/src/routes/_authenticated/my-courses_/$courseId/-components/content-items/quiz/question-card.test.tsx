@@ -102,3 +102,36 @@ describe('QuestionCard option focus', () => {
     expect(screen.getByLabelText('Option 2')).toHaveFocus();
   });
 });
+
+describe('QuestionCard collapsed summary', () => {
+  it('shows the question text on its own row, wrapped rather than truncated', () => {
+    render(
+      <QuestionCard
+        question={{
+          ...question(2),
+          prompt: JSON.stringify({
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Pick even numbers' }],
+              },
+            ],
+          }),
+        }}
+        number={2}
+        expanded={false}
+        onToggle={() => {}}
+        onChange={() => {}}
+        onRemove={() => {}}
+        canRemove
+        problems={[]}
+        readOnly={false}
+      />,
+    );
+    const summary = screen.getByText('Pick even numbers');
+    expect(summary).not.toHaveClass('truncate');
+    expect(summary).toHaveClass('basis-full', 'line-clamp-2');
+    expect(screen.getByText('Question 2')).toHaveClass('shrink-0');
+  });
+});

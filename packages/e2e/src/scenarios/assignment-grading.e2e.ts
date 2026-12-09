@@ -130,6 +130,22 @@ test('an instructor reviews, returns and amends submitted work', async ({
       }),
     ).toHaveAttribute('href', /.+/);
     await screenshot(studentPage, 'notification bell items are links');
+    // Opened in a new tab, the item is read; the list stays open and says so.
+    const bellItem = studentPage.getByRole('link', {
+      name: new RegExp(`Resubmission requested: "${ASSIGNMENT}"`),
+    });
+    const [newTab] = await Promise.all([
+      studentPage.context().waitForEvent('page'),
+      bellItem.click({ modifiers: ['ControlOrMeta'] }),
+    ]);
+    await expect(bellItem).toBeVisible();
+    await expect(bellItem).not.toHaveText(/Unread:/);
+    await screenshot(
+      studentPage,
+      'notification opened in a new tab reads as read',
+    );
+    await newTab.close();
+    await studentPage.keyboard.press('Escape');
   });
 
   await test.step('the student resubmits and the work waits again at version 2', async () => {

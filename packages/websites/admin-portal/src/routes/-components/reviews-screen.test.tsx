@@ -20,6 +20,7 @@ const courses = {
     { courseId: 'c2', title: 'Old Maths', status: 'archived', ratingCount: 0 },
   ],
 };
+const physics = { title: 'Physics', status: 'published' };
 const visible = {
   reviewerId: 's1',
   reviewerName: 'Sam L.',
@@ -56,7 +57,7 @@ const render = async (
   const rendered = renderWithAdminApi(<RouterProvider router={router} />, {
     handlers: {
       'review.courses': () => courses,
-      'review.list': () => ({ items: [visible, removed] }),
+      'review.list': () => ({ course: physics, items: [visible, removed] }),
       ...handlers,
     },
   });
@@ -67,22 +68,93 @@ const pick = async (
   rendered: Awaited<ReturnType<typeof render>>,
   name = /Physics/,
 ) => {
-  const select = await screen.findByLabelText('Course');
-  await rendered.user.selectOptions(
-    select,
-    within(select).getByRole('option', { name }),
-  );
+  const list = await screen.findByRole('list', { name: 'Courses' });
+  await rendered.user.click(within(list).getByRole('link', { name }));
 };
 
 describe('the Reviews screen', () => {
+  it('finds a course by title and keeps the title in the address', async () => {
+    const rendered = await render({
+      'review.courses': (input) =>
+        (input as { title?: string }).title
+          ? { items: [courses.items[0]] }
+          : courses,
+    });
+    await screen.findByRole('link', { name: /Old Maths/ });
+
+    await rendered.user.type(
+      screen.getByLabelText('Find a course by title'),
+      ' phys ',
+    );
+    await rendered.user.click(screen.getByRole('button', { name: 'Search' }));
+
+    await waitFor(() =>
+      expect(rendered.router.state.location.search).toEqual({ title: 'phys' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('link', { name: /Old Maths/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      rendered.calls.filter((c) => c.path === 'review.courses').at(-1)?.input,
+    ).toMatchObject({ title: 'phys' });
+
+    await pick(rendered);
+    expect(
+      await screen.findByRole('heading', { name: 'Reviews of Physics' }),
+    ).toBeInTheDocument();
+    expect(rendered.router.state.location.search).toEqual({
+      course: 'c1',
+      title: 'phys',
+    });
+    expect(screen.getByLabelText('Find a course by title')).toHaveValue('phys');
+  });
+
+  it('says when no course matches the title', async () => {
+    await render(
+      { 'review.courses': () => ({ items: [] }) },
+      '/reviews?title=zzz',
+    );
+
+    expect(
+      await screen.findByText(
+        'No published or archived courses have a title containing "zzz".',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('names the course from a link, even when the list has not loaded it', async () => {
+    const rendered = await render(
+      {
+        'review.list': () => ({
+          course: { title: 'Deep Link Course', status: 'archived' },
+          items: [visible],
+        }),
+      },
+      '/reviews?course=other',
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Reviews of Deep Link Course (archived)',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('The course from the link')).toBeNull();
+    expect(rendered.calls).toContainEqual({
+      path: 'review.list',
+      input: expect.objectContaining({ courseId: 'other' }),
+    });
+  });
+
   it('offers published and archived courses with their rating counts', async () => {
     await render();
 
     expect(
-      await screen.findByRole('option', { name: 'Physics · 2 ratings' }),
+      await screen.findByRole('link', { name: 'Physics 2 ratings' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('option', { name: 'Old Maths (archived) · 0 ratings' }),
+      screen.getByRole('link', { name: 'Old Maths (archived) 0 ratings' }),
     ).toBeInTheDocument();
   });
 
@@ -112,6 +184,7 @@ describe('the Reviews screen', () => {
     const word = 'y'.repeat(70);
     const rendered = await render({
       'review.list': () => ({
+        course: physics,
         items: [
           {
             ...visible,
@@ -129,7 +202,9 @@ describe('the Reviews screen', () => {
     });
     await pick(rendered);
 
-    const first = (await screen.findAllByRole('listitem'))[0];
+    const first = within(
+      await screen.findByRole('list', { name: 'Reviews' }),
+    ).getAllByRole('listitem')[0];
     const text = within(first).getByText(/^t{400}/);
     expect(text).toHaveClass('break-words', '[overflow-wrap:anywhere]');
     expect(within(first).getByText(`Thanks ${word}`)).toHaveClass(
@@ -263,7 +338,9 @@ describe('the Reviews screen', () => {
   });
 
   it('says so when the course has no reviews', async () => {
-    const rendered = await render({ 'review.list': () => ({ items: [] }) });
+    const rendered = await render({
+      'review.list': () => ({ course: physics, items: [] }),
+    });
     await pick(rendered);
 
     expect(await screen.findByText('No reviews yet.')).toBeInTheDocument();
@@ -299,6 +376,29 @@ describe('the Reviews screen', () => {
     ).toBeInTheDocument();
   });
 
+  it.each(['NOT_FOUND', 'BAD_REQUEST'] as const)(
+    'says the course is unknown on %s, with no retry and a way back to the picker',
+    async (code) => {
+      await render(
+        {
+          'review.list': () => {
+            throw new ApiError(code, 'nope');
+          },
+        },
+        '/reviews?course=missing',
+      );
+
+      const header = await screen.findByText('No course has this ID');
+      expect(header.closest('[role="status"]')).not.toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Try again' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Choose another course' }),
+      ).toHaveAttribute('href', '/reviews');
+    },
+  );
+
   it('shows an error with a retry when the courses fail to load', async () => {
     let fail = true;
     const rendered = await render({
@@ -320,11 +420,13 @@ describe('the Reviews screen', () => {
       screen.getByRole('button', { name: 'Try again' }),
     );
 
-    expect(await screen.findByLabelText('Course')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('list', { name: 'Courses' }),
+    ).toBeInTheDocument();
   });
 
   it('says so when there are no courses to review', async () => {
-    await render({ 'review.courses': () => ({ items: [] }) });
+    await render({ 'review.courses': () => ({ course: physics, items: [] }) });
 
     expect(
       await screen.findByText('No published or archived courses yet.'),
@@ -351,6 +453,7 @@ describe('the Reviews screen, with the keyboard', () => {
     let gone = false;
     const rendered = await render({
       'review.list': () => ({
+        course: physics,
         items: [
           gone
             ? { ...removed, reviewerId: 's1', reviewerName: 'Sam L.' }
@@ -425,7 +528,7 @@ describe('the Reviews screen, with the keyboard', () => {
     );
   });
 
-  it('focuses the picker after More courses', async () => {
+  it('focuses the course list after More courses', async () => {
     const rendered = await render({
       'review.courses': (input) =>
         (input as { cursor?: string }).cursor
@@ -436,7 +539,9 @@ describe('the Reviews screen, with the keyboard', () => {
       await screen.findByRole('button', { name: 'More courses' }),
     );
 
-    await waitFor(() => expect(screen.getByLabelText('Course')).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: 'Courses' })).toHaveFocus(),
+    );
   });
 
   it('keeps focus on a pending Remove review and sends nothing on a second press', async () => {
@@ -508,7 +613,9 @@ describe('the Reviews screen, with the course in the address', () => {
     const rendered = await render({}, '/reviews?course=c1');
 
     expect(await screen.findByText('Clear and well paced.')).toBeVisible();
-    expect(await screen.findByLabelText('Course')).toHaveValue('c1');
+    expect(
+      await screen.findByRole('link', { name: /^Physics/ }),
+    ).toHaveAttribute('aria-current');
     expect(listCalls(rendered, 'c1')).toHaveLength(1);
   });
 
@@ -523,33 +630,11 @@ describe('the Reviews screen, with the course in the address', () => {
 
     act(() => rendered.router.history.back());
     await waitFor(() =>
-      expect(screen.getByLabelText('Course')).toHaveValue('c1'),
+      expect(screen.getByRole('link', { name: /^Physics/ })).toHaveAttribute(
+        'aria-current',
+      ),
     );
     expect(rendered.router.state.location.search).toEqual({ course: 'c1' });
-  });
-
-  it('removes the course from the address when "Choose a course" is chosen', async () => {
-    const rendered = await render({}, '/reviews?course=c1');
-    await screen.findByText('Clear and well paced.');
-
-    await rendered.user.selectOptions(
-      screen.getByLabelText('Course'),
-      'Choose a course',
-    );
-
-    await waitFor(() =>
-      expect(rendered.router.state.location.search).toEqual({}),
-    );
-  });
-
-  it('shows "The course from the link" for an id that is not loaded', async () => {
-    await render({}, '/reviews?course=gone');
-
-    const picker = await screen.findByLabelText('Course');
-    expect(picker).toHaveValue('gone');
-    expect(
-      within(picker).getByRole('option', { name: 'The course from the link' }),
-    ).toBeInTheDocument();
   });
 
   it.each([
@@ -558,11 +643,10 @@ describe('the Reviews screen, with the course in the address', () => {
   ])('drops a %s course from the address', async (_, entry) => {
     const rendered = await render({}, entry);
 
-    await screen.findByLabelText('Course');
+    await screen.findByRole('list', { name: 'Courses' });
     await waitFor(() =>
       expect(rendered.router.state.location.search).toEqual({}),
     );
     expect(rendered.router.state.location.href).toBe('/reviews');
-    expect(screen.getByLabelText('Course')).toHaveValue('');
   });
 });

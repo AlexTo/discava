@@ -197,9 +197,9 @@ test.describe('course reviews in the admin portal', () => {
     await page.goto(`${PORTALS.admin}/reviews`);
     await signIn(page, newUser('Cara', ['admin']));
     await expect(page.getByRole('heading', { name: 'Reviews' })).toBeVisible();
-    await page
-      .getByLabel('Course')
-      .selectOption({ label: `${title} · 1 rating` });
+    await page.getByLabel('Find a course by title').fill(title);
+    await page.getByRole('button', { name: 'Search' }).click();
+    await page.getByRole('link', { name: `${title} 1 rating` }).click();
     await expect(
       page.getByText('Rude words about the instructor.'),
     ).toBeVisible();
@@ -232,7 +232,7 @@ test.describe('course reviews in the admin portal', () => {
     ).rejects.toThrow();
     await page.reload();
     await expect(
-      page.getByRole('option', { name: `${title} · 0 ratings` }),
+      page.getByRole('link', { name: `${title} 0 ratings` }),
     ).toHaveCount(1);
   });
 });
@@ -409,9 +409,9 @@ test.describe('responses and removals on the course page', () => {
     const adminPage = await (await browser.newContext()).newPage();
     await adminPage.goto(`${PORTALS.admin}/reviews`);
     await signIn(adminPage, testUser('Carol'));
-    await adminPage
-      .getByLabel('Course')
-      .selectOption({ label: `${title} · 1 rating` });
+    await adminPage.getByLabel('Find a course by title').fill(title);
+    await adminPage.getByRole('button', { name: 'Search' }).click();
+    await adminPage.getByRole('link', { name: `${title} 1 rating` }).click();
     await adminPage.getByRole('button', { name: /^Remove .* review$/ }).click();
     const dialog = adminPage.getByRole('dialog');
     await dialog.getByLabel('Reason').fill('Abusive language');

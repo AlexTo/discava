@@ -33,6 +33,10 @@ import { date, price, STATE_LABELS } from './courses-screen';
 import { RequestChangesDialog } from './request-changes-dialog';
 import { TakeDownDialog } from './take-down-dialog';
 
+// An unknown or malformed ID: asking again cannot help.
+const isUnknownId = (error: { data?: { code?: string } | null }) =>
+  error.data?.code === 'NOT_FOUND' || error.data?.code === 'BAD_REQUEST';
+
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 const EVENT_LABELS = {
@@ -209,6 +213,9 @@ function RestoreDialog({
   );
 }
 
+// Published and archived (including taken down) courses can have reviews.
+const REVIEWED_STATES: CourseState[] = ['published', 'archived', 'taken_down'];
+
 /** One course for an administrator to check, and decide on. */
 export function CourseReviewScreen() {
   const { courseId } = useParams({ strict: false }) as { courseId: string };
@@ -236,8 +243,13 @@ export function CourseReviewScreen() {
   usePageTitle(course?.title ?? 'Course', 'Courses');
   useBreadcrumbLabel(course?.title);
 
+  // Go through the student portal's sign-in route: its session is separate
+  // from this one, and a signed-out visitor sees an unpublished course as
+  // "not found". Cognito's cookie signs the admin in silently and returns them.
   const learnerLink = portals?.StudentPortal
-    ? `${portals.StudentPortal}/learn/${courseId}`
+    ? `${portals.StudentPortal}/signin?redirect=${encodeURIComponent(
+        `/learn/${courseId}`,
+      )}`
     : undefined;
 
   return (
@@ -262,15 +274,21 @@ export function CourseReviewScreen() {
       <StatusMessage {...announcement} visuallyHidden />
 
       {query.isPending && <LoadingState label="Loading the course…" />}
-      {query.isError && (
-        <ErrorAlert
-          type="error"
-          header="Couldn't load the course"
-          onRetry={() => query.refetch()}
-        >
-          {apiErrorMessage(query.error)}
-        </ErrorAlert>
-      )}
+      {query.isError &&
+        (isUnknownId(query.error) ? (
+          <ErrorAlert type="info" header="No course has this ID">
+            Check the ID, or go back to Courses and open the course from the
+            list.
+          </ErrorAlert>
+        ) : (
+          <ErrorAlert
+            type="error"
+            header="Couldn't load the course"
+            onRetry={() => query.refetch()}
+          >
+            {apiErrorMessage(query.error)}
+          </ErrorAlert>
+        ))}
 
       {course && (
         <>
@@ -321,6 +339,15 @@ export function CourseReviewScreen() {
                   {course.takedown.reason}
                 </span>
               </p>
+            )}
+            {REVIEWED_STATES.includes(course.state) && (
+              <Link
+                to="/reviews"
+                search={{ course: courseId, title: undefined }}
+                className="inline-block text-sm underline underline-offset-4"
+              >
+                Reviews of this course
+              </Link>
             )}
             {learnerLink && (
               <a

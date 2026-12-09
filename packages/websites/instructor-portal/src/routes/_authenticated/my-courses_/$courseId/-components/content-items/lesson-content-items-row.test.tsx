@@ -623,6 +623,27 @@ describe('LessonContentItemsRow', () => {
 
       await waitFor(() => expect(focusedRow()).toHaveTextContent('Item A'));
     });
+
+    it('focuses the next item when a video is archived, not the page body', async () => {
+      const video = {
+        ...item('v', 'Lecture'),
+        type: 'video',
+      } as unknown as ReturnType<typeof item>;
+      const { user, lesson } = renderLesson([video, items[1]]);
+
+      await user.click(screen.getByRole('button', { name: 'Remove Lecture' }));
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Archive video',
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      act(() => lesson.show([items[1]]));
+
+      await waitFor(() => expect(focusedRow()).toHaveTextContent('Item B'));
+    });
   });
 
   it("shows each kind of item's whole title, wrapping rather than truncating", () => {

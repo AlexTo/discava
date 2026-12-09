@@ -43,6 +43,25 @@ export const checkInstructorCourseUpdatedAt = (
   );
 };
 
+// A course's previewChangedAt is never later than its updatedAt: admin review
+// reads the preview's change through updatedAt, so every writer of
+// previewChangedAt sets both to one instant, and any later write moves
+// updatedAt on.
+export const checkPreviewChangedAtNotAfterUpdatedAt = (
+  snapshot: TableSnapshot,
+): Violation[] =>
+  snapshot.courses.flatMap(({ courseId, previewChangedAt, updatedAt }) =>
+    previewChangedAt !== undefined && previewChangedAt > updatedAt
+      ? [
+          violation(
+            'preview-changed-at-not-after-updated-at',
+            { courseId },
+            `previewChangedAt is ${previewChangedAt}, after the course's updatedAt ${updatedAt}`,
+          ),
+        ]
+      : [],
+  );
+
 // publishedAt records the first time something was open to students: a
 // published course has one and a draft course doesn't (publishing sets it,
 // and restoring an archived course sends it back to draft only without one);
@@ -472,6 +491,10 @@ export const CURRICULUM_CHECKS = [
   {
     name: 'instructor-course-updated-at',
     check: checkInstructorCourseUpdatedAt,
+  },
+  {
+    name: 'preview-changed-at-not-after-updated-at',
+    check: checkPreviewChangedAtNotAfterUpdatedAt,
   },
   { name: 'published-at-set', check: checkPublishedAtSet },
   { name: 'curriculum-has-parents', check: checkCurriculumHasParents },

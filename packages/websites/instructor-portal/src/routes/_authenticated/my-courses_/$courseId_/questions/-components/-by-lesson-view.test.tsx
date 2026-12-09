@@ -388,6 +388,25 @@ describe('ByLessonView', () => {
     ).toEqual({ ...lessonRef, threadId: 'q1', postId: 'r1' });
   });
 
+  it('returns focus to the pressed Delete once confirmed', async () => {
+    const rendered = render({
+      instructor: { 'discussion.remove': () => new Promise(() => {}) },
+    });
+    await openThread(rendered);
+
+    const button = screen.getAllByRole('button', { name: 'Delete' })[1];
+    button.focus();
+    await rendered.user.keyboard('{Enter}');
+    await rendered.user.click(
+      await screen.findByRole('button', { name: 'Delete reply' }),
+    );
+
+    expect(await screen.findByRole('button', { name: 'Deleting…' })).toBe(
+      button,
+    );
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
   it('is read-only for an archived lesson but still moderates', async () => {
     const rendered = render({
       lessons: lessonsView([{ lessonId: 'l1', state: 'archived' }]),

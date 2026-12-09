@@ -7,17 +7,12 @@ import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Wallet } from 'lucide-react';
-import { useState } from 'react';
 import { useInstructorApi } from '../../../api';
 import { correctSearch } from '../../../lib/canonical-search';
 import { BalanceCard } from './-components/balance-card';
 import { PayoutAccountCard } from './-components/payout-account-card';
 import { PayoutsList } from './-components/payouts-list';
-import {
-  currentUtcMonth,
-  monthPeriod,
-  type Period,
-} from './-components/period';
+import { currentUtcMonth, monthPeriod } from './-components/period';
 import { PeriodPicker } from './-components/period-picker';
 import { ReportSection } from './-components/report-section';
 
@@ -64,10 +59,7 @@ function RouteComponent() {
   const navigate = Route.useNavigate();
   const month = searchMonth ?? currentUtcMonth();
   const addressRange = from && to ? { from, to } : undefined;
-  // A range the address can't hold (it ends before it starts) is still asked
-  // for, so the API can say why it isn't one.
-  const [rejected, setRejected] = useState<Period>();
-  const period = rejected ?? addressRange ?? monthPeriod(month);
+  const period = addressRange ?? monthPeriod(month);
 
   return (
     <div className="w-full space-y-6 pb-8">
@@ -94,18 +86,12 @@ function RouteComponent() {
           month={month}
           range={addressRange}
           onMonthChange={(next) => {
-            setRejected(undefined);
             void navigate({
               search: { month: next === currentUtcMonth() ? undefined : next },
             });
           }}
-          onPeriodChange={(next) => {
-            if (next.from > next.to) {
-              setRejected(next);
-              return;
-            }
-            setRejected(undefined);
-            void navigate({ search: next });
+          onPeriodChange={(next, { replace }) => {
+            void navigate({ search: next, replace });
           }}
         />
         <ReportSection period={period} />

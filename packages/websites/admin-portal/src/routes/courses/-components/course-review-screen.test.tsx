@@ -74,6 +74,49 @@ describe('the course review screen', () => {
     expect(back).toHaveAttribute('href', '/courses?state=in_review');
   });
 
+  it.each(['NOT_FOUND', 'BAD_REQUEST'] as const)(
+    'says no course has the ID on %s, with no retry and a way back',
+    async (code) => {
+      await render({
+        'course.get': () => {
+          throw new ApiError(code, 'nope');
+        },
+      });
+
+      const header = await screen.findByText('No course has this ID');
+      expect(header.closest('[role="status"]')).not.toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Try again' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getAllByRole('link', { name: 'Back to courses' }),
+      ).not.toHaveLength(0);
+    },
+  );
+
+  it('offers a retry when the course fails to load for another reason', async () => {
+    let fail = true;
+    const rendered = await render({
+      'course.get': () => {
+        if (fail) {
+          throw new ApiError('INTERNAL_SERVER_ERROR', 'Boom');
+        }
+        return course;
+      },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't load the course");
+    fail = false;
+    await rendered.user.click(
+      screen.getByRole('button', { name: 'Try again' }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Physics' }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the summary, the history and a link to open it as a learner', async () => {
     await render();
 
@@ -94,7 +137,7 @@ describe('the course review screen', () => {
     const link = screen.getByRole('link', { name: /Open as a learner/ });
     expect(link).toHaveAttribute(
       'href',
-      `https://learn.example.com/learn/${ID}`,
+      `https://learn.example.com/signin?redirect=%2Flearn%2F${ID}`,
     );
     expect(link).toHaveAttribute('target', '_blank');
   });
@@ -214,6 +257,22 @@ describe('the course review screen', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Physics' });
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
+  it('links a published course to its reviews, and a course waiting for review not', async () => {
+    const published = await render({
+      'course.get': () => ({ ...course, state: 'published' }),
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Reviews of this course' }),
+    ).toHaveAttribute('href', expect.stringContaining('/reviews?course='));
+    published.unmount();
+
+    await render();
+    await screen.findByRole('heading', { level: 1, name: 'Physics' });
+    expect(
+      screen.queryByRole('link', { name: 'Reviews of this course' }),
+    ).toBeNull();
   });
 
   describe('Request changes', () => {

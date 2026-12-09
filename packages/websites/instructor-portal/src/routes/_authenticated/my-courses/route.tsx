@@ -163,12 +163,18 @@ function RouteComponent() {
   const plural = (count: number, noun: string) =>
     `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-  const visibleCourses = courses.filter(
-    (course) =>
-      (status === 'all' || course.reviewState === status) &&
-      (!normalisedQuery ||
-        course.title.toLocaleLowerCase().includes(normalisedQuery)),
+  const matches = (course: (typeof courses)[number], needle: string) =>
+    (status === 'all' || course.reviewState === status) &&
+    (!needle || course.title.toLocaleLowerCase().includes(needle));
+  const visibleCourses = courses.filter((course) =>
+    matches(course, normalisedQuery),
   );
+  // The count is announced from the address, which follows the box once
+  // typing pauses, so a screen reader hears the settled count and not one per
+  // keystroke.
+  const settledCount = courses.filter((course) =>
+    matches(course, q.trim().toLocaleLowerCase()),
+  ).length;
 
   return (
     <div className="w-full space-y-6 pb-8">
@@ -231,12 +237,9 @@ function RouteComponent() {
             <h2 id="course-list-heading" className="text-lg font-semibold">
               All courses
             </h2>
-            {summaryReady && (
-              <p className="text-sm text-muted-foreground">
-                {visibleCourses.length}{' '}
-                {visibleCourses.length === 1 ? 'course' : 'courses'} shown
-              </p>
-            )}
+            <p role="status" className="text-sm text-muted-foreground">
+              {summaryReady && `${plural(settledCount, 'course')} shown`}
+            </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative w-full sm:w-64">
