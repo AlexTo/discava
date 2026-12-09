@@ -247,6 +247,39 @@ describe.each(CASES)('$path (signed in: $signedIn)', (testCase) => {
   );
 });
 
+// RouteAnnouncer only looks for the h1 for a few seconds after navigation, so
+// a page that swaps its h1 for another when the data arrives leaves focus on
+// <body> after a slow load. The loading h1 must be the loaded one.
+describe('/learn/course-1/home', () => {
+  it('keeps focus on the same h1 when the course arrives', async () => {
+    let resolveCourse: (value: unknown) => void = () => {};
+    renderWithCoreApi(null, {
+      routeTree,
+      path: '/learn/course-1/home',
+      signedIn: true,
+      handlers: {
+        ...loaded,
+        'course.view': () =>
+          new Promise((resolve) => {
+            resolveCourse = resolve;
+          }),
+        'course.myEnrolment': () => null,
+      },
+      runtimeConfig: { apis: { CoreApi: 'http://core-api.test' } },
+    });
+    const heading = await screen.findByRole('heading', { level: 1 });
+    expect(heading).toHaveTextContent('Course');
+    heading.tabIndex = -1;
+    heading.focus();
+    expect(heading).toHaveFocus();
+
+    resolveCourse(course);
+    await waitFor(() => expect(heading).toHaveTextContent('Linear Algebra'));
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([heading]);
+    expect(heading).toHaveFocus();
+  });
+});
+
 describe('/unsubscribe', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

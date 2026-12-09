@@ -46,6 +46,10 @@ import { TranscriptSearchBox } from './transcript-search-box';
 
 export type { CoursePlayer };
 
+const HEADING_ROW_CLASS = 'mt-5 flex flex-wrap items-end justify-between gap-4';
+const HEADING_CLASS =
+  'text-balance min-w-0 break-words text-2xl font-bold tracking-tight sm:text-3xl';
+
 const count = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
@@ -311,16 +315,23 @@ export function CoursePlayerLayout({
     });
 
   if (player.isPending) {
+    // The same element tree as the loaded page down to the h1, so the h1
+    // RouteAnnouncer focused keeps its focus when the course arrives (it only
+    // looks again for a few seconds after navigation).
     return (
-      <main
-        className="mx-auto flex w-full max-w-3xl items-center justify-center gap-3 px-6 py-24 text-sm text-muted-foreground lg:px-8"
-        role="status"
-      >
-        {/* So RouteAnnouncer has an h1 to focus while the course loads. */}
-        <h1 className="sr-only">Course</h1>
-        <Spinner role="presentation" aria-hidden="true" />
-        Loading…
-      </main>
+      <PageContainer>
+        {null}
+        <div className={HEADING_ROW_CLASS}>
+          <h1 className={HEADING_CLASS}>Course</h1>
+        </div>
+        <div
+          className="mt-16 flex items-center justify-center gap-3 text-sm text-muted-foreground"
+          role="status"
+        >
+          <Spinner role="presentation" aria-hidden="true" />
+          Loading…
+        </div>
+      </PageContainer>
     );
   }
   if (!course) {
@@ -363,10 +374,8 @@ export function CoursePlayerLayout({
         )}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-balance min-w-0 break-words text-2xl font-bold tracking-tight sm:text-3xl">
-          {course.title}
-        </h1>
+      <div className={HEADING_ROW_CLASS}>
+        <h1 className={HEADING_CLASS}>{course.title}</h1>
         {enrolment ? (
           <div className="w-full max-w-56 space-y-1.5">
             <p className="text-right text-xs text-muted-foreground tabular-nums">
