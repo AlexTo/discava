@@ -121,16 +121,34 @@ test('the admin home page leads to every area, and a missing page leads home', a
     await screenshot(page, 'admin certificates after pasting a link');
   });
 
-  await test.step('a course that cannot be loaded keeps "Course" as its crumb, never the id', async () => {
+  await test.step('a course that does not exist says so, keeps "Course" as its crumb and offers no retry', async () => {
     const missingId = '01a24e08-0000-7000-8000-000000000000';
     await page.goto(`${PORTALS.admin}/courses/${missingId}`);
+    await expect(page.getByText('No course has this ID')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(
+      0,
+    );
     await expect(
-      page.getByRole('alert').filter({ hasText: "Couldn't load the course" }),
+      page.getByRole('link', { name: 'Back to courses' }),
     ).toBeVisible();
     const crumbs = page.getByRole('navigation', { name: /breadcrumb/i });
     await expect(crumbs.getByText('Course', { exact: true })).toBeVisible();
     await expect(crumbs).not.toContainText(missingId);
-    await screenshot(page, 'admin course crumb when the course is missing');
+    await screenshot(page, 'admin course that does not exist');
+  });
+
+  await test.step('a reviews link to a course that does not exist offers another course, not a retry', async () => {
+    await page.goto(
+      `${PORTALS.admin}/reviews?course=01a24e08-0000-7000-8000-000000000000`,
+    );
+    await expect(page.getByText('No course has this ID')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole('link', { name: 'Choose another course' }),
+    ).toBeVisible();
+    await screenshot(page, 'admin reviews for a course that does not exist');
   });
 
   for (const { title, path, heading } of areas) {
