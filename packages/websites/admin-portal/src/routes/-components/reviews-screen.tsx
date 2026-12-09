@@ -32,7 +32,12 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
+import {
+  Link,
+  useNavigate,
+  useRouterState,
+  useSearch,
+} from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useAdminApi } from '../../api';
 import { reviewsSearch } from '../-search';
@@ -229,6 +234,21 @@ function CourseReviews({
     return <LoadingState label="Loading the reviews…" />;
   }
   if (query.isError) {
+    const code = query.error.data?.code;
+    if (code === 'NOT_FOUND' || code === 'BAD_REQUEST') {
+      return (
+        <ErrorAlert type="info" header="No course has this ID">
+          Check the link you followed.{' '}
+          <Link
+            to="/reviews"
+            search={{ course: undefined }}
+            className="underline underline-offset-4"
+          >
+            Choose another course
+          </Link>
+        </ErrorAlert>
+      );
+    }
     return (
       <ErrorAlert
         type="error"
