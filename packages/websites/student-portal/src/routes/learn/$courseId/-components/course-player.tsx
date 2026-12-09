@@ -317,15 +317,16 @@ export function CoursePlayerLayout({
   if (player.isPending) {
     // The same element tree as the loaded page down to the h1, so the h1
     // RouteAnnouncer focused keeps its focus when the course arrives (it only
-    // looks again for a few seconds after navigation).
+    // looks again for a few seconds after navigation). Until then the h1 is
+    // visually hidden and the page looks as it always did while loading.
     return (
       <PageContainer>
         {null}
-        <div className={HEADING_ROW_CLASS}>
-          <h1 className={HEADING_CLASS}>Course</h1>
+        <div>
+          <h1 className="sr-only">Course</h1>
         </div>
         <div
-          className="mt-16 flex items-center justify-center gap-3 text-sm text-muted-foreground"
+          className="flex items-center justify-center gap-3 py-24 text-sm text-muted-foreground"
           role="status"
         >
           <Spinner role="presentation" aria-hidden="true" />
