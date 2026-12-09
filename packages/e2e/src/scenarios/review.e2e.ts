@@ -232,7 +232,7 @@ test.describe('course reviews in the admin portal', () => {
     ).rejects.toThrow();
     await page.reload();
     await expect(
-      page.getByRole('option', { name: `${title} · 0 ratings` }),
+      page.getByRole('link', { name: `${title} 0 ratings` }),
     ).toHaveCount(1);
   });
 });
