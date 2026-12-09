@@ -115,6 +115,42 @@ describe('/category/$slug', () => {
     expect(await screen.findByText('No courses match')).toBeInTheDocument();
   });
 
+  it('talks about the words, not filters, when a search finds nothing', async () => {
+    const { router, user } = open('/category/science?query=zzqx+nothing', {
+      'course.publicSearch': () => ({ items: [], cursor: null, facets }),
+    });
+
+    expect(
+      await screen.findByText(
+        'No courses in Science match “zzqx nothing”. Try different words.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    const box = screen.getByRole('searchbox', { name: 'Search Science' });
+    expect(box).toHaveValue('');
+    expect(box).toHaveFocus();
+  });
+
+  it('keeps the filter advice when only filters are set', async () => {
+    open('/category/science?levels=beginner', {
+      'course.publicSearch': () => ({ items: [], cursor: null, facets }),
+    });
+
+    expect(
+      await screen.findByText(
+        'No courses in this category match. Try fewer filters.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'Clear filters' }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+  });
+
   it('says not found for an unknown slug, without searching', async () => {
     const { calls } = open('/category/nope', {
       'category.bySlug': () => {

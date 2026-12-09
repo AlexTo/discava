@@ -20,7 +20,7 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useCoreApi } from '../api';
 import { useFocusNewItems } from '../hooks/use-focus-new-items';
 import {
@@ -46,12 +46,15 @@ export function CatalogueResults({
   filters,
   onFiltersChange,
   emptyMessage = 'No courses match. Try fewer or different words, or clear the filters.',
+  emptyAction,
   fixedCategoryId,
 }: {
   query?: string;
   filters: CatalogueFilters;
   onFiltersChange: (filters: CatalogueFilters) => void;
   emptyMessage?: string;
+  // Shown in the empty state beside "Clear filters" (e.g. "Clear search").
+  emptyAction?: ReactNode;
   // A landing page's category: results stay inside it and the panel has no
   // category group.
   fixedCategoryId?: string;
@@ -171,15 +174,19 @@ export function CatalogueResults({
             <Search className="mx-auto size-8 text-muted-foreground" />
             <h2 className="mt-4 font-semibold">No courses match</h2>
             <p className="mt-2 text-sm text-muted-foreground">{emptyMessage}</p>
-            {hasCatalogueFilters(filters) && (
-              <Button
-                className="mt-5"
-                type="button"
-                variant="outline"
-                onClick={() => onFiltersChange(NO_FILTERS)}
-              >
-                Clear filters
-              </Button>
+            {(emptyAction || hasCatalogueFilters(filters)) && (
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {emptyAction}
+                {hasCatalogueFilters(filters) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => onFiltersChange(NO_FILTERS)}
+                  >
+                    Clear filters
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         ) : (
