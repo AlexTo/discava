@@ -199,7 +199,9 @@ test('the home page says how much of a long grading queue it lists and loads the
     await expect(
       queue.getByText(`Showing the 10 longest-waiting of ${waiting}`),
     ).toBeVisible();
-    await screenshot(page, 'grading queue showing 10 of 12');
+    await screenshot(page, 'grading queue showing 10 of 12', {
+      fullPage: true,
+    });
   });
 
   await test.step('Show all loads the rest and keeps focus on the section', async () => {
@@ -209,6 +211,8 @@ test('the home page says how much of a long grading queue it lists and loads the
     await expect(
       page.getByRole('heading', { name: 'Waiting for grading' }),
     ).toBeFocused();
-    await screenshot(page, 'grading queue after show all');
+    await screenshot(page, 'grading queue after show all', {
+      fullPage: true,
+    });
   });
 });
