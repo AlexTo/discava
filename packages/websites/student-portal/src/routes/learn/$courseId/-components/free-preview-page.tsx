@@ -77,6 +77,9 @@ export function FreePreviewPage({
       enrolmentQuery.data?.status === 'completed';
   }
   const redirect = enrolledOnArrival.current === true;
+  const enrolledNow =
+    enrolmentQuery.data?.status === 'active' ||
+    enrolmentQuery.data?.status === 'completed';
   useEffect(() => {
     if (redirect) {
       void navigate({
@@ -193,9 +196,13 @@ export function FreePreviewPage({
       )}
 
       <section className="space-y-3 rounded-lg border p-6">
-        <h2 className="text-xl font-semibold">Like what you see?</h2>
+        <h2 className="text-xl font-semibold">
+          {enrolledNow ? "You're enrolled" : 'Like what you see?'}
+        </h2>
         <p className="text-sm text-muted-foreground">
-          Your progress is saved once you enrol.
+          {enrolledNow
+            ? 'Your progress is now saved.'
+            : 'Your progress is saved once you enrol.'}
         </p>
         <div className="max-w-sm space-y-3">
           <EnrolmentActions
