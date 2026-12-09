@@ -46,6 +46,13 @@ import { TranscriptSearchBox } from './transcript-search-box';
 
 export type { CoursePlayer };
 
+const HEADING_ROW_CLASS = 'mt-5 flex flex-wrap items-end justify-between gap-4';
+// RouteAnnouncer adds the two outline classes when it focuses the h1. React
+// rewrites the whole class attribute when the loading h1 becomes the title,
+// so both states list them, or the focused title would get a focus ring.
+const NO_RING_CLASS = 'outline-none focus-visible:outline-none';
+const HEADING_CLASS = `text-balance min-w-0 break-words text-2xl font-bold tracking-tight sm:text-3xl ${NO_RING_CLASS}`;
+
 const count = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
@@ -93,6 +100,8 @@ export function Unavailable({
         </>
       ) : (
         <div className="text-left">
+          {/* The h1 RouteAnnouncer focuses; the alert has none of its own. */}
+          <h1 className="sr-only">Course</h1>
           <ErrorAlert
             type="error"
             header="Couldn't load this course"
@@ -309,14 +318,24 @@ export function CoursePlayerLayout({
     });
 
   if (player.isPending) {
+    // The same element tree as the loaded page down to the h1, so the h1
+    // RouteAnnouncer focused keeps its focus when the course arrives (it only
+    // looks again for a few seconds after navigation). Until then the h1 is
+    // visually hidden and the page looks as it always did while loading.
     return (
-      <main
-        className="mx-auto flex w-full max-w-3xl items-center justify-center gap-3 px-6 py-24 text-sm text-muted-foreground lg:px-8"
-        role="status"
-      >
-        <Spinner role="presentation" aria-hidden="true" />
-        Loading…
-      </main>
+      <PageContainer>
+        {null}
+        <div>
+          <h1 className={`sr-only ${NO_RING_CLASS}`}>Course</h1>
+        </div>
+        <div
+          className="flex items-center justify-center gap-3 py-24 text-sm text-muted-foreground"
+          role="status"
+        >
+          <Spinner role="presentation" aria-hidden="true" />
+          Loading…
+        </div>
+      </PageContainer>
     );
   }
   if (!course) {
@@ -359,10 +378,8 @@ export function CoursePlayerLayout({
         )}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-balance min-w-0 break-words text-2xl font-bold tracking-tight sm:text-3xl">
-          {course.title}
-        </h1>
+      <div className={HEADING_ROW_CLASS}>
+        <h1 className={HEADING_CLASS}>{course.title}</h1>
         {enrolment ? (
           <div className="w-full max-w-56 space-y-1.5">
             <p className="text-right text-xs text-muted-foreground tabular-nums">
