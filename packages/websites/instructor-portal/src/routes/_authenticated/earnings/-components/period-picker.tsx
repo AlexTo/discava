@@ -77,7 +77,7 @@ export function PeriodPicker({
   }, [custom]);
 
   // The field whose edits already made a history entry, until it loses focus.
-  const committed = useRef<'from' | 'to'>();
+  const committed = useRef<'from' | 'to' | undefined>(undefined);
   const errorId = useId();
   const error = rangeError(range);
 
