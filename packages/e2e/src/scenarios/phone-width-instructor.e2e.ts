@@ -343,9 +343,15 @@ test('the course editor fits a phone', async ({ page }) => {
     );
     await screenshot(page, 'quiz builder radios and checkboxes');
     await dialog.getByRole('button', { name: 'Collapse Question 1' }).click();
-    const summary = dialog.getByText('Question 2?', { exact: true });
+    const summary = dialog
+      .locator('#quiz-section-q2')
+      .getByText('Question 2?', { exact: true });
     await expect(summary).toBeVisible();
     expect((await summary.boundingBox())?.width).toBeGreaterThanOrEqual(100);
+    await screenshot(
+      page,
+      'quiz builder collapsed question text at phone width',
+    );
     await expectDialogFits(dialog);
     await expectOnScreen(dialog.getByRole('button', { name: 'Save quiz' }));
     await screenshot(page, 'quiz builder at phone width');
