@@ -382,6 +382,22 @@ test('the course editor fits a phone', async ({ page }) => {
     await expect(dialog).toBeVisible();
     await expectDialogFits(dialog);
     await expectOnScreen(dialog.getByRole('button', { name: 'Save' }));
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('Remove lesson fits with a long word in the title', async () => {
+    await content
+      .getByRole('button', { name: `Remove lesson ${longWord}` })
+      .click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Cancel' }));
+    await expectOnScreen(dialog.getByRole('button', { name: 'Delete lesson' }));
+    await screenshot(page, 'remove lesson with a long word in the title');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 });
 
