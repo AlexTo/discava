@@ -51,6 +51,17 @@ test('an instructor reworks a published course while a student is taking it', as
     });
     await addModule(instructor, 'Module one');
     await addLesson(instructor, 'Lesson one');
+    // The first lesson replaced the empty state its dialog was opened from:
+    // focus is in the new lesson's row, not on the page body.
+    await expect(
+      instructor
+        .locator('article', { hasText: 'Lesson one' })
+        .locator(':focus'),
+    ).toHaveCount(1);
+    await screenshot(
+      instructor,
+      'focus in the first lesson of an empty module',
+    );
     await addTextItem(instructor, { title: 'Reading A', body: 'First.' });
     await addTextItem(instructor, { title: 'Reading B', body: 'Second.' });
     await publishCourse(instructor);
