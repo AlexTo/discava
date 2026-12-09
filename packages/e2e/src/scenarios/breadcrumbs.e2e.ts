@@ -18,6 +18,7 @@ import { screenshot } from '../helpers/screenshots.js';
 import { enrolAndLand, expectAfterReloads } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
+import { expectTargetAtLeast24 } from '../helpers/viewport.js';
 
 // The student portal's pages put their breadcrumb in the same place (#806):
 // the same left edge and the same distance from the top, at desktop width.
@@ -84,10 +85,11 @@ test('the breadcrumb sits in the same place on the student pages that have one',
     await expectBreadcrumb('course');
     await screenshot(page, 'course page breadcrumb at desktop width');
 
-    await page
+    const viewProfile = page
       .getByRole('region', { name: 'Instructors' })
-      .getByRole('link', { name: 'View profile' })
-      .click();
+      .getByRole('link', { name: 'View profile' });
+    await expectTargetAtLeast24(viewProfile);
+    await viewProfile.click();
     await expect(page).toHaveURL(/\/instructors\//);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectBreadcrumb('instructor');
@@ -251,12 +253,19 @@ test('the admin breadcrumb names each step, and a missing page leads home', asyn
   await test.step('Branding sits under Home and Settings, which is not a link', async () => {
     await expect(breadcrumb.getByText('Branding')).toBeVisible();
     await expect(breadcrumb.getByText('Settings')).toBeVisible();
-    // The shell draws a crumb with no page of its own as a disabled link
-    // with no address.
-    const settings = breadcrumb.getByRole('link', { name: 'Settings' });
-    await expect(settings).toBeDisabled();
-    await expect(settings).not.toHaveAttribute('href');
+    // The shell draws a crumb with no page of its own as plain text: not a
+    // link, and not announced as the current page. Only Branding is.
+    await expect(
+      breadcrumb.getByRole('link', { name: 'Settings' }),
+    ).toHaveCount(0);
+    await expect(breadcrumb.getByText('Settings')).not.toHaveAttribute(
+      'aria-current',
+    );
+    await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(
+      'Branding',
+    );
     await expect(breadcrumb.getByRole('link', { name: 'Home' })).toBeVisible();
+    await screenshot(page, 'admin breadcrumb with Settings as plain text');
   });
 
   await test.step('Home leads to the admin home page', async () => {

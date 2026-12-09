@@ -56,7 +56,14 @@ test('an instructor reloads and shares the views of My Courses, Questions and Ea
     await expect(page.getByLabel('Search courses')).toHaveValue('views');
     await expect(page.getByText(draft)).toBeVisible();
     await expect(page.getByText(published)).toBeHidden();
-    await screenshot(page, 'my courses filtered from the address');
+    // The count sits in a status region, so a search or filter announces it.
+    await expect(
+      page.getByRole('region', { name: 'All courses' }).getByRole('status'),
+    ).toHaveText('1 course shown');
+    await screenshot(
+      page,
+      'my courses filtered from the address with its count',
+    );
 
     await page.goBack();
     await expect(

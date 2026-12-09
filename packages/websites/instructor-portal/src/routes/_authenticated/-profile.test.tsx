@@ -2,6 +2,15 @@
  * Copyright Discava Contributors. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
 import { screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -211,6 +220,73 @@ describe('profile editor', () => {
 
     expect(await screen.findByText('Profile saved.')).toBeVisible();
     expect(screen.getByText('Profile saved.')).toBeVisible();
+  });
+
+  it('says what is wrong with a display name over 60 characters, and counts it', async () => {
+    const { user } = open();
+    const name = await field('Display name');
+    expect(screen.getByText('7 / 60 characters')).toBeVisible();
+
+    await user.clear(name);
+    await user.click(name);
+    await user.paste('x'.repeat(61));
+
+    const message = await screen.findByText(
+      'Keep the display name under 60 characters',
+    );
+    expect(message).toBeVisible();
+    expect(screen.queryByText(/Too big/)).not.toBeInTheDocument();
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name.getAttribute('aria-describedby')).toContain(message.id);
+  });
+
+  it('asks before leaving with unsaved edits, and not once they are saved', async () => {
+    const root = createRootRoute({
+      component: () => (
+        <>
+          <Link to="/other">Other page</Link>
+          <Outlet />
+        </>
+      ),
+    });
+    const page = createRoute({
+      getParentRoute: () => root,
+      path: '/',
+      component: ProfilePage,
+    });
+    const other = createRoute({
+      getParentRoute: () => root,
+      path: '/other',
+      component: () => <h1>Other</h1>,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([page, other]),
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    });
+    const { user } = renderWithInstructorApi(
+      <RouterProvider router={router} />,
+      {
+        handlers: {
+          'profile.get': () => profile,
+          'profile.update': () => ({ ...profile, version: 3 }),
+        },
+      },
+    );
+    await user.type(await field('Bio'), ' there');
+
+    await user.click(screen.getByRole('link', { name: 'Other page' }));
+    expect(
+      await screen.findByText('Leave without saving?'),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+
+    await user.click(screen.getByRole('button', { name: 'Stay' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Profile saved.')).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Other page' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Other' }),
+    ).toBeInTheDocument();
   });
 
   it('shows validation errors inline and does not save', async () => {

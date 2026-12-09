@@ -365,7 +365,7 @@ test('a failed refund for a course bought again is shown to the student and to a
       .getByRole('button', { name: /^Notifications/ })
       .click({ timeout: 30_000 });
     await expect(
-      student.getByRole('button', {
+      student.getByRole('link', {
         name: new RegExp(
           `Unread: Your refund for your earlier purchase of ${title} failed`,
         ),
@@ -470,7 +470,7 @@ test('a failed refund for a course the student now holds for free is shown to an
       .getByRole('button', { name: /^Notifications/ })
       .click({ timeout: 30_000 });
     await expect(
-      student.getByRole('button', {
+      student.getByRole('link', {
         name: new RegExp(
           `Unread: Your refund for your earlier purchase of ${title} failed`,
         ),
@@ -851,7 +851,7 @@ test('a failed refund made in the Stripe dashboard is shown to the student and t
         .getByRole('button', { name: /^Notifications/ })
         .click({ timeout: 5_000 });
       await expect(
-        student.getByRole('button', {
+        student.getByRole('link', {
           name: new RegExp(`Unread: The refund for ${title} failed`),
         }),
       ).toBeVisible({ timeout: 5_000 });

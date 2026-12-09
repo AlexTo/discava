@@ -311,6 +311,27 @@ describe('/my-learning', () => {
     ).toHaveLength(1);
   });
 
+  it('shows the fresh counts after the Completed tab has been opened', async () => {
+    let all = enrolments;
+    const { user, router } = open('/my-learning', {
+      'course.myEnrolments': (input) =>
+        pageOf(input as { status: 'active' | 'completed' }, all),
+    });
+    await screen.findByRole('tab', { name: 'In progress (2)' });
+    await user.click(screen.getByRole('tab', { name: 'Completed (1)' }));
+    await screen.findByText('Course c3');
+    await user.click(screen.getByRole('tab', { name: /^In progress/ }));
+
+    // The student leaves a course elsewhere in the portal and comes back.
+    all = enrolments.filter((e) => e.courseId !== 'c2');
+    await router.navigate({ to: '/' });
+    await router.navigate({ to: '/my-learning' });
+
+    expect(
+      await screen.findByRole('tab', { name: 'In progress (1)' }),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the open tab in the address', async () => {
     const { user, router } = open('/my-learning?tab=completed');
     expect(await screen.findByText('Course c3')).toBeInTheDocument();
@@ -615,5 +636,24 @@ describe('/my-learning certificates', () => {
     expect(screen.getByText('Course c3')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Certificate' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('My Learning headings', () => {
+  it('goes from the h1 straight to h2 course titles', async () => {
+    open('/my-learning');
+
+    await screen.findByRole('heading', { level: 1, name: 'My Learning' });
+    await screen.findByText('Course c1');
+    const levels = screen
+      .getAllByRole('heading')
+      .map((h) => Number(h.tagName[1]));
+    expect(levels[0]).toBe(1);
+    levels.slice(1).forEach((level, i) => {
+      expect(level - levels[i]).toBeLessThanOrEqual(1);
+    });
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Course c1' }),
+    ).toBeInTheDocument();
   });
 });

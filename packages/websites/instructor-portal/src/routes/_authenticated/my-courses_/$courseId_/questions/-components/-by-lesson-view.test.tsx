@@ -309,6 +309,33 @@ describe('ByLessonView', () => {
     ).toEqual({ ...lessonRef, threadId: 'q1', postId: 'r1' });
   });
 
+  it('starts one action at a time across replies, and labels only the pressed one', async () => {
+    const rendered = render({
+      thread: {
+        question: question(),
+        replies: [post(), post({ postId: 'r2', body: 'Another reply' })],
+      },
+      core: { 'discussion.accept': () => new Promise(() => {}) },
+    });
+    await openThread(rendered);
+
+    const [first, second] = screen.getAllByRole('button', {
+      name: 'Mark as answer',
+    });
+    await rendered.user.click(first);
+    await rendered.user.click(second);
+
+    expect(
+      rendered.coreCalls.filter((c) => c.path === 'discussion.accept'),
+    ).toHaveLength(1);
+    expect(screen.getAllByText('Marking…')).toHaveLength(1);
+    const hides = screen.getAllByRole('button', { name: 'Hide' });
+    await rendered.user.click(hides[1]);
+    expect(rendered.coreCalls.some((c) => c.path === 'discussion.hide')).toBe(
+      false,
+    );
+  });
+
   it('hides a post, and unhides a hidden one showing its text with a Hidden label', async () => {
     const rendered = render({
       thread: {
@@ -359,6 +386,25 @@ describe('ByLessonView', () => {
     expect(
       rendered.calls.find((c) => c.path === 'discussion.remove')?.input,
     ).toEqual({ ...lessonRef, threadId: 'q1', postId: 'r1' });
+  });
+
+  it('returns focus to the pressed Delete once confirmed', async () => {
+    const rendered = render({
+      instructor: { 'discussion.remove': () => new Promise(() => {}) },
+    });
+    await openThread(rendered);
+
+    const button = screen.getAllByRole('button', { name: 'Delete' })[1];
+    button.focus();
+    await rendered.user.keyboard('{Enter}');
+    await rendered.user.click(
+      await screen.findByRole('button', { name: 'Delete reply' }),
+    );
+
+    expect(await screen.findByRole('button', { name: 'Deleting…' })).toBe(
+      button,
+    );
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it('is read-only for an archived lesson but still moderates', async () => {

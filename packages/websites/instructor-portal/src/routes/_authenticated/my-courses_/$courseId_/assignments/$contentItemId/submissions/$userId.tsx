@@ -15,6 +15,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useInstructorApi } from '../../../../../../../api';
+import { formatDateTime } from '../../../../../../../lib/date-time';
 import { FeedbackHistory } from './-components/feedback-history';
 import { FilePreview } from './-components/file-preview';
 import { GradingForm, ReadOnlyNotice } from './-components/grading-form';
@@ -124,9 +125,7 @@ function RouteComponent() {
           </section>
           <section className="min-w-0 space-y-4" aria-label="Grading">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span>
-                Submitted {new Date(submission.submittedAt).toLocaleString()}
-              </span>
+              <span>Submitted {formatDateTime(submission.submittedAt)}</span>
               <span>Version {submission.version}</span>
               {submission.late ? <Badge variant="outline">Late</Badge> : null}
               {student.enrolled ? null : (

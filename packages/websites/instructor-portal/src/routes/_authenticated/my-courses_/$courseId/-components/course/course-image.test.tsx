@@ -178,4 +178,97 @@ describe('CourseImage', () => {
       },
     ]);
   });
+
+  it('names a failed save with the API error text and keeps focus on Save', async () => {
+    s3Put.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user } = renderWithInstructorApi(
+      <CourseImage courseId={COURSE_ID} readOnly={false} />,
+      {
+        handlers: {
+          'course.createImageUploadUrl': () => ({
+            uploadUrl: 'https://bucket.s3.test/upload',
+            imageKey: NEW_KEY,
+            headers: {},
+          }),
+        },
+      },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add image' }));
+    await pickImage(user);
+    const save = screen.getByRole('button', { name: 'Save' });
+    save.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't save the imageCouldn't reach Discava. Check your connection and try again.",
+    );
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Failed to fetch');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+  });
+
+  it('names a failed remove as one, and keeps focus on the button', async () => {
+    const { user } = renderWithInstructorApi(
+      <CourseImage courseId={COURSE_ID} imageKey={OLD_KEY} readOnly={false} />,
+      {
+        handlers: {
+          'course.updateImage': () => {
+            throw new TypeError('Failed to fetch');
+          },
+        },
+      },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Change image' }));
+    const remove = screen.getByRole('button', { name: 'Remove image' });
+    remove.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't remove the image",
+    );
+    expect(screen.getByRole('button', { name: 'Remove image' })).toHaveFocus();
+  });
+
+  it('keeps Save enabled with no image and says to choose one', async () => {
+    const { calls, user } = renderWithInstructorApi(
+      <CourseImage courseId={COURSE_ID} readOnly={false} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add image' }));
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeEnabled();
+    await user.click(save);
+
+    expect(screen.getByText('Choose an image first.')).toBeVisible();
+    expect(calls).toEqual([]);
+  });
+
+  it('asks before Escape throws away a picked image', async () => {
+    const { user } = renderWithInstructorApi(
+      <CourseImage courseId={COURSE_ID} readOnly={false} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add image' }));
+    await pickImage(user);
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('alertdialog', { name: /discard/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('cropper')).toBeInTheDocument();
+  });
+
+  it('closes without asking when nothing was picked', async () => {
+    const { user } = renderWithInstructorApi(
+      <CourseImage courseId={COURSE_ID} readOnly={false} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add image' }));
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
 });

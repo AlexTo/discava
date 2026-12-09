@@ -5,6 +5,7 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   StatusMessage,
   useStatusMessage,
@@ -21,7 +22,8 @@ import { ResponseDialog } from './response-dialog';
 
 const STARS = [5, 4, 3, 2, 1] as const;
 
-const date = (iso: string) => new Date(iso).toLocaleDateString();
+const dateFormat = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
+const date = (iso: string) => dateFormat.format(new Date(iso));
 
 function Summary({
   isPending,
@@ -126,8 +128,8 @@ export function ReviewsScreen({ courseId }: { courseId: string }) {
           <ul className="divide-y rounded-xl border">
             {items.map((item) => (
               <li key={item.reviewerId} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 basis-full sm:basis-auto">
                     <p className="break-words [overflow-wrap:anywhere] font-medium">
                       {item.reviewerName}
                     </p>
@@ -142,7 +144,7 @@ export function ReviewsScreen({ courseId }: { courseId: string }) {
                       {item.editedAt ? ' · edited' : ''}
                     </p>
                   </div>
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     <ResponseDialog
                       courseId={courseId}
                       reviewerId={item.reviewerId}
@@ -206,13 +208,14 @@ export function ReviewsScreen({ courseId }: { courseId: string }) {
               {apiErrorMessage(query.error)}
             </ErrorAlert>
           ) : query.hasNextPage ? (
-            <Button
+            <PendingButton
               variant="outline"
+              pending={query.isFetchingNextPage}
+              pendingLabel="Loading…"
               onClick={() => query.fetchNextPage()}
-              disabled={query.isFetchingNextPage}
             >
               Load more
-            </Button>
+            </PendingButton>
           ) : null}
         </>
       )}

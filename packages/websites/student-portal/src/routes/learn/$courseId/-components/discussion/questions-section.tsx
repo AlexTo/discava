@@ -41,6 +41,9 @@ export function QuestionsSection({
   const trpc = useCoreApi();
   const lesson = { courseId, moduleId, lessonId };
   const [openThreadId, setOpenThreadId] = useState<string>();
+  // The thread Back came from, so its "Open question" button takes focus.
+  const openButtons = useRef(new Map<string, HTMLButtonElement>());
+  const returnedFrom = useRef<string | undefined>(undefined);
   const listQuery = useInfiniteQuery(
     trpc.discussion.listQuestions.infiniteQueryOptions(lesson, {
       getNextPageParam: (lastPage) => lastPage.cursor ?? undefined,
@@ -64,6 +67,15 @@ export function QuestionsSection({
   }, [firstLessonPrompt, listQuery.isPending]);
 
   const questions = listQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  // Back swaps the thread for the list; focus goes to the button that opened
+  // it, or the heading when that question is gone.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the list reappears
+  useEffect(() => {
+    if (openThreadId || listQuery.isPending || !returnedFrom.current) return;
+    const button = openButtons.current.get(returnedFrom.current);
+    returnedFrom.current = undefined;
+    (button?.isConnected ? button : headingRef.current)?.focus();
+  }, [openThreadId, listQuery.isPending, questions.length]);
   const { list, onLoadMore } = useFocusNewItems<HTMLUListElement>(
     questions.length,
     listQuery.isFetchingNextPage,
@@ -76,7 +88,10 @@ export function QuestionsSection({
         lesson={lesson}
         threadId={openThreadId}
         readOnly={readOnly}
-        onBack={() => setOpenThreadId(undefined)}
+        onBack={() => {
+          returnedFrom.current = openThreadId;
+          setOpenThreadId(undefined);
+        }}
       />
     );
   } else if (listQuery.isPending) {
@@ -130,6 +145,11 @@ export function QuestionsSection({
                       </p>
                     </PostCard>
                     <Button
+                      ref={(node) => {
+                        if (node)
+                          openButtons.current.set(question.threadId, node);
+                        else openButtons.current.delete(question.threadId);
+                      }}
                       type="button"
                       size="sm"
                       variant="outline"

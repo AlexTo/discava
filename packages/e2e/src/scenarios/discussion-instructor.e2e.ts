@@ -82,6 +82,21 @@ test.describe('lesson questions in the instructor portal', () => {
     await screenshot(page, 'the thread with the instructor reply');
     await expect(dialog.getByLabel('Your reply')).toHaveValue('');
     await screenshot(page, 'the reply form ready for the next reply');
+
+    await dialog.getByRole('button', { name: 'Post reply' }).click();
+    await expect(dialog.getByText('Write a reply')).toBeVisible();
+    await expect(dialog.getByLabel('Your reply')).toBeFocused();
+    await screenshot(page, 'an empty reply asks for text');
+
+    await dialog.getByLabel('Your reply').fill('A draft not yet sent.');
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Discard unsaved changes?')).toBeVisible();
+    await screenshot(page, 'closing with a typed reply asks to discard');
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(dialog.getByLabel('Your reply')).toHaveValue(
+      'A draft not yet sent.',
+    );
+    await dialog.getByLabel('Your reply').clear();
     await page.keyboard.press('Escape');
 
     await page.reload();
@@ -102,6 +117,32 @@ test.describe('lesson questions in the instructor portal', () => {
       page.getByRole('dialog').getByText('Hidden', { exact: true }),
     ).toBeVisible();
     await screenshot(page, 'a hidden reply in the thread');
+
+    // The hidden reply stays reported. Confirming Delete returns focus to the
+    // pressed button while it runs, and leaves it there when it fails.
+    await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Reported' }).click();
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/discussion.remove*', async (route) => {
+      await held;
+      await route.abort('connectionfailed');
+    });
+    await page.getByRole('button', { name: 'Delete', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Delete reply' })
+      .click();
+    await expect(page.getByRole('button', { name: 'Deleting…' })).toBeFocused();
+    await screenshot(page, 'focus on Delete while a reported reply is deleted');
+    release();
+    await expect(page.getByText("That didn't work")).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Delete', exact: true }),
+    ).toBeFocused();
   });
 
   test('a prompt answer is listed by lesson, not as unanswered', async ({

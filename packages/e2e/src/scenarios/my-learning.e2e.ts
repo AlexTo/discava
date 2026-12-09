@@ -74,11 +74,31 @@ test('a student keeps track of their courses, then signs out', async ({
         student.getByRole('link', { name: `Continue: ${unfinished}` }),
       ).toBeVisible({ timeout: 2_000 });
     });
+    // Course titles sit directly under the page's h1.
+    await expect(
+      student.getByRole('heading', { level: 2, name: unfinished }),
+    ).toBeVisible();
+    await screenshot(student, 'my learning in progress with h2 course title');
 
     await student.getByRole('tab', { name: 'Completed (1)' }).click();
     await expect(
       student.getByRole('link', { name: `Review: ${finished}` }),
     ).toBeVisible();
+    await expect(
+      student.getByRole('heading', { level: 2, name: finished }),
+    ).toBeVisible();
+    await screenshot(student, 'my learning completed with h2 course title');
+
+    // Back on In progress after the Completed tab was opened, the counts are
+    // still the ones the In progress page loaded.
+    await student.getByRole('tab', { name: 'In progress (1)' }).click();
+    await expect(
+      student.getByRole('link', { name: `Continue: ${unfinished}` }),
+    ).toBeVisible();
+    await expect(
+      student.getByRole('tab', { name: 'Completed (1)' }),
+    ).toBeVisible();
+    await screenshot(student, 'my learning in progress after completed opened');
   });
 
   await test.step('the home page offers to continue the unfinished one', async () => {

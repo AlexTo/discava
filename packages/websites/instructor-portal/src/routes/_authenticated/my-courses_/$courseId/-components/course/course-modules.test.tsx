@@ -198,6 +198,80 @@ describe('CourseModules', () => {
     );
   });
 
+  it('moves focus to "New lesson" when the last lesson of a module goes', async () => {
+    let drop: () => void = () => {};
+    function Harness() {
+      const [gone, setGone] = useState(false);
+      drop = () => setGone(true);
+      return (
+        <CourseModules
+          courseId={COURSE_ID}
+          archive={false}
+          readOnly={false}
+          draft={false}
+          modules={[
+            modules[0],
+            module('m2', 'Module B', gone ? [] : modules[1].lessons),
+            modules[2],
+          ]}
+        />
+      );
+    }
+    renderWithInstructorApi(<Harness />, { handlers: {} });
+
+    screen.getByRole('button', { name: 'Remove lesson Lesson B1' }).focus();
+    (document.activeElement as HTMLElement).blur();
+    act(() => drop());
+
+    const empty = (await screen.findAllByText('No lessons yet'))[0].closest(
+      'div',
+    ) as HTMLElement;
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(empty).getByRole('button', { name: 'New lesson' }),
+      ),
+    );
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it.each(['lesson', 'assignment'] as const)(
+    'moves focus into the new %s when the first one appears in an empty module',
+    async (kind) => {
+      let create: () => void = () => {};
+      function Harness() {
+        const [created, setCreated] = useState(false);
+        create = () => setCreated(true);
+        return (
+          <CourseModules
+            courseId={COURSE_ID}
+            archive={false}
+            readOnly={false}
+            draft={false}
+            modules={[
+              module(
+                'm1',
+                'Empty module',
+                created ? [{ ...lesson('new', 'First one'), kind }] : [],
+              ),
+            ]}
+          />
+        );
+      }
+      renderWithInstructorApi(<Harness />, { handlers: {} });
+
+      // The dialog's trigger unmounts with the empty state, leaving the body.
+      screen.getByRole('button', { name: 'New lesson' }).focus();
+      (document.activeElement as HTMLElement).blur();
+      act(() => create());
+
+      const row = (await screen.findByText('First one')).closest('article');
+      await waitFor(() =>
+        expect(row?.contains(document.activeElement)).toBe(true),
+      );
+      expect(document.activeElement).not.toBe(document.body);
+    },
+  );
+
   it('has no module handle when there is only one module', () => {
     renderModules({ modules: [modules[0]] });
 

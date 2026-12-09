@@ -14,7 +14,6 @@ import {
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useInstructorApi } from '../../../../../api';
 import { ScoreChart } from './score-chart';
 
@@ -32,11 +31,15 @@ const percent = (value: number | null) => (value === null ? '–' : `${value}%`)
 export function QuizPanel({
   courseId,
   quiz,
+  open,
+  onOpenChange,
 }: {
   courseId: string;
   quiz: QuizFigures;
+  // Owned by the page, so an open analysis outlives a change of range.
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const trpc = useInstructorApi();
   const query = useQuery({
     ...trpc.analytics.quiz.queryOptions({
@@ -71,7 +74,7 @@ export function QuizPanel({
           size="sm"
           variant="outline"
           aria-expanded={open}
-          onClick={() => setOpen((was) => !was)}
+          onClick={() => onOpenChange(!open)}
         >
           {open ? 'Hide analysis' : 'Show analysis'}
         </Button>
@@ -97,7 +100,12 @@ export function QuizPanel({
             </p>
           ) : (
             <div className="grid gap-6 lg:grid-cols-2">
-              <div className="overflow-x-auto">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={`Most-missed questions for ${quiz.title}`}
+                className="overflow-x-auto"
+              >
                 <table className="w-full text-sm">
                   <caption className="sr-only">
                     Most-missed questions for {quiz.title}
@@ -107,7 +115,10 @@ export function QuizPanel({
                       <th scope="col" className="py-2 pr-2 font-medium">
                         Rank
                       </th>
-                      <th scope="col" className="py-2 pr-2 font-medium">
+                      <th
+                        scope="col"
+                        className="min-w-40 py-2 pr-2 font-medium"
+                      >
                         Question
                       </th>
                       <th scope="col" className="py-2 pr-2 font-medium">
@@ -127,8 +138,10 @@ export function QuizPanel({
                         <td className="py-2 pr-2 tabular-nums">
                           {question.ranked ? ++rank : '–'}
                         </td>
-                        <td className="py-2 pr-2 [overflow-wrap:anywhere]">
-                          {question.text || question.questionId}
+                        <td className="min-w-40 py-2 pr-2">
+                          <div className="max-w-xs break-words">
+                            {question.text || 'Untitled question'}
+                          </div>
                         </td>
                         <td className="py-2 pr-2 tabular-nums">
                           {question.attempts}

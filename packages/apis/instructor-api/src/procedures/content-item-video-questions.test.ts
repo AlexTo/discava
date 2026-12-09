@@ -19,6 +19,7 @@ import {
   LESSON_ID,
   MODULE_ID,
   moduleGet,
+  quizQuestionStatsGet,
   textContentItem,
   transactionWrite,
 } from './content-item-video.fixtures.js';
@@ -178,6 +179,19 @@ describe('updateContentItemVideoQuestions', () => {
         ],
       }),
     ).not.toBe(baseHash);
+  });
+
+  it("refuses an id that matches a removed question's stats ignoring case (#1834)", async () => {
+    quizQuestionStatsGet.mockReturnValue({
+      go: vi.fn().mockResolvedValue({
+        data: { questionId: 'q1', attempts: 1, misses: 1 },
+      }),
+    });
+
+    await expect(
+      callAs().updateContentItemVideoQuestions(input([question('Q1', 5)])),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(transactionWrite).not.toHaveBeenCalled();
   });
 
   it('saves an empty list, removing every question', async () => {

@@ -76,6 +76,7 @@ const requireReviewableCourse = async (
   if (!course || !COURSE_STATUSES.includes(course.status as CourseStatus)) {
     throw new TRPCError({ code: 'NOT_FOUND' });
   }
+  return course as typeof course & { status: CourseStatus };
 };
 
 // The course picker's cursor is "<status>" or "<status>:<table cursor>": it
@@ -95,13 +96,16 @@ const parseCourseCursor = (cursor?: string) => {
 };
 
 // Published courses, then archived ones, newest first within each, with how
-// many reviews each has (the tally's counts, one batch get).
+// many reviews each has (the tally's counts, one batch get). `title` keeps the
+// courses whose title contains it, ignoring case; `limit` counts items before
+// that filter, so reading goes on until `limit` are kept or the indexes end.
 export const listReviewCourses = adminProcedure
   .input(ListReviewCoursesInputSchema)
   .output(ListReviewCoursesOutputSchema)
   .query(async ({ ctx, input }) => {
     const coreTable = ctx.coreTable;
-    const { limit } = input;
+    const { limit, title } = input;
+    const needle = title?.toLowerCase();
     const start = parseCourseCursor(input.cursor);
 
     const courses: { courseId: string; title: string; status: CourseStatus }[] =
@@ -116,6 +120,12 @@ export const listReviewCourses = adminProcedure
           .go({ cursor: after, limit: limit - courses.length, order: 'desc' }),
       );
       for (const course of page.data) {
+        if (
+          needle !== undefined &&
+          !course.title.toLowerCase().includes(needle)
+        ) {
+          continue;
+        }
         courses.push({
           courseId: course.courseId,
           title: course.title,
@@ -124,7 +134,11 @@ export const listReviewCourses = adminProcedure
       }
       if (page.cursor !== null) {
         next = `${status}:${page.cursor}`;
-        break;
+        if (courses.length >= limit) {
+          break;
+        }
+        after = page.cursor;
+        continue;
       }
       const following = COURSE_STATUSES[COURSE_STATUSES.indexOf(status) + 1];
       if (following === undefined) {
@@ -163,7 +177,7 @@ export const listAdminReviews = adminProcedure
     const coreTable = ctx.coreTable;
     const { courseId, limit } = input;
 
-    await requireReviewableCourse(coreTable, courseId);
+    const course = await requireReviewableCourse(coreTable, courseId);
 
     const page = await withCursor(input.cursor, () =>
       coreTable.entities.review.query
@@ -172,6 +186,7 @@ export const listAdminReviews = adminProcedure
     );
 
     return {
+      course: { title: course.title, status: course.status },
       items: page.data.map(toAdminReview),
       ...(page.cursor !== null && { cursor: page.cursor }),
     };

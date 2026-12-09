@@ -214,6 +214,117 @@ describe('ThreadView', () => {
     );
   });
 
+  it('focuses the question when the thread opens', async () => {
+    render({ replies: [post()] });
+    await screen.findByText('Try the basics.');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByText('What is a basis?').parentElement?.parentElement
+          ?.parentElement,
+      ),
+    );
+  });
+
+  it('focuses the next reply after deleting one’s own reply', async () => {
+    let first = post({ postId: 'r-1', mine: true, body: 'Mine' });
+    const { user } = render(
+      {},
+      {
+        'discussion.thread': () => ({
+          question: question(),
+          replies: [first, post({ postId: 'r-2', mine: true, body: 'Next' })],
+        }),
+        'discussion.removeOwn': () => {
+          first = post({ postId: 'r-1', state: 'deleted' });
+          return first;
+        },
+      },
+    );
+    await user.click(
+      (await screen.findAllByRole('button', { name: 'Delete' }))[0],
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete reply' }));
+    await screen.findByText('This post was deleted.');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Delete' }),
+      ),
+    );
+  });
+
+  it('focuses the reply field after deleting the last reply', async () => {
+    let reply = post({ mine: true });
+    const { user } = render(
+      {},
+      {
+        'discussion.thread': () => ({
+          question: question(),
+          replies: [reply],
+        }),
+        'discussion.removeOwn': () => {
+          reply = post({ state: 'deleted' });
+          return reply;
+        },
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete reply' }));
+    await screen.findByText('This post was deleted.');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('Your reply')),
+    );
+  });
+
+  it('focuses Back to questions after deleting one’s own question', async () => {
+    let q = question({ mine: true });
+    const { user } = render(
+      {},
+      {
+        'discussion.thread': () => ({ question: q, replies: [] }),
+        'discussion.removeOwn': () => {
+          q = question({ state: 'deleted' });
+          return q;
+        },
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete question' }));
+    await screen.findByText('This post was deleted.');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Back to questions' }),
+      ),
+    );
+  });
+
+  it('returns focus to Delete when the delete is cancelled', async () => {
+    const { user } = render({ replies: [post({ mine: true })] });
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Delete' }),
+      ),
+    );
+  });
+
+  it('keeps focus on Delete when the delete fails', async () => {
+    const { user } = render(
+      { replies: [post({ mine: true })] },
+      {
+        'discussion.removeOwn': () => {
+          throw new ApiError('INTERNAL_SERVER_ERROR', 'Boom');
+        },
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete reply' }));
+    expect(await screen.findByText("That didn't work")).toBeInTheDocument();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Delete' }),
+    );
+  });
+
   it('names the question when deleting one’s own question', async () => {
     const { user } = render({ question: question({ mine: true }) });
     await user.click(await screen.findByRole('button', { name: 'Delete' }));

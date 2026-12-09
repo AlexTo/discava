@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
   Dialog,
@@ -14,7 +15,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@discava/common-shadcn/components/ui/dialog';
+import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
 import { cn } from '@discava/common-shadcn/lib/utils';
+import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
+import { useMutation } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
@@ -36,13 +40,14 @@ const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
  * A dialog to pick an image, crop it to `aspect` in the browser and hand the
  * JPEG (cut to `output`) to `onSave`, or to remove the current one. The
  * caller uploads and saves it; the dialog closes once that resolves, and shows
- * the message of an error it throws.
+ * the message of an error it throws. Closing with a picked image asks first.
  */
 export function ImageCropDialog({
   title,
   description,
   fileLabel,
   errorHeader,
+  removeErrorHeader,
   aspect,
   output,
   current,
@@ -55,7 +60,10 @@ export function ImageCropDialog({
   description: string;
   /** The accessible name of the file input. */
   fileLabel: string;
+  /** The header of the error for a failed save. */
   errorHeader: string;
+  /** The header of the error for a failed remove. */
+  removeErrorHeader: string;
   aspect: number;
   output: { width: number; height: number };
   /** Shows the image there is now; undefined when there is none. */
@@ -72,8 +80,23 @@ export function ImageCropDialog({
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<Area>();
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState<'saving' | 'removing'>();
+  // Why a file was turned away, or that Save was pressed with none picked.
+  const [dropError, setDropError] = useState<string>();
+  const [needsImage, setNeedsImage] = useState(false);
+
+  const action = useMutation({
+    mutationFn: ({
+      run,
+    }: {
+      kind: 'saving' | 'removing';
+      run: () => Promise<void>;
+    }) => run(),
+    onSuccess: () => {
+      setOpen(false);
+      reset();
+    },
+  });
+  const busy = action.isPending ? action.variables.kind : undefined;
 
   useEffect(
     () => () => {
@@ -87,17 +110,19 @@ export function ImageCropDialog({
     setCrop({ x: 0, y: 0 });
     setZoom(1);
     setArea(undefined);
-    setError(undefined);
+    setDropError(undefined);
+    setNeedsImage(false);
+    action.reset();
   };
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+  const { getRootProps, getInputProps, isDragActive, rootRef } = useDropzone({
     accept: ACCEPTED_IMAGE_TYPES,
     maxSize: MAX_SOURCE_BYTES,
     multiple: false,
     disabled: busy !== undefined,
     onDrop: ([file], [rejection]) => {
       if (rejection) {
-        setError(
+        setDropError(
           rejection.errors[0]?.code === 'file-too-large'
             ? 'Choose an image under 20 MB.'
             : 'Choose a JPEG, PNG or WebP image.',
@@ -111,41 +136,57 @@ export function ImageCropDialog({
     },
   });
 
-  const run = async (
-    kind: 'saving' | 'removing',
-    action: () => Promise<void>,
-  ) => {
-    setBusy(kind);
-    setError(undefined);
-    try {
-      await action();
-      setOpen(false);
-      reset();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setBusy(undefined);
+  const save = () => {
+    if (busy) return;
+    if (!source) {
+      setNeedsImage(true);
+      rootRef.current?.focus();
+      return;
     }
+    if (!area) return;
+    action.mutate({
+      kind: 'saving',
+      run: async () => onSave(await cropToJpeg(source, area, output)),
+    });
   };
 
-  const save = () => {
-    if (!source || !area) return;
-    return run('saving', async () =>
-      onSave(await cropToJpeg(source, area, output)),
-    );
+  const remove = () => {
+    if (busy) return;
+    action.mutate({ kind: 'removing', run: onRemove });
   };
+
+  // Closing with a picked image asks first; while a request runs it can't close.
+  const { contentProps, requestClose, confirmation } = useDiscardGuard({
+    dirty: source !== undefined && busy === undefined,
+    discard: () => {
+      if (busy) return;
+      setOpen(false);
+      reset();
+    },
+  });
+
+  const failure = action.isError
+    ? {
+        header:
+          action.variables.kind === 'removing'
+            ? removeErrorHeader
+            : errorHeader,
+        message: apiErrorMessage(action.error),
+      }
+    : dropError
+      ? { header: errorHeader, message: dropError }
+      : undefined;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (busy) return;
-        setOpen(next);
-        if (!next) reset();
+        if (next) setOpen(true);
+        else requestClose();
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl" {...contentProps}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -175,8 +216,10 @@ export function ImageCropDialog({
                 max={3}
                 step={0.05}
                 value={zoom}
-                onChange={(event) => setZoom(Number(event.target.value))}
-                disabled={busy !== undefined}
+                onChange={(event) => {
+                  if (!busy) setZoom(Number(event.target.value));
+                }}
+                aria-disabled={busy !== undefined || undefined}
                 className="w-full accent-primary"
               />
             </label>
@@ -185,7 +228,9 @@ export function ImageCropDialog({
           <div className="space-y-3">
             {current}
             <div
-              {...getRootProps()}
+              {...getRootProps({
+                'aria-describedby': needsImage ? 'image-needed' : undefined,
+              })}
               className={cn(
                 'flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground transition-colors hover:bg-accent/40',
                 isDragActive && 'border-primary bg-accent/40',
@@ -199,12 +244,17 @@ export function ImageCropDialog({
                 JPEG, PNG or WebP, up to 20 MB
               </span>
             </div>
+            {needsImage && (
+              <p id="image-needed" className="text-sm text-destructive">
+                Choose an image first.
+              </p>
+            )}
           </div>
         )}
 
-        {error && (
-          <ErrorAlert type="error" header={errorHeader}>
-            {error}
+        {failure && (
+          <ErrorAlert type="error" header={failure.header}>
+            {failure.message}
           </ErrorAlert>
         )}
 
@@ -214,33 +264,39 @@ export function ImageCropDialog({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={reset}
-                disabled={busy !== undefined}
+                onClick={() => {
+                  if (!busy) reset();
+                }}
+                aria-disabled={busy !== undefined || undefined}
               >
                 Choose another image
               </Button>
             ) : (
               current && (
-                <Button
+                <PendingButton
                   type="button"
                   variant="ghost"
                   className="text-destructive hover:text-destructive"
-                  onClick={() => run('removing', onRemove)}
-                  disabled={busy !== undefined}
+                  onClick={remove}
+                  pending={busy === 'removing'}
+                  pendingLabel="Removing…"
                 >
-                  {busy === 'removing' ? 'Removing…' : removeLabel}
-                </Button>
+                  {removeLabel}
+                </PendingButton>
               )
             )}
           </div>
-          <Button
+          <PendingButton
             type="button"
             onClick={save}
-            disabled={!source || !area || busy !== undefined}
+            pending={busy === 'saving'}
+            pendingLabel="Saving…"
+            aria-disabled={busy === 'removing' || undefined}
           >
-            {busy === 'saving' ? 'Saving…' : 'Save'}
-          </Button>
+            Save
+          </PendingButton>
         </DialogFooter>
+        {confirmation}
       </DialogContent>
     </Dialog>
   );

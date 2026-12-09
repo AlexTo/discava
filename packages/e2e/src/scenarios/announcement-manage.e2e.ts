@@ -65,6 +65,23 @@ test('an instructor posts, edits and deletes an announcement', async ({
   await expect(page.getByText('Welcome, and good luck.')).toBeVisible();
   await expect(page.getByText(/edited/)).toBeVisible();
 
+  // A failed list offers Try again, and focus is not left on the body after it.
+  const listCalls = '**/announcement.list*';
+  await page.route(listCalls, (route) => route.abort('connectionfailed'));
+  await page.reload();
+  const alert = page.getByRole('alert').filter({
+    hasText: "Couldn't load the announcements",
+  });
+  await expect(alert).toBeVisible();
+  await screenshot(page, 'announcements failed to load, with Try again');
+  await page.unroute(listCalls);
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.tagName))
+    .not.toBe('BODY');
+  await screenshot(page, 'announcements after Try again');
+
   await page.getByRole('button', { name: `Delete ${title}` }).click();
   const dialog = page.getByRole('alertdialog', {
     name: 'Delete announcement',

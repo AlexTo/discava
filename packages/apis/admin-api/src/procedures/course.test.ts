@@ -660,6 +660,34 @@ describe('course.get', () => {
     expect(result.changedAfterSubmission).toBe(true);
   });
 
+  it('shows a preview video change after submission as the last change', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({
+          submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+          previewChangedAt: '2026-11-13T00:00:00.000Z',
+          updatedAt: '2026-11-13T00:00:00.000Z',
+        }),
+      ),
+    );
+    const result = await callAs().get({ courseId: ID_1 });
+    expect(result.updatedAt).toBe('2026-11-13T00:00:00.000Z');
+    expect(result.changedAfterSubmission).toBe(true);
+  });
+
+  it('does not mark a course withdrawn and submitted again', async () => {
+    courseGet.mockReturnValue(
+      resolves(
+        aStoredCourse({
+          submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+          updatedAt: '2026-11-10T00:00:00.000Z',
+        }),
+      ),
+    );
+    const result = await callAs().get({ courseId: ID_1 });
+    expect(result.changedAfterSubmission).toBe(false);
+  });
+
   it('does not mark a waiting course whose content is unchanged', async () => {
     courseGet.mockReturnValue(
       resolves(
@@ -792,6 +820,46 @@ describe('course.approve', () => {
         message: expect.stringContaining('"Intro"'),
       });
       expect(approveCourse).not.toHaveBeenCalled();
+    });
+
+    it('refuses, naming the preview video, when it changed after', async () => {
+      courseGet.mockReturnValue(
+        resolves(
+          aStoredCourse({
+            status: 'draft',
+            submittedForReviewAt: '2026-11-10T00:00:00.000Z',
+            previewChangedAt: '2026-11-15T00:00:00.000Z',
+            updatedAt: '2026-11-15T00:00:00.000Z',
+          }),
+        ),
+      );
+
+      await expect(
+        callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: expect.stringContaining('the preview video'),
+      });
+      expect(approveCourse).not.toHaveBeenCalled();
+    });
+
+    it('names the submission, not the details, after a withdraw and resubmit', async () => {
+      courseGet.mockReturnValue(
+        resolves(
+          aStoredCourse({
+            status: 'draft',
+            submittedForReviewAt: '2026-11-15T00:00:00.000Z',
+            updatedAt: '2026-11-15T00:00:00.000Z',
+          }),
+        ),
+      );
+
+      await expect(
+        callAs().approve({ courseId: ID_1, reviewedUpTo: SEEN }),
+      ).rejects.toMatchObject({
+        code: 'CONFLICT',
+        message: expect.stringContaining('withdrawn and sent again'),
+      });
     });
 
     it('approves when nothing changed after it', async () => {

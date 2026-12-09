@@ -22,6 +22,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw, Send } from 'lucide-react';
 import { type RefObject, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
+import { formatDate } from '../../../../../../lib/date-time';
 
 // Draft: Publish, or Submit for review when the stage requires it. Waiting
 // for review: when it was submitted. Taken down: Submit for review, or Ask for
@@ -98,9 +99,7 @@ function StatusActions({
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
             {review.submittedAt
-              ? `Waiting for review since ${new Date(
-                  review.submittedAt,
-                ).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
+              ? `Waiting for review since ${formatDate(review.submittedAt)}`
               : 'Waiting for review'}
           </p>
           <Button

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   type Handler,
@@ -52,6 +52,37 @@ const render = (handlers: Record<string, Handler> = {}) =>
 const rowOf = (name: string) => screen.getByText(name).closest('tr')!;
 
 describe('CourseCertificatesList', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('writes dates the portal way whatever the browser locale', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    vi.spyOn(Date.prototype, 'toLocaleDateString').mockReturnValue(
+      '11/10/2026',
+    );
+    const { user } = render({
+      'certificate.history': () => [
+        {
+          type: 'revoked',
+          occurredAt: '2026-11-12T10:00:00.000Z',
+          reason: 'other',
+          actorRole: 'instructor',
+          actorName: 'Ines Instructor',
+        },
+      ],
+    });
+
+    await screen.findByText('Sam Learner');
+    expect(
+      within(rowOf('Sam Learner')).getByText(/^1[01] Nov 2026$/),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Show history for Bo Learner' }),
+    );
+    expect(await screen.findByText(/by Ines Instructor/)).toHaveTextContent(
+      /Revoked on 1[23] Nov 2026 by/,
+    );
+  });
+
   it('shows the table with statuses', async () => {
     render();
 

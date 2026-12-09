@@ -12,6 +12,7 @@ import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
+import { formatDate } from '@discava/common-web-utils/date-time';
 import { formatPrice } from '@discava/common-web-utils/price';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -28,7 +29,7 @@ export const STATE_LABELS: Record<CourseState, string> = {
   archived: 'Archived',
 };
 
-export const date = (iso: string) => new Date(iso).toLocaleDateString();
+export const date = formatDate;
 
 export const price = (amount: number, currency?: string) =>
   formatPrice(amount, currency ?? 'USD');
@@ -269,6 +270,7 @@ export function CoursesScreen() {
                     <Link
                       to="/courses/$courseId"
                       params={{ courseId: course.courseId }}
+                      search={{ state, title }}
                       className="underline-offset-4 hover:underline"
                     >
                       {course.title}

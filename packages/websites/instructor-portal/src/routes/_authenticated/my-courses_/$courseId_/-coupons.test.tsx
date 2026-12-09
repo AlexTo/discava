@@ -81,7 +81,7 @@ describe('Coupons screen', () => {
 
     expect(await screen.findByText('SPRING-25')).toBeInTheDocument();
     expect(screen.getByText(/20% off/)).toBeInTheDocument();
-    expect(screen.getByText(/Ends 30 Nov, UTC/)).toBeInTheDocument();
+    expect(screen.getByText(/Ends 30 Nov 2099, UTC/)).toBeInTheDocument();
     expect(screen.getByText(/3 of 10 used/)).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText(/\$5\.00 off/)).toBeInTheDocument();

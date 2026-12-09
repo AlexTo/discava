@@ -309,6 +309,17 @@ describe('the course outline panel', () => {
     ).toHaveTextContent('2 lessons');
   });
 
+  it('gives the Course page link a 24px minimum target', async () => {
+    renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: handlers(),
+    });
+
+    // jsdom cannot measure it: the class asks for it.
+    expect(
+      await screen.findByRole('link', { name: 'Course page' }),
+    ).toHaveClass('min-h-6');
+  });
+
   it('keeps long unbroken titles inside their columns', async () => {
     const long = (word: string) => word.repeat(90).slice(0, 90);
     const base = course();
@@ -451,6 +462,17 @@ describe('CourseHome', () => {
       'href',
       '/learn/course-1',
     );
+  });
+
+  it('links no course page in an archived course, which has none to show', async () => {
+    renderWithCoreApi(<CourseHome courseId="course-1" />, {
+      handlers: handlers({
+        'course.view': () => course({ status: 'archived' }),
+      }),
+    });
+
+    await screen.findByText('This course is archived');
+    expect(screen.queryByRole('link', { name: 'Course page' })).toBeNull();
   });
 
   it('continues at the first lesson not yet complete', async () => {

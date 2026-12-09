@@ -20,6 +20,7 @@ import {
   PencilLine,
   Trash2,
 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { CreateAssignmentDialog } from '../assignment/create-assignment-dialog';
 import { EditAssignmentDialog } from '../assignment/edit-assignment-dialog';
@@ -93,16 +94,16 @@ function ModuleLessons({
   archive,
   readOnly,
   draft,
-}: Options & { module: Module }) {
+  register,
+}: Options & {
+  module: Module;
+  register: ReturnType<typeof useFocusAfterRemoval>['register'];
+}) {
   const { lesson: lessonApi } = useInstructorApi();
   const reorder = useMutation(lessonApi.reorder.mutationOptions());
   const refreshCourse = useRefreshCourse(courseId);
   // Marked lessons are open to anyone only in a published course.
   const published = !draft && !readOnly;
-  const { register } = useFocusAfterRemoval(
-    module.lessons.map((lesson) => lesson.lessonId),
-    () => document.getElementById('content'),
-  );
 
   return (
     <SortableList
@@ -307,6 +308,120 @@ function ModuleLessons({
   );
 }
 
+// What a module card holds below its header: its lessons, or the empty state.
+// It owns the focus-after-removal hook because removing the last lesson swaps
+// ModuleLessons for the empty state, which would unmount a hook kept there
+// before it could move focus; the empty state's first action takes it instead.
+// The reverse swap, the first lesson or assignment replacing the empty state,
+// unmounts the create dialog's trigger, so the lesson list takes focus then.
+function ModuleBody({ module, ...options }: Options & { module: Module }) {
+  const { courseId, readOnly } = options;
+  const emptyState = useRef<HTMLDivElement>(null);
+  const { register } = useFocusAfterRemoval(
+    module.lessons.map((lesson) => lesson.lessonId),
+    () =>
+      emptyState.current?.querySelector<HTMLElement>('button') ??
+      document.getElementById('content'),
+  );
+  const lessons = useRef<HTMLDivElement>(null);
+  const isEmpty = module.lessons.length === 0;
+  const wasEmpty = useRef(isEmpty);
+
+  useEffect(() => {
+    const first = wasEmpty.current && !isEmpty;
+    wasEmpty.current = isEmpty;
+    if (!first) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    let tries = 0;
+    // The closing dialog hands focus back to its (now gone) trigger after this
+    // render, so wait for it to finish before looking at where focus is.
+    const settle = () => {
+      if (document.querySelector('[role="dialog"]') && tries++ < 20) {
+        timer = setTimeout(settle, 50);
+        return;
+      }
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) {
+        return;
+      }
+      lessons.current
+        ?.querySelector<HTMLElement>(
+          'article button:not([disabled]), article a[href]',
+        )
+        ?.focus();
+    };
+    timer = setTimeout(settle, 0);
+    return () => clearTimeout(timer);
+  }, [isEmpty]);
+
+  return isEmpty ? (
+    <div
+      ref={emptyState}
+      className="flex flex-col items-center gap-2 px-4 py-10 text-center"
+    >
+      <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <FileText className="size-5" />
+      </div>
+      <h3 className="mt-1 text-sm font-semibold">No lessons yet</h3>
+      <p className="mx-auto max-w-sm text-sm leading-6 text-muted-foreground">
+        Lessons hold the content students work through inside this module.
+      </p>
+      {!readOnly && (
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <CreateLessonDialog
+            courseId={courseId}
+            moduleId={module.moduleId}
+            trigger={
+              <Button size="sm" type="button">
+                <CirclePlus /> New lesson
+              </Button>
+            }
+          />
+          <CreateAssignmentDialog
+            courseId={courseId}
+            moduleId={module.moduleId}
+            trigger={
+              <Button variant="outline" size="sm" type="button">
+                <ClipboardCheck /> New assignment
+              </Button>
+            }
+          />
+        </div>
+      )}
+    </div>
+  ) : (
+    <>
+      <div ref={lessons}>
+        <ModuleLessons {...options} module={module} register={register} />
+      </div>
+      {!readOnly && (
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/20 px-4 py-3 sm:pl-12 sm:pr-5">
+          <CreateAssignmentDialog
+            courseId={courseId}
+            moduleId={module.moduleId}
+            trigger={
+              <Button variant="outline" size="sm" type="button">
+                <ClipboardCheck /> New assignment
+              </Button>
+            }
+          />
+          <CreateLessonDialog
+            courseId={courseId}
+            moduleId={module.moduleId}
+            trigger={
+              <Button variant="outline" size="sm" type="button">
+                <FileText /> New lesson
+              </Button>
+            }
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 // The course's modules, which the instructor drags by their grips to reorder,
 // each with its lessons.
 export function CourseModules({
@@ -457,66 +572,7 @@ export function CourseModules({
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              {module.lessons.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-                  <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                    <FileText className="size-5" />
-                  </div>
-                  <h3 className="mt-1 text-sm font-semibold">No lessons yet</h3>
-                  <p className="mx-auto max-w-sm text-sm leading-6 text-muted-foreground">
-                    Lessons hold the content students work through inside this
-                    module.
-                  </p>
-                  {!readOnly && (
-                    <div className="mt-2 flex flex-wrap justify-center gap-2">
-                      <CreateLessonDialog
-                        courseId={courseId}
-                        moduleId={module.moduleId}
-                        trigger={
-                          <Button size="sm" type="button">
-                            <CirclePlus /> New lesson
-                          </Button>
-                        }
-                      />
-                      <CreateAssignmentDialog
-                        courseId={courseId}
-                        moduleId={module.moduleId}
-                        trigger={
-                          <Button variant="outline" size="sm" type="button">
-                            <ClipboardCheck /> New assignment
-                          </Button>
-                        }
-                      />
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <ModuleLessons {...options} module={module} />
-                  {!readOnly && (
-                    <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/20 px-4 py-3 sm:pl-12 sm:pr-5">
-                      <CreateAssignmentDialog
-                        courseId={courseId}
-                        moduleId={module.moduleId}
-                        trigger={
-                          <Button variant="outline" size="sm" type="button">
-                            <ClipboardCheck /> New assignment
-                          </Button>
-                        }
-                      />
-                      <CreateLessonDialog
-                        courseId={courseId}
-                        moduleId={module.moduleId}
-                        trigger={
-                          <Button variant="outline" size="sm" type="button">
-                            <FileText /> New lesson
-                          </Button>
-                        }
-                      />
-                    </div>
-                  )}
-                </>
-              )}
+              <ModuleBody {...options} module={module} />
             </CardContent>
           </Card>
         )}

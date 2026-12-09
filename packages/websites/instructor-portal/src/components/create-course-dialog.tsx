@@ -36,7 +36,11 @@ import { z } from 'zod';
 import { useInstructorApi } from '../api';
 
 const courseFormSchema = z.object({
-  title: z.string().trim().min(1, 'Course title is required').max(200),
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Course title is required')
+    .max(200, 'Keep the title under 200 characters'),
   description: z.string().max(2000, 'Keep the summary under 2000 characters'),
 });
 
@@ -164,23 +168,35 @@ export function CreateCourseDialog({ trigger }: { trigger: ReactNode }) {
                         }
                         placeholder="e.g. Foundations of Environmental Science"
                         aria-invalid={Boolean(error)}
-                        aria-describedby={`${field.name}-${error ? 'error' : 'hint'}`}
+                        aria-describedby={
+                          error
+                            ? `${field.name}-error`
+                            : `${field.name}-hint ${field.name}-count`
+                        }
                       />
-                      {error ? (
+                      <div className="flex items-start justify-between gap-3 text-xs">
+                        {error ? (
+                          <p
+                            id={`${field.name}-error`}
+                            className="text-destructive"
+                          >
+                            {error.message}
+                          </p>
+                        ) : (
+                          <p
+                            id={`${field.name}-hint`}
+                            className="text-muted-foreground"
+                          >
+                            Use a clear title that students will recognise.
+                          </p>
+                        )}
                         <p
-                          id={`${field.name}-error`}
-                          className="text-xs text-destructive"
+                          id={`${field.name}-count`}
+                          className={`shrink-0 ${error ? 'text-destructive' : 'text-muted-foreground'}`}
                         >
-                          {error.message}
+                          {`${field.state.value.length} / 200 characters`}
                         </p>
-                      ) : (
-                        <p
-                          id={`${field.name}-hint`}
-                          className="text-xs text-muted-foreground"
-                        >
-                          Use a clear title that students will recognise.
-                        </p>
-                      )}
+                      </div>
                     </div>
                   );
                 }}

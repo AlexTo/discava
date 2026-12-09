@@ -402,6 +402,7 @@ export function LessonContentItemsRow({
               title={item.title}
               students={item.studentActivityCount}
               archive={archive}
+              onRemoved={onRemoved(item.contentItemId)}
             />
           </>
         )}

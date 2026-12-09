@@ -5,6 +5,7 @@
 
 import { readFile } from 'node:fs/promises';
 import {
+  type ApiUser,
   apiUser,
   connectLocalPayments,
   connectLocalStripe,
@@ -253,6 +254,14 @@ test('the course editor fits a phone', async ({ page }) => {
     await screenshot(page, 'course editor at phone width', { fullPage: true });
   });
 
+  await test.step('the landing page checklist\'s "Add it" links are big enough to hit', async () => {
+    const addIt = page.getByRole('link', { name: /^Add it: / });
+    for (const link of await addIt.all()) {
+      await expectTargetAtLeast24(link);
+    }
+    await screenshot(page, 'landing page checklist Add it links');
+  });
+
   await test.step('the editor does not scroll sideways at 200% text zoom on a desktop', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     // Scaling the root font size makes rem lengths follow, as text-only zoom
@@ -334,10 +343,36 @@ test('the course editor fits a phone', async ({ page }) => {
     );
     await screenshot(page, 'quiz builder radios and checkboxes');
     await dialog.getByRole('button', { name: 'Collapse Question 1' }).click();
+    const summary = dialog
+      .locator('#quiz-section-q2')
+      .getByText('Question 2?', { exact: true });
+    await expect(summary).toBeVisible();
+    expect((await summary.boundingBox())?.width).toBeGreaterThanOrEqual(100);
+    await screenshot(
+      page,
+      'quiz builder collapsed question text at phone width',
+    );
     await expectDialogFits(dialog);
     await expectOnScreen(dialog.getByRole('button', { name: 'Save quiz' }));
     await screenshot(page, 'quiz builder at phone width');
     await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('a new quiz fits with a long word in its description', async () => {
+    await page
+      .getByRole('button', { name: 'Quiz', exact: true })
+      .last()
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'New quiz' });
+    await dialog
+      .getByLabel('Description (optional)')
+      .fill(`Read this first: ${longWord}`);
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Close' }));
+    await screenshot(page, 'new quiz with a long word in the description');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Discard changes' }).click();
     await expect(dialog).toBeHidden();
   });
 
@@ -356,6 +391,27 @@ test('the course editor fits a phone', async ({ page }) => {
     await expect(dialog).toBeVisible();
     await expectDialogFits(dialog);
     await expectOnScreen(dialog.getByRole('button', { name: 'Save' }));
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('Remove lesson fits with a long word in the title', async () => {
+    await content
+      .getByRole('button', { name: `Remove lesson ${longWord}` })
+      .click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expectDialogFits(dialog);
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeVisible();
+    await expectOnScreen(cancel);
+    // The course is published, so the action reads "Archive lesson".
+    const action = dialog.getByRole('button', { name: 'Archive lesson' });
+    await expect(action).toBeVisible();
+    await expectOnScreen(action);
+    await screenshot(page, 'remove lesson with a long word in the title');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 });
 
@@ -423,7 +479,7 @@ test('the instructor pages fit a phone with long content', async ({
   // An item added to a published course starts hidden.
   await instructor.instructor.contentItem.publish.mutate(longQuiz);
 
-  const students = [];
+  const students: ApiUser[] = [];
   for (const [index, name] of [
     'Ann',
     'Ben',
@@ -529,7 +585,22 @@ test('the instructor pages fit a phone with long content', async ({
     await screenshot(page, 'course analytics at phone width');
   });
 
-  await test.step('the most-missed table keeps Misses and Miss rate inside the card at desktop width', async () => {
+  await test.step('the most-missed table scrolls inside a named region at phone width', async () => {
+    const card = page.getByRole('article', { name: 'Long question' });
+    await expect(card).toContainText('6 students', { timeout: 30_000 });
+    await card.getByRole('button', { name: 'Show analysis' }).click();
+    const region = card.getByRole('region', {
+      name: 'Most-missed questions for Long question',
+    });
+    await expect(region).toBeVisible();
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'most-missed table at phone width', {
+      fullPage: true,
+    });
+  });
+
+  await test.step('the most-missed table keeps its figures inside the card at desktop width', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${PORTALS.instructor}/dashboard/${courseId}`);
     // The title's long word must not widen the page beside the sidebar.
@@ -545,7 +616,9 @@ test('the instructor pages fit a phone with long content', async ({
       name: 'Most-missed questions for Long question',
     });
     await expect(table.getByText(longQuestion)).toBeVisible();
-    for (const name of ['Misses', 'Miss rate']) {
+    // A word too long for the column breaks inside it, so the figures stay in
+    // view.
+    for (const name of ['Attempts', 'Misses', 'Miss rate']) {
       const header = table.getByRole('columnheader', { name });
       const [inner, outer] = await Promise.all([
         header.boundingBox(),
@@ -587,9 +660,18 @@ test('the instructor pages fit a phone with long content', async ({
   });
 
   await test.step('reviews', async () => {
+    await instructor.instructor.review.respond.mutate({
+      courseId,
+      reviewerId: students[0].sub,
+      text: 'Thanks for the feedback.',
+    });
     await page.goto(`${PORTALS.instructor}/my-courses/${courseId}/reviews`);
     await expect(page.getByRole('list').last()).toBeVisible();
+    await expectOnScreen(
+      page.getByRole('button', { name: /^(Edit|Delete) response/ }),
+    );
     await expectNoSidewaysScroll(page);
+    await screenshot(page, 'reviews with a response at phone width');
   });
 
   await test.step('the submissions list and a submission', async () => {
@@ -609,7 +691,21 @@ test('the instructor pages fit a phone with long content', async ({
       page.getByRole('table', { name: 'Earnings in USD' }),
     ).toBeVisible({ timeout: 30_000 });
     await expectNoSidewaysScroll(page);
+    // A table wider than the phone scrolls in a region the keyboard reaches.
+    const region = page.getByRole('region', { name: 'Earnings in USD' });
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await region.focus();
+    await expect(region).toBeFocused();
     await screenshot(page, 'earnings at phone width', { fullPage: true });
+    await screenshot(page, 'earnings table scroll region focused');
+
+    // The Orders table scrolls in its own named, focusable region.
+    await page.getByRole('button', { name: 'Show orders' }).first().click();
+    const orders = page.getByRole('region', { name: /^Orders for / });
+    await expect(orders).toHaveAttribute('tabindex', '0');
+    await orders.focus();
+    await expect(orders).toBeFocused();
+    await screenshot(page, 'earnings orders scroll region focused');
   });
 });
 

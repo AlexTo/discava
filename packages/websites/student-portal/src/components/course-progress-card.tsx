@@ -110,9 +110,12 @@ export function UpNext({ course }: { course: IMyEnrolment }) {
 export function CourseProgressCard({
   course,
   className,
+  headingLevel: Heading = 'h3',
 }: {
   course: IMyEnrolment;
   className?: string;
+  // The title's level: one below the heading the cards sit under.
+  headingLevel?: 'h2' | 'h3';
 }) {
   return (
     <Card className={cn('h-full gap-4 overflow-hidden pt-0 pb-5', className)}>
@@ -120,7 +123,7 @@ export function CourseProgressCard({
       <CardContent className="flex flex-1 flex-col gap-4 px-5">
         <div className="space-y-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-base font-semibold leading-5">
+            <Heading className="text-base font-semibold leading-5">
               <Link
                 to="/learn/$courseId/home"
                 params={{ courseId: course.courseId }}
@@ -128,7 +131,7 @@ export function CourseProgressCard({
               >
                 {course.title}
               </Link>
-            </h3>
+            </Heading>
             {course.courseStatus === 'archived' ? (
               <Badge variant="secondary">Archived</Badge>
             ) : null}

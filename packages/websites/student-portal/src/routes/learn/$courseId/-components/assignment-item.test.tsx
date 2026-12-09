@@ -107,13 +107,13 @@ describe('AssignmentItem', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers an empty picker and a disabled Submit with no submission', async () => {
+  it('offers an empty picker and an enabled Submit with no submission', async () => {
     render();
 
     expect(
       await screen.findByRole('button', { name: 'Choose file' }),
     ).toBeEnabled();
-    expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toBeEnabled();
   });
 
   it('shows the chosen file and enables Submit, and lets it be removed', async () => {
@@ -126,7 +126,27 @@ describe('AssignmentItem', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove essay.pdf' }));
     expect(screen.queryByText(/essay\.pdf \(2 KB\)/)).not.toBeInTheDocument();
-    expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Choose file' })).toHaveFocus();
+  });
+
+  it('says a file is needed when Submit is pressed with none, and focuses Choose file', async () => {
+    const { user, calls } = render();
+    await screen.findByRole('button', { name: 'Choose file' });
+
+    await user.click(submitButton());
+
+    const picker = screen.getByRole('button', { name: 'Choose file' });
+    const message = screen.getByText('Choose a file to submit');
+    expect(message).toBeVisible();
+    expect(picker).toHaveFocus();
+    expect(picker).toHaveAttribute('aria-describedby', message.id);
+    expect(picker).toHaveAttribute('aria-invalid', 'true');
+    expect(calls.filter((c) => c.path === 'assignment.uploadUrl')).toEqual([]);
+
+    await choose(user, pdf());
+    await screen.findByText(/essay\.pdf/);
+    expect(screen.queryByText('Choose a file to submit')).toBeNull();
   });
 
   it('replaces the chosen file when another is chosen', async () => {
@@ -149,7 +169,7 @@ describe('AssignmentItem', () => {
       await choose(user, big);
 
       expect(await screen.findByText('huge.pdf is over 100 MB')).toBeVisible();
-      expect(submitButton()).toBeDisabled();
+      expect(submitButton()).toBeEnabled();
       expect(upload).not.toHaveBeenCalled();
       expect(
         calls.filter(
@@ -171,7 +191,7 @@ describe('AssignmentItem', () => {
       expect(
         await screen.findByText("run.exe can't be attached (type)"),
       ).toBeVisible();
-      expect(submitButton()).toBeDisabled();
+      expect(submitButton()).toBeEnabled();
     });
   });
 
@@ -442,7 +462,7 @@ describe('AssignmentItem', () => {
       await screen.findByText(/^Submitted/);
       await resubmit(user);
 
-      expect(submitButton()).toBeDisabled();
+      expect(submitButton()).toBeEnabled();
       await choose(user, pdf('better.pdf', 4096));
 
       // The current file stays visible while the replacement is chosen.
@@ -656,6 +676,40 @@ describe('AssignmentItem', () => {
       }
     });
 
+    it('keeps focus on Download while the link is prepared', async () => {
+      const hrefs: string[] = [];
+      const location = window.location;
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: {
+          ...location,
+          set href(value: string) {
+            hrefs.push(value);
+          },
+        },
+      });
+      try {
+        const { user } = render({
+          done: true,
+          handlers: {
+            'assignment.mySubmission': () => stored(),
+            'assignment.submissionFileUrl': () => ({ url: 'https://x.test/a' }),
+          },
+        });
+        const button = await screen.findByRole('button', { name: 'Download' });
+        button.focus();
+        await user.keyboard('{Enter}');
+
+        await vi.waitFor(() => expect(hrefs).toHaveLength(1));
+        expect(screen.getByRole('button', { name: 'Download' })).toHaveFocus();
+      } finally {
+        Object.defineProperty(window, 'location', {
+          configurable: true,
+          value: location,
+        });
+      }
+    });
+
     it('says so when the submission is not available', async () => {
       const { user } = render({
         done: true,
@@ -822,7 +876,7 @@ describe('AssignmentItem', () => {
       expect(
         screen.queryByRole('button', { name: 'Resubmit' }),
       ).not.toBeInTheDocument();
-      expect(submitButton()).toBeDisabled();
+      expect(submitButton()).toBeEnabled();
     });
 
     it('keeps the request under Earlier feedback once the student resubmits', async () => {

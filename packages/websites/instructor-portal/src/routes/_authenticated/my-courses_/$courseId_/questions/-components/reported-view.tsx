@@ -4,11 +4,11 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   StatusMessage,
   useStatusMessage,
 } from '@discava/common-shadcn/components/status-message';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { PostText } from '@discava/common-shadcn/discussion/post-text';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -18,6 +18,7 @@ import { lessonStateLabel, useCourseLessons } from './lessons';
 import {
   DeletePostButton,
   type ModerationAction,
+  runningOn,
   useModeration,
 } from './moderation';
 import { PagedList } from './paged-list';
@@ -116,29 +117,42 @@ export function ReportedView({ courseId }: { courseId: string }) {
               {row.title ? <PostText>{row.title}</PostText> : null}
               {row.body ? <PostText>{row.body}</PostText> : null}
               <div className="flex flex-wrap gap-2">
-                <Button
+                <PendingButton
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={moderation.busy}
-                  onClick={() => moderation.hide.mutate(ref)}
+                  pending={runningOn(moderation.hide, row.postId)}
+                  pendingLabel="Hiding…"
+                  aria-disabled={moderation.busy || undefined}
+                  onClick={() => {
+                    if (!moderation.busy) {
+                      moderation.hide.mutate(ref);
+                    }
+                  }}
                 >
                   Hide
-                </Button>
+                </PendingButton>
                 <DeletePostButton
                   kind={row.kind}
-                  disabled={moderation.busy}
+                  pending={runningOn(moderation.remove, row.postId)}
+                  busy={moderation.busy}
                   onConfirm={() => moderation.remove.mutate(ref)}
                 />
-                <Button
+                <PendingButton
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={moderation.busy}
-                  onClick={() => moderation.dismissReports.mutate(ref)}
+                  pending={runningOn(moderation.dismissReports, row.postId)}
+                  pendingLabel="Dismissing…"
+                  aria-disabled={moderation.busy || undefined}
+                  onClick={() => {
+                    if (!moderation.busy) {
+                      moderation.dismissReports.mutate(ref);
+                    }
+                  }}
                 >
                   Dismiss reports
-                </Button>
+                </PendingButton>
               </div>
             </li>
           );

@@ -91,6 +91,15 @@ describe('NOTIFICATION_TYPES', () => {
   });
 });
 
+describe('settings names', () => {
+  it('are unique among the types a user can set', () => {
+    const names = Object.values(NOTIFICATION_TYPES)
+      .filter((t) => t.emailPolicy !== 'never' && !t.emailPreferenceType)
+      .map((t) => t.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
 describe('emailPreferenceType', () => {
   const followers = Object.values(NOTIFICATION_TYPES).filter(
     (type) => type.emailPreferenceType,

@@ -34,6 +34,9 @@ const {
   getSignedCloudFrontCookies,
   courseUpdate,
   courseGet,
+  courseInstructorQuery,
+  courseInstructorPatch,
+  courseSet,
 } = vi.hoisted(() => ({
   courseInstructorGet: vi.fn(),
   previewGet: vi.fn(),
@@ -55,15 +58,23 @@ const {
   getSignedCloudFrontCookies: vi.fn(),
   courseUpdate: vi.fn(),
   courseGet: vi.fn(),
+  courseInstructorQuery: vi.fn(),
+  courseInstructorPatch: vi.fn(),
+  courseSet: vi.fn(),
 }));
 
 vi.mock('@discava/core-table', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@discava/core-table')>()),
   createCoreTableService: vi.fn(async () => ({
     entities: {
-      // Any write to the course would show up here: previews must never touch it.
+      // Only an instructor's add, replace or remove may write the course;
+      // processing never does.
       course: { patch: courseUpdate, update: courseUpdate, get: courseGet },
-      courseInstructor: { get: courseInstructorGet },
+      courseInstructor: {
+        get: courseInstructorGet,
+        query: { primary: courseInstructorQuery },
+        patch: courseInstructorPatch,
+      },
       coursePreview: {
         get: previewGet,
         create: previewCreate,
@@ -143,6 +154,15 @@ const record = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+// The course's previewChangedAt and updatedAt are one instant, which admin
+// review reads as a change to the preview video.
+const expectPreviewChangeStamped = () => {
+  expect(courseUpdate).toHaveBeenCalledWith({ courseId: COURSE });
+  const [stamp] = courseSet.mock.calls[0]!;
+  expect(stamp.previewChangedAt).toEqual(expect.any(String));
+  expect(stamp.updatedAt).toBe(stamp.previewChangedAt);
+};
+
 const storedPreview = (data: unknown) =>
   previewGet.mockReturnValue({ go: vi.fn().mockResolvedValue({ data }) });
 
@@ -155,6 +175,16 @@ beforeEach(() => {
   getVideoUploadETag.mockResolvedValue('"etag-1"');
   submitTranscodeJob.mockResolvedValue('job-1');
   getSignedCloudFrontCookies.mockResolvedValue(['cookie=1']);
+  courseSet.mockReturnValue({ go: vi.fn().mockResolvedValue({}) });
+  courseUpdate.mockReturnValue({ set: courseSet });
+  courseInstructorQuery.mockReturnValue({
+    go: vi
+      .fn()
+      .mockResolvedValue({ data: [{ courseId: COURSE, instructorId: SUB }] }),
+  });
+  courseInstructorPatch.mockReturnValue({
+    set: vi.fn().mockReturnValue({ go: vi.fn().mockResolvedValue({}) }),
+  });
   previewCreate.mockReturnValue({ go: vi.fn().mockResolvedValue({}) });
   previewPatchGo.mockResolvedValue({});
   previewPatchWhere.mockReturnValue({ go: previewPatchGo });
@@ -280,7 +310,7 @@ describe('create', () => {
       status: 'processing',
       hasPlayableVersion: false,
     });
-    expect(courseUpdate).not.toHaveBeenCalled();
+    expectPreviewChangeStamped();
   });
 
   it('refuses a declared duration over 5 minutes', async () => {
@@ -385,7 +415,7 @@ describe('replace', () => {
         submissionNonce: set.submissionNonce,
       }),
     );
-    expect(courseUpdate).not.toHaveBeenCalled();
+    expectPreviewChangeStamped();
   });
 
   it('does not change the previous version when replacing a failed attempt', async () => {
@@ -414,6 +444,7 @@ describe('replace', () => {
     });
     expect(previewPatch).not.toHaveBeenCalled();
     expect(submitTranscodeJob).not.toHaveBeenCalled();
+    expect(courseUpdate).not.toHaveBeenCalled();
   });
 
   it('is a CONFLICT when the write loses its race', async () => {
@@ -528,7 +559,7 @@ describe('remove', () => {
       expect.anything(),
       COURSE,
     );
-    expect(courseUpdate).not.toHaveBeenCalled();
+    expectPreviewChangeStamped();
   });
 
   it('schedules the ready version once', async () => {
@@ -551,6 +582,7 @@ describe('remove', () => {
       message: 'The preview changed; reload and try again',
     });
     expect(scheduleTranscodeCleanup).not.toHaveBeenCalled();
+    expect(courseUpdate).not.toHaveBeenCalled();
   });
 });
 

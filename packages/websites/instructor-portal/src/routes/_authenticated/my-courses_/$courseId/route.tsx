@@ -36,6 +36,7 @@ import {
   courseStatusStyles,
   reviewStateLabels,
 } from '../../../../lib/course-status';
+import { formatDate } from '../../../../lib/date-time';
 import { AnnouncementsSection } from './-components/announcements/announcements-section';
 import {
   ArchivedSection,
@@ -214,9 +215,7 @@ function RouteComponent() {
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-sm text-muted-foreground">
               <span className="flex items-center gap-2">
                 <CalendarDays className="size-4" /> Updated{' '}
-                {new Date(course.updatedAt).toLocaleDateString(undefined, {
-                  dateStyle: 'medium',
-                })}
+                {formatDate(course.updatedAt)}
               </span>
               <Link
                 to="/my-courses/$courseId/reviews"
