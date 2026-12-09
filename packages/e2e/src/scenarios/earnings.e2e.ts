@@ -56,6 +56,22 @@ test('a new instructor finds the Earnings page with nothing earned', async ({
     await expect(page.getByText('No sales in this period')).toBeVisible();
     await screenshot(page, 'custom range picker');
   });
+
+  await test.step('an end date before the start is shown on the To field', async () => {
+    const from = page.getByLabel('From', { exact: true });
+    const to = page.getByLabel('To', { exact: true });
+    await from.fill('2026-03-10');
+    await expect(page).toHaveURL(/from=2026-03-10/);
+    await to.fill('2026-03-01');
+    await expect(to).toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      page.getByText('End date must be on or after the start date'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(
+      0,
+    );
+    await screenshot(page, 'end date before the start date');
+  });
 });
 
 // The scenarios below read what the stream feature recorded from real
