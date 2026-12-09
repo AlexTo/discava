@@ -246,7 +246,7 @@ function CourseReviews({
           Check the link you followed.{' '}
           <Link
             to="/reviews"
-            search={{ course: undefined }}
+            search={{ course: undefined, title: undefined }}
             className="underline underline-offset-4"
           >
             Choose another course
