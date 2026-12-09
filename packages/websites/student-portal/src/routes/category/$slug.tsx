@@ -12,7 +12,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../api';
 import { CatalogueResults } from '../../components/catalogue-results';
 import { PageBreadcrumbs } from '../../components/page-breadcrumbs';
@@ -20,6 +20,7 @@ import { PageContainer } from '../../components/page-container';
 import {
   type CatalogueFilters,
   catalogueFiltersToSearch,
+  hasCatalogueFilters,
   parseCatalogueFilters,
 } from '../../lib/catalogue-filters';
 import { searchText } from '../../lib/search-text';
@@ -56,6 +57,20 @@ function Unavailable({ title, message }: { title: string; message: string }) {
   );
 }
 
+const emptyMessage = (
+  categoryName: string,
+  query: string,
+  filters: CatalogueFilters,
+) => {
+  const filtered = hasCatalogueFilters(filters);
+  if (!query) {
+    return 'No courses in this category match. Try fewer filters.';
+  }
+  return `No courses in ${categoryName} match “${query}”. ${
+    filtered ? 'Try different words or fewer filters.' : 'Try different words.'
+  }`;
+};
+
 function RouteComponent() {
   const { slug } = Route.useParams();
   const search = Route.useSearch();
@@ -63,6 +78,7 @@ function RouteComponent() {
   const filters = parseFilters(search);
   const navigate = useNavigate({ from: Route.fullPath });
   const [text, setText] = useState(query);
+  const searchBox = useRef<HTMLInputElement>(null);
   // Keep the box in step with the address (back, or a link without a query).
   useEffect(() => setText(query), [query]);
 
@@ -144,6 +160,7 @@ function RouteComponent() {
           >
             <Input
               type="search"
+              ref={searchBox}
               name="query"
               autoComplete="off"
               aria-label={`Search ${category.name}`}
@@ -158,7 +175,22 @@ function RouteComponent() {
             filters={filters}
             fixedCategoryId={category.id}
             onFiltersChange={(next) => setSearch(query, next)}
-            emptyMessage="No courses in this category match. Try fewer filters."
+            emptyMessage={emptyMessage(category.name, query, filters)}
+            emptyAction={
+              query && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setText('');
+                    setSearch('', filters);
+                    searchBox.current?.focus();
+                  }}
+                >
+                  Clear search
+                </Button>
+              )
+            }
           />
         </>
       )}

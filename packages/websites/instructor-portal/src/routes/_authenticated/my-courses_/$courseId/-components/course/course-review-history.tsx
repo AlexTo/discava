@@ -7,6 +7,7 @@ import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useQuery } from '@tanstack/react-query';
 import { useInstructorApi } from '../../../../../../api';
+import { formatDateTime } from '../../../../../../lib/date-time';
 
 type EventType =
   | 'submitted'
@@ -69,10 +70,7 @@ export function CourseReviewHistory({ courseId }: { courseId: string }) {
                 {' '}
                 by {event.actorName} on{' '}
                 <time dateTime={event.occurredAt}>
-                  {new Date(event.occurredAt).toLocaleString(undefined, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
+                  {formatDateTime(event.occurredAt)}
                 </time>
               </span>
             </p>

@@ -128,6 +128,7 @@ export function CouponsScreen({ courseId }: { courseId: string }) {
         <CreateCouponDialog
           courseId={courseId}
           currency={priceCurrency}
+          priceAmount={priceAmount}
           open={creating}
           onOpenChange={setCreating}
           onCreated={(code) => {

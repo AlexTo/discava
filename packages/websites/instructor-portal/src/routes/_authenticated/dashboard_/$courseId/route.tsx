@@ -10,9 +10,10 @@ import { Card, CardContent } from '@discava/common-shadcn/components/ui/card';
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { BarChart3, Users } from 'lucide-react';
+import { useState } from 'react';
 import { useInstructorApi } from '../../../../api';
 import { ActivationCard } from './-components/activation-card';
 import { DailyChart } from './-components/daily-chart';
@@ -47,7 +48,17 @@ function RouteComponent() {
   const { days } = Route.useSearch();
   const trpc = useInstructorApi();
   const analyticsQuery = useQuery(
-    trpc.analytics.course.queryOptions({ courseId, days }),
+    // The other range's figures stay on screen, marked busy, until the new
+    // ones arrive, so the page keeps its height and its open panels.
+    {
+      ...trpc.analytics.course.queryOptions({ courseId, days }),
+      placeholderData: keepPreviousData,
+    },
+  );
+  // Which quizzes' analyses are open lives here, not in each panel, so it
+  // survives the panels unmounting (a range with no enrolments hides them).
+  const [openQuizzes, setOpenQuizzes] = useState<ReadonlySet<string>>(
+    new Set(),
   );
   // The title isn't in the analytics; the dashboard's summaries carry it.
   const summariesQuery = useQuery(
@@ -65,7 +76,10 @@ function RouteComponent() {
   const analytics = analyticsQuery.data;
 
   return (
-    <div className="w-full space-y-6 pb-8">
+    <div
+      className="w-full space-y-6 pb-8"
+      aria-busy={analyticsQuery.isPlaceholderData || undefined}
+    >
       <section className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary">
@@ -189,6 +203,15 @@ function RouteComponent() {
                   key={quiz.contentItemId}
                   courseId={courseId}
                   quiz={quiz}
+                  open={openQuizzes.has(quiz.contentItemId)}
+                  onOpenChange={(open) =>
+                    setOpenQuizzes((was) => {
+                      const next = new Set(was);
+                      if (open) next.add(quiz.contentItemId);
+                      else next.delete(quiz.contentItemId);
+                      return next;
+                    })
+                  }
                 />
               ))}
             </section>

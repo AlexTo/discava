@@ -83,6 +83,33 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     await dialog.getByRole('button', { name: 'Cancel' }).click();
   });
 
+  await test.step('a short code and a too-large amount are refused on their fields', async () => {
+    await instructor.getByRole('button', { name: 'Create code' }).click();
+    const dialog = instructor.getByRole('dialog');
+    await dialog.getByLabel('Code (optional)').fill('UX');
+    await dialog.getByLabel('Percent', { exact: true }).fill('10');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(dialog.getByLabel('Code (optional)')).toBeFocused();
+    await expect(dialog.getByLabel('Code (optional)')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await expect(
+      dialog.getByText('Use 4 to 24 letters, digits or dashes'),
+    ).toBeVisible();
+    await screenshot(instructor, 'coupons-short-code-refused');
+    await dialog.getByLabel('Code (optional)').fill(code + 'X');
+    await dialog.getByLabel('Type').selectOption('fixed');
+    await dialog.getByLabel('Amount (', { exact: false }).fill('99999');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(dialog.getByLabel('Amount (', { exact: false })).toBeFocused();
+    await expect(
+      dialog.getByText(/Enter an amount no higher than the course price/),
+    ).toBeVisible();
+    await screenshot(instructor, 'coupons-amount-above-price-refused');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+  });
+
   await test.step('the same code is refused on the Code field', async () => {
     await instructor.getByRole('button', { name: 'Create code' }).click();
     const dialog = instructor.getByRole('dialog');

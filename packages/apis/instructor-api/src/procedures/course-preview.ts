@@ -33,6 +33,7 @@ import { reportedCaptionTranslations } from '../helpers/caption-translations.js'
 import {} from '../helpers/course-access.js';
 import {
   asPreviewSummary,
+  markPreviewChanged,
   previewPlayableManifest,
 } from '../helpers/course-preview.js';
 import {
@@ -215,6 +216,8 @@ export const create = courseInstructorProcedure(CreateCoursePreviewInputSchema)
       throw error;
     }
 
+    await markPreviewChanged(coreTable, courseId);
+
     await startTranscode(
       ctx,
       { courseId, rawKey, etag, submissionNonce },
@@ -310,6 +313,8 @@ export const replace = courseInstructorProcedure(
       throw error;
     }
 
+    await markPreviewChanged(coreTable, courseId);
+
     // The attempt this one superseded: its job and output are orphaned.
     if (existing.status === 'processing') {
       if (existing.mediaConvertJobId && !resumesCrashedAttempt) {
@@ -375,6 +380,7 @@ export const remove = courseInstructorProcedure(RemoveCoursePreviewInputSchema)
     }
 
     if (old) {
+      await markPreviewChanged(coreTable, courseId);
       // Every version folder: viewers may hold cookies for a played one, so
       // those wait out the signed cookies; an attempt in flight is cancelled
       // and its folder follows after the usual short delay.

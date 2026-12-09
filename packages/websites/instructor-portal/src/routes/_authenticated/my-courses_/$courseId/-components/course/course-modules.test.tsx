@@ -234,6 +234,44 @@ describe('CourseModules', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
+  it.each(['lesson', 'assignment'] as const)(
+    'moves focus into the new %s when the first one appears in an empty module',
+    async (kind) => {
+      let create: () => void = () => {};
+      function Harness() {
+        const [created, setCreated] = useState(false);
+        create = () => setCreated(true);
+        return (
+          <CourseModules
+            courseId={COURSE_ID}
+            archive={false}
+            readOnly={false}
+            draft={false}
+            modules={[
+              module(
+                'm1',
+                'Empty module',
+                created ? [{ ...lesson('new', 'First one'), kind }] : [],
+              ),
+            ]}
+          />
+        );
+      }
+      renderWithInstructorApi(<Harness />, { handlers: {} });
+
+      // The dialog's trigger unmounts with the empty state, leaving the body.
+      screen.getByRole('button', { name: 'New lesson' }).focus();
+      (document.activeElement as HTMLElement).blur();
+      act(() => create());
+
+      const row = (await screen.findByText('First one')).closest('article');
+      await waitFor(() =>
+        expect(row?.contains(document.activeElement)).toBe(true),
+      );
+      expect(document.activeElement).not.toBe(document.body);
+    },
+  );
+
   it('has no module handle when there is only one module', () => {
     renderModules({ modules: [modules[0]] });
 

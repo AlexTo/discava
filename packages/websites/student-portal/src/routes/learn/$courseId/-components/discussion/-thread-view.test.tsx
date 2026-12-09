@@ -297,6 +297,34 @@ describe('ThreadView', () => {
     );
   });
 
+  it('returns focus to Delete when the delete is cancelled', async () => {
+    const { user } = render({ replies: [post({ mine: true })] });
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Delete' }),
+      ),
+    );
+  });
+
+  it('keeps focus on Delete when the delete fails', async () => {
+    const { user } = render(
+      { replies: [post({ mine: true })] },
+      {
+        'discussion.removeOwn': () => {
+          throw new ApiError('INTERNAL_SERVER_ERROR', 'Boom');
+        },
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete reply' }));
+    expect(await screen.findByText("That didn't work")).toBeInTheDocument();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Delete' }),
+    );
+  });
+
   it('names the question when deleting one’s own question', async () => {
     const { user } = render({ question: question({ mine: true }) });
     await user.click(await screen.findByRole('button', { name: 'Delete' }));

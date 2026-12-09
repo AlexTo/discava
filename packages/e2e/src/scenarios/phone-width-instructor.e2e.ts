@@ -343,10 +343,36 @@ test('the course editor fits a phone', async ({ page }) => {
     );
     await screenshot(page, 'quiz builder radios and checkboxes');
     await dialog.getByRole('button', { name: 'Collapse Question 1' }).click();
+    const summary = dialog
+      .locator('#quiz-section-q2')
+      .getByText('Question 2?', { exact: true });
+    await expect(summary).toBeVisible();
+    expect((await summary.boundingBox())?.width).toBeGreaterThanOrEqual(100);
+    await screenshot(
+      page,
+      'quiz builder collapsed question text at phone width',
+    );
     await expectDialogFits(dialog);
     await expectOnScreen(dialog.getByRole('button', { name: 'Save quiz' }));
     await screenshot(page, 'quiz builder at phone width');
     await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('a new quiz fits with a long word in its description', async () => {
+    await page
+      .getByRole('button', { name: 'Quiz', exact: true })
+      .last()
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'New quiz' });
+    await dialog
+      .getByLabel('Description (optional)')
+      .fill(`Read this first: ${longWord}`);
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Close' }));
+    await screenshot(page, 'new quiz with a long word in the description');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Discard changes' }).click();
     await expect(dialog).toBeHidden();
   });
 
@@ -365,6 +391,27 @@ test('the course editor fits a phone', async ({ page }) => {
     await expect(dialog).toBeVisible();
     await expectDialogFits(dialog);
     await expectOnScreen(dialog.getByRole('button', { name: 'Save' }));
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
+  await test.step('Remove lesson fits with a long word in the title', async () => {
+    await content
+      .getByRole('button', { name: `Remove lesson ${longWord}` })
+      .click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expectDialogFits(dialog);
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeVisible();
+    await expectOnScreen(cancel);
+    // The course is published, so the action reads "Archive lesson".
+    const action = dialog.getByRole('button', { name: 'Archive lesson' });
+    await expect(action).toBeVisible();
+    await expectOnScreen(action);
+    await screenshot(page, 'remove lesson with a long word in the title');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 });
 

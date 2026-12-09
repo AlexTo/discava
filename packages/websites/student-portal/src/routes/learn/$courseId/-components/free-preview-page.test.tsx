@@ -228,6 +228,39 @@ describe('FreePreviewPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('words the box for a student who has just enrolled', async () => {
+    const { user } = renderPage(
+      {
+        'course.publicView': () => outline(true),
+        'freePreview.lesson': () => previewLesson(items),
+        'course.myEnrolment': () => null,
+        'course.enrol': () => ({
+          courseId: 'c1',
+          userId: 's1',
+          status: 'active',
+          progressPercent: 0,
+          createdAt: '2026-10-02T00:00:00.000Z',
+          updatedAt: '2026-10-02T00:00:00.000Z',
+        }),
+      },
+      { signedIn: true },
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Enrol now' }));
+    // The open dialog hides the page behind it from the accessibility tree.
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('heading', { name: "You're enrolled" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Your progress is now saved.')).toBeInTheDocument();
+    expect(screen.queryByText('Like what you see?')).toBeNull();
+    expect(
+      screen.queryByText('Your progress is saved once you enrol.'),
+    ).toBeNull();
+  });
+
   it("lists the course's other free previews in order, and not this one", async () => {
     renderPage({
       'course.publicView': () =>

@@ -35,11 +35,14 @@ const render = (
   draft = false,
 ) =>
   renderWithInstructorApi(
-    <AnnouncementsSection
-      courseId="course-1"
-      archived={archived}
-      draft={draft}
-    />,
+    <>
+      <h1>Course</h1>
+      <AnnouncementsSection
+        courseId="course-1"
+        archived={archived}
+        draft={draft}
+      />
+    </>,
     { handlers: { 'announcement.list': list } },
   );
 
@@ -91,6 +94,11 @@ describe('AnnouncementsSection', () => {
     expect(
       screen.queryByRole('button', { name: 'Load more' }),
     ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Edit Title 2' }),
+      ).toHaveFocus(),
+    );
   });
 
   it('swaps an item for the edit form', async () => {
@@ -130,15 +138,17 @@ describe('AnnouncementsSection', () => {
       return { items: [] };
     });
     expect(
-      await screen.findByText(
-        'Something went wrong on our side. Try again in a moment.',
-      ),
+      await screen.findByText("Couldn't load the announcements"),
     ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Something went wrong on our side. Try again in a moment.',
+    );
     fail = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() =>
       expect(screen.getByText('No announcements yet.')).toBeInTheDocument(),
     );
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
   });
 
   it('lets a long announcement title wrap', async () => {
