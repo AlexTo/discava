@@ -30,7 +30,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoreApi } from '../../../../../api';
 import { useFocusNewItems } from '../../../../../hooks/use-focus-new-items';
 import type { LessonRef } from './question-form';
@@ -58,6 +58,8 @@ function PostControls({
   canAccept,
   accepted,
   onError,
+  onRemoving,
+  onRemoved,
 }: {
   lesson: LessonRef;
   post: Post;
@@ -65,6 +67,10 @@ function PostControls({
   canAccept: boolean;
   accepted: boolean;
   onError: (error: unknown) => void;
+  // Called as the delete is confirmed, and once it has gone through. The post's
+  // controls are gone by then, so the thread view moves focus.
+  onRemoving: (postId: string) => void;
+  onRemoved: (postId: string) => void;
 }) {
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
@@ -86,7 +92,13 @@ function PostControls({
   const vote = useMutation(trpc.discussion.vote.mutationOptions(settings));
   const accept = useMutation(trpc.discussion.accept.mutationOptions(settings));
   const removeOwn = useMutation(
-    trpc.discussion.removeOwn.mutationOptions(settings),
+    trpc.discussion.removeOwn.mutationOptions({
+      ...settings,
+      onSuccess: async () => {
+        await settings.onSuccess();
+        onRemoved(post.postId);
+      },
+    }),
   );
   const report = useMutation(
     trpc.discussion.report.mutationOptions({
@@ -175,7 +187,12 @@ function PostControls({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => removeOwn.mutate(ref)}>
+                <AlertDialogAction
+                  onClick={() => {
+                    onRemoving(post.postId);
+                    removeOwn.mutate(ref);
+                  }}
+                >
                   Delete {noun}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -284,6 +301,16 @@ export function ThreadView({
 }) {
   const trpc = useCoreApi();
   const [actionError, setActionError] = useState<unknown>();
+  const titleRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const listEl = useRef<HTMLUListElement | null>(null);
+  const focusedOnOpen = useRef(false);
+  // The post being deleted, the reply after it, and a counter that wakes the
+  // effect below once the delete has gone through.
+  const removal = useRef<{ postId: string; nextId?: string } | undefined>(
+    undefined,
+  );
+  const [removedCount, setRemovedCount] = useState(0);
   const threadQuery = useInfiniteQuery(
     trpc.discussion.thread.infiniteQueryOptions(
       { ...lesson, threadId },
@@ -296,8 +323,52 @@ export function ThreadView({
     threadQuery.isFetchingNextPage,
   );
 
+  // Opening the thread moves focus to its question, or to Back when the
+  // question didn't load.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the load settles
+  useEffect(() => {
+    if (threadQuery.isPending || focusedOnOpen.current) return;
+    focusedOnOpen.current = true;
+    (titleRef.current ?? backRef.current)?.focus();
+  }, [threadQuery.isPending]);
+
+  // After a delete goes through: focus the reply that followed it, else the
+  // reply field, else the question; a deleted question leaves Back.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on a removal and on new data
+  useEffect(() => {
+    const removed = removal.current;
+    const data = threadQuery.data;
+    if (!removed || removedCount === 0 || !data) return;
+    const { question, accepted } = data.pages[0];
+    const all = [question, accepted, ...data.pages.flatMap((p) => p.replies)];
+    if (all.find((p) => p?.postId === removed.postId)?.state === 'shown') {
+      return;
+    }
+    removal.current = undefined;
+    if (removed.postId === question.postId) {
+      backRef.current?.focus();
+      return;
+    }
+    const next = removed.nextId
+      ? listEl.current?.querySelector<HTMLElement>(
+          `[data-post-id="${removed.nextId}"]`,
+        )
+      : null;
+    const target =
+      next?.querySelector<HTMLElement>('button') ??
+      document.getElementById('reply-body') ??
+      titleRef.current;
+    target?.focus();
+  }, [removedCount, threadQuery.data]);
+
   const back = (
-    <Button type="button" variant="outline" size="sm" onClick={onBack}>
+    <Button
+      ref={backRef}
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={onBack}
+    >
       Back to questions
     </Button>
   );
@@ -334,6 +405,13 @@ export function ThreadView({
   const open = question.state === 'shown';
   const iAsked = !!question.mine;
 
+  const onRemoving = (postId: string) => {
+    const li = listEl.current?.querySelector(`[data-post-id="${postId}"]`);
+    const nextId = li?.nextElementSibling?.getAttribute('data-post-id');
+    removal.current = { postId, nextId: nextId ?? undefined };
+  };
+  const onRemoved = () => setRemovedCount((n) => n + 1);
+
   const post = (reply: Post, isAccepted: boolean) => (
     <PostCard post={reply} action="replied">
       {reply.state === 'shown' ? (
@@ -344,6 +422,8 @@ export function ThreadView({
           canAccept={iAsked && !readOnly}
           accepted={isAccepted}
           onError={setActionError}
+          onRemoving={onRemoving}
+          onRemoved={onRemoved}
         />
       ) : null}
     </PostCard>
@@ -352,18 +432,22 @@ export function ThreadView({
   return (
     <div className="space-y-4">
       {back}
-      <PostCard post={question} showTitle action="asked">
-        {open ? (
-          <PostControls
-            lesson={lesson}
-            post={question}
-            readOnly={readOnly}
-            canAccept={false}
-            accepted={false}
-            onError={setActionError}
-          />
-        ) : null}
-      </PostCard>
+      <div ref={titleRef} tabIndex={-1} className="outline-none">
+        <PostCard post={question} showTitle action="asked">
+          {open ? (
+            <PostControls
+              lesson={lesson}
+              post={question}
+              readOnly={readOnly}
+              canAccept={false}
+              accepted={false}
+              onError={setActionError}
+              onRemoving={onRemoving}
+              onRemoved={onRemoved}
+            />
+          ) : null}
+        </PostCard>
+      </div>
       {actionError ? (
         <ErrorAlert type="error" header="That didn't work">
           {apiErrorMessage(actionError)}
@@ -379,9 +463,17 @@ export function ThreadView({
               {post(accepted, true)}
             </div>
           ) : null}
-          <ul ref={list} className="space-y-4 border-t pt-4">
+          <ul
+            ref={(node) => {
+              list.current = node;
+              listEl.current = node;
+            }}
+            className="space-y-4 border-t pt-4"
+          >
             {replies.map((reply) => (
-              <li key={reply.postId}>{post(reply, false)}</li>
+              <li key={reply.postId} data-post-id={reply.postId}>
+                {post(reply, false)}
+              </li>
             ))}
           </ul>
           {threadQuery.hasNextPage ? (

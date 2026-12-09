@@ -303,4 +303,108 @@ describe('ReviewForm', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.getByText('Good course.')).toBeInTheDocument();
   });
+
+  describe('keyboard focus', () => {
+    it('moves to the summary after posting, and to the form after editing', async () => {
+      const { user } = render({ 'review.post': () => own() });
+
+      await user.click(await screen.findByRole('radio', { name: '4 stars' }));
+      await user.click(screen.getByRole('button', { name: 'Post review' }));
+
+      await screen.findByText('Your review', { exact: true });
+      await waitFor(() =>
+        expect(screen.getByText('Your review', { exact: true })).toHaveFocus(),
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+      await waitFor(() =>
+        expect(screen.getByRole('radio', { name: '1 star' })).toHaveFocus(),
+      );
+    });
+
+    it('returns to Edit on Cancel and to the summary after Save changes', async () => {
+      const { user } = render({
+        'review.mine': () => own(),
+        'review.edit': () => own({ rating: 5, version: 4 }),
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Edit' }));
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus(),
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+      await user.click(screen.getByRole('radio', { name: '5 stars' }));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() =>
+        expect(screen.getByText('Your review', { exact: true })).toHaveFocus(),
+      );
+    });
+
+    it('announces the saved state', async () => {
+      const { user } = render({ 'review.post': () => own() });
+
+      await user.click(await screen.findByRole('radio', { name: '4 stars' }));
+      await user.click(screen.getByRole('button', { name: 'Post review' }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent('Review posted'),
+      );
+    });
+
+    it('returns focus to Delete review when a later delete dialog is cancelled', async () => {
+      const { user } = render({
+        'review.mine': () => own(),
+        'review.delete': () => ({ deleted: true }),
+        'review.post': () => own(),
+      });
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Delete review' }),
+      );
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Delete review',
+        }),
+      );
+      await user.click(await screen.findByRole('radio', { name: '4 stars' }));
+      await user.click(screen.getByRole('button', { name: 'Post review' }));
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Delete review' }),
+      );
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Cancel',
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Delete review' }),
+        ).toHaveFocus(),
+      );
+    });
+
+    it('moves to the new form after deleting', async () => {
+      const { user } = render({
+        'review.mine': () => own(),
+        'review.delete': () => ({ deleted: true }),
+      });
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Delete review' }),
+      );
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Delete review',
+        }),
+      );
+
+      await screen.findByRole('button', { name: 'Post review' });
+      await waitFor(() =>
+        expect(screen.getByRole('radio', { name: '1 star' })).toHaveFocus(),
+      );
+    });
+  });
 });
