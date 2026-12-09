@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { RichTextView } from '@discava/common-shadcn/components/rich-text-view';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
@@ -32,6 +34,9 @@ export function AnnouncementsSection({
   const [editingId, setEditingId] = useState<string>();
   // The item whose Edit button takes focus once its edit form has closed.
   const [focusEditId, setFocusEditId] = useState<string>();
+  // Where the page after the one just fetched begins, while "Load more" is
+  // pending: the first new item takes focus if that was the last page.
+  const [loadingFrom, setLoadingFrom] = useState<number>();
   const editButtons = useRef(new Map<string, HTMLButtonElement>());
   const query = useInfiniteQuery(
     trpc.announcement.list.infiniteQueryOptions(
@@ -47,6 +52,19 @@ export function AnnouncementsSection({
       setFocusEditId(undefined);
     }
   }, [focusEditId, editingId]);
+
+  useEffect(() => {
+    if (loadingFrom === undefined || query.isFetchingNextPage) return;
+    if (!query.hasNextPage) {
+      const first = items[loadingFrom];
+      if (first) {
+        editButtons.current.get(first.announcementId)?.focus();
+      } else {
+        document.getElementById('announcements')?.focus();
+      }
+    }
+    setLoadingFrom(undefined);
+  }, [loadingFrom, query.isFetchingNextPage, query.hasNextPage, items]);
 
   const focusAfterDelete = (announcementId: string) => {
     const index = items.findIndex(
@@ -77,19 +95,13 @@ export function AnnouncementsSection({
       {query.isPending ? (
         <p className="text-sm text-muted-foreground">Loading announcements…</p>
       ) : query.isError ? (
-        <div role="alert" className="space-y-3 text-sm">
-          <p className="text-destructive">
-            {apiErrorMessage(query.error, "Couldn't load the announcements.")}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => query.refetch()}
-            disabled={query.isFetching}
-          >
-            Try again
-          </Button>
-        </div>
+        <ErrorAlert
+          type="error"
+          header="Couldn't load the announcements"
+          onRetry={() => query.refetch()}
+        >
+          {apiErrorMessage(query.error, "Couldn't load the announcements.")}
+        </ErrorAlert>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">No announcements yet.</p>
       ) : (
@@ -181,13 +193,17 @@ export function AnnouncementsSection({
             ))}
           </ul>
           {query.hasNextPage ? (
-            <Button
+            <PendingButton
               variant="outline"
-              onClick={() => query.fetchNextPage()}
-              disabled={query.isFetchingNextPage}
+              pending={query.isFetchingNextPage}
+              pendingLabel="Loading…"
+              onClick={() => {
+                setLoadingFrom(items.length);
+                query.fetchNextPage();
+              }}
             >
               Load more
-            </Button>
+            </PendingButton>
           ) : null}
         </>
       )}
