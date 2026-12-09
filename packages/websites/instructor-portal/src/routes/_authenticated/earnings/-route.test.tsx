@@ -20,6 +20,7 @@ type Search = { month?: string; from?: string; to?: string };
 let search: Search = {};
 const listeners = new Set<() => void>();
 const navigations: Search[] = [];
+const replaces: (boolean | undefined)[] = [];
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -52,13 +53,16 @@ const correctedTo = (raw: Record<string, unknown>) => {
 beforeEach(() => {
   search = {};
   navigations.length = 0;
+  replaces.length = 0;
   vi.spyOn(Route, 'useSearch').mockImplementation(() =>
     useSyncExternalStore(subscribe, () => search),
   );
   vi.spyOn(Route, 'useNavigate').mockReturnValue(((opts: {
     search: Search;
+    replace?: boolean;
   }) => {
     navigations.push(opts.search);
+    replaces.push(opts.replace);
     search = validate(opts.search);
     for (const listener of listeners) listener();
   }) as never);
@@ -252,9 +256,10 @@ describe('earnings period in the address', () => {
     await user.click(screen.getByRole('button', { name: 'Custom range' }));
     const to = screen.getByLabelText('To');
     await user.clear(to);
-    await user.type(to, '2099-11-20');
-    expect(navigations.at(-1)).toMatchObject({ to: '2099-11-20' });
-    expect(search.to).toBe('2099-11-20');
+    const day = (screen.getByLabelText('From') as HTMLInputElement).value;
+    await user.type(to, day);
+    expect(navigations.at(-1)).toMatchObject({ from: day, to: day });
+    expect(search.to).toBe(day);
 
     await user.click(screen.getByRole('button', { name: 'Choose a month' }));
     expect(navigations.at(-1)).toEqual({ month: undefined });
@@ -486,25 +491,57 @@ describe('earnings report', () => {
     expect(await screen.findByText('order-1')).toBeInTheDocument();
   });
 
-  it("shows the API's message for an invalid range", async () => {
-    const message =
-      'Choose a period of at most 366 days that ends after it starts';
-    const { user } = open({
-      'earnings.report': (input) => {
-        if ((input as { to: string }).to === '2020-01-01') {
-          throw new ApiError('BAD_REQUEST', message);
-        }
-        return report;
-      },
-    });
+  it('shows a reversed range on the To field, without asking the API', async () => {
+    const { calls } = open();
 
     await screen.findByRole('table', { name: 'Earnings in USD' });
-    await user.click(screen.getByRole('button', { name: 'Custom range' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Custom range' }));
+    const requests = () =>
+      calls.filter(({ path }) => path === 'earnings.report').length;
+    const before = requests();
     const to = screen.getByLabelText('To');
-    await user.clear(to);
-    await user.type(to, '2020-01-01');
+    navigations.length = 0;
+    fireEvent.change(to, { target: { value: '2020-01-01' } });
 
-    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(
+      await screen.findByText('End date must be on or after the start date'),
+    ).toBeInTheDocument();
+    expect(to).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(requests()).toBe(before);
+    expect(navigations).toEqual([]);
+  });
+
+  it('adds one history entry for a date typed a digit at a time', async () => {
+    search = { from: '2026-12-01', to: '2026-12-31' };
+    const { calls } = open();
+
+    await screen.findByRole('table', { name: 'Earnings in USD' });
+    navigations.length = 0;
+    replaces.length = 0;
+    const requested = () =>
+      calls
+        .filter(({ path }) => path === 'earnings.report')
+        .map(({ input }) => (input as { from: string }).from);
+    const from = screen.getByLabelText('From');
+    for (const typed of [
+      '0002-12-01',
+      '0020-12-01',
+      '0202-12-01',
+      '2026-12-02',
+      '2026-12-03',
+    ]) {
+      fireEvent.change(from, { target: { value: typed } });
+    }
+
+    // Once the year is whole the range is the user's choice: one entry, and
+    // a later change to the same field replaces it.
+    expect(navigations.map((n) => n.from)).toEqual([
+      '2026-12-02',
+      '2026-12-03',
+    ]);
+    expect(replaces).toEqual([false, true]);
+    expect(requested().filter((day) => day.startsWith('0'))).toEqual([]);
   });
 
   it('keeps the other sections when one fails', async () => {
