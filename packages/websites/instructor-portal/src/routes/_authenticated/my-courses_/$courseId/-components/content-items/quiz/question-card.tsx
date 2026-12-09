@@ -352,7 +352,11 @@ export function QuestionCard({
             )}
           </div>
 
-          <fieldset ref={fieldsetRef} className="space-y-2" disabled={readOnly}>
+          <fieldset
+            ref={fieldsetRef}
+            className="min-w-0 space-y-2"
+            disabled={readOnly}
+          >
             <legend className="text-sm font-medium">Answers</legend>
             <ToggleGroup
               type="single"
