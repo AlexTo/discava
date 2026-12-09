@@ -143,7 +143,7 @@ test('the home page queues work waiting for grading across courses', async ({
 
   await test.step('both are listed oldest first with the total', async () => {
     await expect(queue.getByRole('link')).toHaveText([/Tess/, /Sam/]);
-    await expect(queue.getByText('2', { exact: true })).toBeVisible();
+    await expect(queue.getByText('2 waiting', { exact: true })).toBeVisible();
     for (const sample of SAMPLE_STRINGS) {
       await expect(page.getByText(sample)).toHaveCount(0);
     }

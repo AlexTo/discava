@@ -18,9 +18,10 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { relativeTime } from '@discava/common-web-utils/discussion';
 import { usePublicMediaUrl } from '@discava/common-web-utils/public-media-url';
 import { getUserIdentity } from '@discava/common-web-utils/user-profile';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { BookOpen, CirclePlus } from 'lucide-react';
+import { useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useInstructorApi } from '../../api';
 import { CreateCourseDialog } from '../../components/create-course-dialog';
@@ -33,6 +34,8 @@ export const Route = createFileRoute('/_authenticated/')({
 
 const HOME_COURSE_LIMIT = 6;
 const HOME_QUEUE_LIMIT = 10;
+// The most gradingQueue.list returns in one call.
+const MAX_QUEUE_LIMIT = 50;
 
 function RouteComponent() {
   usePageTitle('Home');
@@ -49,9 +52,11 @@ function RouteComponent() {
   const coursesQuery = useInstructorCourses();
 
   const instructorApi = useInstructorApi();
-  const queueQuery = useQuery(
-    instructorApi.gradingQueue.list.queryOptions({ limit: HOME_QUEUE_LIMIT }),
-  );
+  const [queueLimit, setQueueLimit] = useState(HOME_QUEUE_LIMIT);
+  const queueQuery = useQuery({
+    ...instructorApi.gradingQueue.list.queryOptions({ limit: queueLimit }),
+    placeholderData: keepPreviousData,
+  });
 
   const activeCourses = coursesQuery.items.filter(
     (course) => course.status !== 'archived',
@@ -98,7 +103,7 @@ function RouteComponent() {
             Waiting for grading
           </h2>
           {queueQuery.data && queueQuery.data.total > 0 && (
-            <Badge variant="secondary">{queueQuery.data.total}</Badge>
+            <Badge variant="secondary">{queueQuery.data.total} waiting</Badge>
           )}
         </div>
         {queueQuery.isPending ? (
@@ -143,12 +148,33 @@ function RouteComponent() {
                       </span>
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      Waited {relativeTime(entry.submittedAt)}
+                      Submitted {relativeTime(entry.submittedAt)}
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
+            {queueQuery.data.items.length < queueQuery.data.total && (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-5 py-3 text-sm text-muted-foreground">
+                <p>
+                  Showing the {queueQuery.data.items.length} longest-waiting of{' '}
+                  {queueQuery.data.total}
+                </p>
+                {queueLimit < MAX_QUEUE_LIMIT && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    disabled={queueQuery.isPlaceholderData}
+                    onClick={() => setQueueLimit(MAX_QUEUE_LIMIT)}
+                  >
+                    {queueQuery.data.total <= MAX_QUEUE_LIMIT
+                      ? `Show all ${queueQuery.data.total}`
+                      : `Show ${MAX_QUEUE_LIMIT}`}
+                  </Button>
+                )}
+              </div>
+            )}
           </Card>
         )}
       </section>
