@@ -60,7 +60,10 @@ test('an instructor reloads and shares the views of My Courses, Questions and Ea
     await expect(
       page.getByRole('region', { name: 'All courses' }).getByRole('status'),
     ).toHaveText('1 course shown');
-    await screenshot(page, 'my courses filtered from the address with its count');
+    await screenshot(
+      page,
+      'my courses filtered from the address with its count',
+    );
 
     await page.goBack();
     await expect(
