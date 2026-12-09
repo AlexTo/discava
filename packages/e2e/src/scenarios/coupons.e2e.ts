@@ -19,7 +19,8 @@ test('an instructor manages discount codes on the Coupons screen', async ({
 }) => {
   const title = uniqueName('E2E coupon course');
   await connectLocalPayments();
-  const instructor = await browser.newPage();
+  const context = await browser.newContext();
+  const instructor = await context.newPage();
   const code = `E2E${Date.now().toString(36).toUpperCase()}`.slice(0, 12);
 
   await test.step('a free course asks for a price first', async () => {
@@ -186,7 +187,7 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     await dialog.getByLabel('Type').selectOption('fixed');
     await dialog.getByLabel('Amount (', { exact: false }).fill('15');
     // The price is lowered in another tab after this screen loaded.
-    const otherTab = await instructor.context().newPage();
+    const otherTab = await context.newPage();
     await otherTab.goto(instructor.url().replace(/\/coupons.*$/, ''));
     await otherTab.getByLabel('Price', { exact: true }).fill('10');
     await otherTab.getByRole('button', { name: 'Save price' }).click();
@@ -194,8 +195,13 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     await otherTab.close();
     await dialog.getByRole('button', { name: 'Create' }).click();
     await expect(
-      dialog.getByText(/Enter an amount no higher than the course price, .*10\.00/),
+      dialog.getByText(
+        /Enter an amount no higher than the course price, .*10\.00/,
+      ),
     ).toBeVisible();
-    await screenshot(instructor, 'coupons-amount-refused-at-current-price');
+    await screenshot(
+      instructor,
+      'coupons-amount-refused-at-current-price',
+    );
   });
 });
