@@ -236,8 +236,13 @@ export function CourseReviewScreen() {
   usePageTitle(course?.title ?? 'Course', 'Courses');
   useBreadcrumbLabel(course?.title);
 
+  // Go through the student portal's sign-in route: its session is separate
+  // from this one, and a signed-out visitor sees an unpublished course as
+  // "not found". Cognito's cookie signs the admin in silently and returns them.
   const learnerLink = portals?.StudentPortal
-    ? `${portals.StudentPortal}/learn/${courseId}`
+    ? `${portals.StudentPortal}/signin?redirect=${encodeURIComponent(
+        `/learn/${courseId}`,
+      )}`
     : undefined;
 
   return (

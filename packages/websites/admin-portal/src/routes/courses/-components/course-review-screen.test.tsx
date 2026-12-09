@@ -94,7 +94,7 @@ describe('the course review screen', () => {
     const link = screen.getByRole('link', { name: /Open as a learner/ });
     expect(link).toHaveAttribute(
       'href',
-      `https://learn.example.com/learn/${ID}`,
+      `https://learn.example.com/signin?redirect=%2Flearn%2F${ID}`,
     );
     expect(link).toHaveAttribute('target', '_blank');
   });
