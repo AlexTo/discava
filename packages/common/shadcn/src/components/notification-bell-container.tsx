@@ -73,6 +73,22 @@ export const NotificationBell = ({ portal }: { portal: Portal }) => {
   };
   const setCount = (unreadCount: number) =>
     queryClient.setQueryData(countOptions.queryKey, { unreadCount });
+  // A modified click or middle-click leaves the list open, so the item must
+  // stop reading as unread there too.
+  const showRead = (position: string) =>
+    queryClient.setQueriesData<{ pages: { items: NotificationBellItem[] }[] }>(
+      { queryKey: trpc.notification.list.pathKey() },
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            items: page.items.map((item) =>
+              item.position === position ? { ...item, read: true } : item,
+            ),
+          })),
+        },
+    );
 
   const markRead = useMutation(
     trpc.notification.markRead.mutationOptions({
@@ -102,6 +118,7 @@ export const NotificationBell = ({ portal }: { portal: Portal }) => {
     if (!item.read) {
       // Optimistic: the count drops now and is corrected by the response.
       setCount(Math.max(0, (countQuery.data?.unreadCount ?? 0) - 1));
+      showRead(item.position);
       markRead.mutate({ position: item.position });
     }
     // The browser opens a modified click, a middle-click and another portal's
