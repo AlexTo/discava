@@ -296,6 +296,36 @@ describe('Coupons screen', () => {
       ).toBeInTheDocument();
     });
 
+    it('quotes the current price when the server refuses an amount above it', async () => {
+      // The price was lowered elsewhere after the screen loaded.
+      let price = 5000;
+      const rendered = render({
+        ...empty,
+        'course.view': () => course(price),
+        'coupon.create': () => {
+          price = 1000;
+          throw new ApiError(
+            'BAD_REQUEST',
+            "value must not be above the course's price",
+          );
+        },
+      });
+      const dialog = await open(rendered);
+      const { user } = rendered;
+
+      await user.selectOptions(within(dialog).getByLabelText('Type'), 'fixed');
+      await user.type(within(dialog).getByLabelText('Amount (USD)'), '40');
+      await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+      const field = within(dialog).getByLabelText('Amount (USD)');
+      await waitFor(() =>
+        expect(field).toHaveAccessibleDescription(
+          'Enter an amount no higher than the course price, $10.00',
+        ),
+      );
+      expect(field).toBeInvalid();
+    });
+
     it('refuses a bad percent without calling the API', async () => {
       const rendered = render(empty);
       const dialog = await open(rendered);
