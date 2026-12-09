@@ -299,6 +299,29 @@ describe('the Reviews screen', () => {
     ).toBeInTheDocument();
   });
 
+  it.each(['NOT_FOUND', 'BAD_REQUEST'] as const)(
+    'says the course is unknown on %s, with no retry and a way back to the picker',
+    async (code) => {
+      await render(
+        {
+          'review.list': () => {
+            throw new ApiError(code, 'nope');
+          },
+        },
+        '/reviews?course=missing',
+      );
+
+      const header = await screen.findByText('No course has this ID');
+      expect(header.closest('[role="status"]')).not.toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Try again' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Choose another course' }),
+      ).toHaveAttribute('href', '/reviews');
+    },
+  );
+
   it('shows an error with a retry when the courses fail to load', async () => {
     let fail = true;
     const rendered = await render({

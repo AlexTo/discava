@@ -33,6 +33,10 @@ import { date, price, STATE_LABELS } from './courses-screen';
 import { RequestChangesDialog } from './request-changes-dialog';
 import { TakeDownDialog } from './take-down-dialog';
 
+// An unknown or malformed ID: asking again cannot help.
+const isUnknownId = (error: { data?: { code?: string } | null }) =>
+  error.data?.code === 'NOT_FOUND' || error.data?.code === 'BAD_REQUEST';
+
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 const EVENT_LABELS = {
@@ -262,15 +266,21 @@ export function CourseReviewScreen() {
       <StatusMessage {...announcement} visuallyHidden />
 
       {query.isPending && <LoadingState label="Loading the course…" />}
-      {query.isError && (
-        <ErrorAlert
-          type="error"
-          header="Couldn't load the course"
-          onRetry={() => query.refetch()}
-        >
-          {apiErrorMessage(query.error)}
-        </ErrorAlert>
-      )}
+      {query.isError &&
+        (isUnknownId(query.error) ? (
+          <ErrorAlert type="info" header="No course has this ID">
+            Check the ID, or go back to Courses and open the course from the
+            list.
+          </ErrorAlert>
+        ) : (
+          <ErrorAlert
+            type="error"
+            header="Couldn't load the course"
+            onRetry={() => query.refetch()}
+          >
+            {apiErrorMessage(query.error)}
+          </ErrorAlert>
+        ))}
 
       {course && (
         <>
