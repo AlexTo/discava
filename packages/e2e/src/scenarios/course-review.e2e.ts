@@ -121,19 +121,27 @@ test('an administrator reviews a submitted course as a learner, then approves it
     const href = await admin
       .getByRole('link', { name: 'Open as a learner' })
       .getAttribute('href');
-    expect(href).toContain(`/learn/${courseId}`);
-    // The landing page is public, so sign in through a page that needs it.
-    await reviewer.goto(
-      `${PORTALS.student}/learn/${courseId}/lesson/${course.lessonId}`,
+    // The link goes through the student portal's sign-in route: the
+    // administrator's session lives on the admin portal only.
+    expect(href).toContain(
+      `/signin?redirect=${encodeURIComponent(`/learn/${courseId}`)}`,
     );
-    await signIn(reviewer, hana);
+    // The reviewer page is a fresh browser context, signed out of the student
+    // portal, as the administrator's new tab is. Following the link sends it
+    // through sign-in and back to the course, not to "Course not found".
     await reviewer.goto(new URL(href ?? '', PORTALS.student).toString());
+    await signIn(reviewer, hana);
+    await expect(reviewer).toHaveURL(new RegExp(`/learn/${courseId}$`));
     await expect(
       reviewer.getByText(
         "You're reviewing this course as an administrator. Nothing you do here is saved.",
       ),
     ).toBeVisible();
-    await screenshot(reviewer, 'reviewer landing page');
+    await expect(reviewer.getByText('Course not found')).toHaveCount(0);
+    await screenshot(
+      reviewer,
+      'reviewer landing page opened from the learner link',
+    );
     await reviewer.getByRole('link', { name: 'Start reviewing' }).click();
     await reviewer.waitForURL(/\/learn\/[0-9a-f-]+\/home$/);
     await expect(reviewer.getByText(/You're enrolled in/)).toHaveCount(0);
