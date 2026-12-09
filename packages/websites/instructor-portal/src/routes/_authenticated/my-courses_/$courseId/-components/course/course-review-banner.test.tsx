@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourseReviewBanner } from './course-review-banner';
 
 const decision = (extra = {}) => ({
@@ -15,6 +15,31 @@ const decision = (extra = {}) => ({
 });
 
 describe('CourseReviewBanner', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('writes the date the portal way whatever the browser locale', () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
+    vi.spyOn(Date.prototype, 'toLocaleDateString').mockReturnValue(
+      '20.11.2026',
+    );
+    const { rerender } = render(
+      <CourseReviewBanner state="draft" latestDecision={decision()} />,
+    );
+    expect(screen.getByTestId('course-review-banner')).toHaveTextContent(
+      /Changes requested by Grace Hopper on 2[01] Nov 2026/,
+    );
+
+    rerender(
+      <CourseReviewBanner
+        state="taken_down"
+        latestDecision={decision({ type: 'taken_down' })}
+      />,
+    );
+    expect(screen.getByTestId('course-review-banner')).toHaveTextContent(
+      /This course was taken down by Grace Hopper on 2[01] Nov 2026/,
+    );
+  });
+
   it('shows who asked for changes, when, and the message', () => {
     render(<CourseReviewBanner state="draft" latestDecision={decision()} />);
 

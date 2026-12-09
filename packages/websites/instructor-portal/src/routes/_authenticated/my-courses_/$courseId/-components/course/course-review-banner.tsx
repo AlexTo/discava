@@ -9,6 +9,7 @@ import {
   Alert as ShadcnAlert,
 } from '@discava/common-shadcn/components/ui/alert';
 import { Info } from 'lucide-react';
+import { formatDate } from '../../../../../../lib/date-time';
 
 type LatestDecision = {
   type: 'approved' | 'changes_requested' | 'taken_down' | 'restored';
@@ -44,10 +45,7 @@ export function CourseReviewBanner({
           375px; the whole sentence wraps instead. */}
       <AlertTitle className="line-clamp-none [overflow-wrap:anywhere]">
         {changes ? 'Changes requested' : 'This course was taken down'} by{' '}
-        {latestDecision.byName} on{' '}
-        {new Date(latestDecision.at).toLocaleDateString(undefined, {
-          dateStyle: 'medium',
-        })}
+        {latestDecision.byName} on {formatDate(latestDecision.at)}
       </AlertTitle>
       {latestDecision.message && (
         <AlertDescription>
