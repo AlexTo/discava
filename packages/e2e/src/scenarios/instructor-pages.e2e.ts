@@ -161,4 +161,11 @@ test('the profile page guards unsaved edits and explains a long display name', a
     await expect(page).toHaveURL(/\/profile$/);
     await expect(page.getByLabel('Bio')).toHaveValue('Unsaved words');
   });
+
+  await test.step('saving keeps the saved words in the fields', async () => {
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Profile saved.')).toBeVisible();
+    await expect(page.getByLabel('Bio')).toHaveValue('Unsaved words');
+    await screenshot(page, 'profile saved keeps the saved bio');
+  });
 });

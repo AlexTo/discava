@@ -222,6 +222,23 @@ describe('profile editor', () => {
     expect(screen.getByText('Profile saved.')).toBeVisible();
   });
 
+  it('keeps what was saved in the fields while the refetch is on its way', async () => {
+    let loads = 0;
+    const { user } = open({
+      // The refetch after Save never answers, so the page still holds the
+      // profile it first loaded.
+      'profile.get': () => (loads++ === 0 ? profile : new Promise(() => {})),
+      'profile.update': () => ({ ...profile, version: 3 }),
+    });
+    const bio = await field('Bio');
+    await user.type(bio, ' there');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Profile saved.')).toBeVisible();
+    await waitFor(() => expect(loads).toBe(2));
+    expect(screen.getByLabelText('Bio')).toHaveValue('Hello there');
+  });
+
   it('says what is wrong with a display name over 60 characters, and counts it', async () => {
     const { user } = open();
     const name = await field('Display name');
