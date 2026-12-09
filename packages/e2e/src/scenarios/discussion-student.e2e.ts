@@ -51,6 +51,14 @@ test.describe('lesson questions in the student portal', () => {
     await questions.getByRole('button', { name: 'Open question' }).click();
     await expect(questions.getByText('Is the essay due Friday?')).toBeVisible();
     await screenshot(page, 'question thread');
+
+    // Cancelling the delete returns focus to the Delete button (#1830).
+    await questions.getByRole('button', { name: 'Delete' }).click();
+    await screenshot(page, 'delete your question confirmation');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(
+      questions.getByRole('button', { name: 'Delete' }),
+    ).toBeFocused();
   });
 
   test('a new learner answers the first-lesson prompt once', async ({
