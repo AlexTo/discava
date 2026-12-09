@@ -199,9 +199,6 @@ test('an instructor manages discount codes on the Coupons screen', async ({
         /Enter an amount no higher than the course price, .*10\.00/,
       ),
     ).toBeVisible();
-    await screenshot(
-      instructor,
-      'coupons-amount-refused-at-current-price',
-    );
+    await screenshot(instructor, 'coupons-amount-refused-at-current-price');
   });
 });
