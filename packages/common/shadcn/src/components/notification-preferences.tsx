@@ -6,6 +6,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useState } from 'react';
 import { ErrorAlert } from './error-alert';
 import { LoadingState } from './loading-state';
+import { StatusMessage, useStatusMessage } from './status-message';
 import { Label } from './ui/label';
 import { Switch } from './ui/switch';
 
@@ -40,16 +41,21 @@ export function NotificationPreferences({
   // Values the user has just chosen, until the portal's rows catch up.
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<string>();
+  const [status, announce] = useStatusMessage();
   // The type whose save failed, with the sentence to show beside its switch.
   const [failure, setFailure] = useState<{ type: string; message: string }>();
 
-  const change = async (type: string, emailEnabled: boolean) => {
+  const change = async (
+    { type, name }: NotificationPreferenceRow,
+    emailEnabled: boolean,
+  ) => {
     setSaved(undefined);
     setFailure(undefined);
     setPending((p) => ({ ...p, [type]: emailEnabled }));
     try {
       await onChange(type, emailEnabled);
       setSaved(type);
+      announce(`${name}: email ${emailEnabled ? 'on' : 'off'} saved.`);
     } catch (error) {
       setFailure({
         type,
@@ -81,6 +87,7 @@ export function NotificationPreferences({
 
   return (
     <div className="space-y-4">
+      <StatusMessage {...status} visuallyHidden />
       <ul className="divide-y rounded-lg border">
         {preferences.map((preference) => {
           const checked = preference.required
@@ -120,7 +127,7 @@ export function NotificationPreferences({
                 {preference.required ? (
                   <span>Always on</span>
                 ) : saved === preference.type ? (
-                  <span role="status">Saved</span>
+                  <span>Saved</span>
                 ) : null}
                 <Switch
                   id={switchId}
@@ -131,7 +138,7 @@ export function NotificationPreferences({
                   }
                   checked={checked}
                   disabled={preference.required}
-                  onCheckedChange={(next) => change(preference.type, next)}
+                  onCheckedChange={(next) => change(preference, next)}
                 />
               </div>
             </li>
