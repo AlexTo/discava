@@ -16,11 +16,12 @@ import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
+import { useUnsavedChangesGuard } from '@discava/common-shadcn/hooks/use-unsaved-changes-guard';
 import { focusFirstInvalid } from '@discava/common-shadcn/lib/focus-first-invalid';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { usePublicMediaUrl } from '@discava/common-web-utils/public-media-url';
 import { useRuntimeConfig } from '@discava/common-web-utils/runtime-config';
-import { useForm } from '@tanstack/react-form';
+import { useForm, useStore } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -31,7 +32,11 @@ import { PROFILE_PHOTO_SIZE } from '../../lib/crop-to-jpeg';
 
 // The limits the API enforces (see instructor-api's profile schema).
 const profileFormSchema = z.object({
-  displayName: z.string().trim().min(1, 'Display name is required').max(60),
+  displayName: z
+    .string()
+    .trim()
+    .min(1, 'Display name is required')
+    .max(60, 'Keep the display name under 60 characters'),
   handle: z
     .string()
     .trim()
@@ -180,6 +185,8 @@ function ProfileForm({
           headline: value.headline.trim() || undefined,
           bio: value.bio.trim() || undefined,
         });
+        // What was saved is the new baseline, so leaving no longer asks.
+        form.reset(value);
         onSaved(true);
         await refresh();
       } catch (error) {
@@ -193,12 +200,16 @@ function ProfileForm({
     },
   });
 
+  const dirty = useStore(form.store, (state) => state.isDirty);
+  const leaveGuard = useUnsavedChangesGuard(dirty);
+
   const addressBase = portals?.StudentPortal ?? '';
   const publicPath = (handle: string) => `/instructors/${handle}`;
 
   return (
     <section className="max-w-3xl space-y-6">
       {heading}
+      {leaveGuard.confirmation}
 
       <p className="text-sm" data-testid="profile-status">
         {profile.isPublic ? (
@@ -322,16 +333,16 @@ function ProfileForm({
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
                   aria-invalid={Boolean(error)}
-                  aria-describedby={error ? `${field.name}-error` : undefined}
+                  aria-describedby={`${field.name}-note`}
                 />
-                {error ? (
-                  <p
-                    id={`${field.name}-error`}
-                    className="text-xs text-destructive"
-                  >
-                    {error.message}
-                  </p>
-                ) : null}
+                <p
+                  id={`${field.name}-note`}
+                  className={`text-right text-xs ${error ? 'text-destructive' : 'text-muted-foreground'}`}
+                >
+                  {error
+                    ? error.message
+                    : `${field.state.value.length} / 60 characters`}
+                </p>
               </div>
             );
           }}
