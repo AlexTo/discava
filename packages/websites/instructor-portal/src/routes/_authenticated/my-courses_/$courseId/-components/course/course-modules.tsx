@@ -20,7 +20,7 @@ import {
   PencilLine,
   Trash2,
 } from 'lucide-react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { CreateAssignmentDialog } from '../assignment/create-assignment-dialog';
 import { EditAssignmentDialog } from '../assignment/edit-assignment-dialog';
@@ -312,6 +312,8 @@ function ModuleLessons({
 // It owns the focus-after-removal hook because removing the last lesson swaps
 // ModuleLessons for the empty state, which would unmount a hook kept there
 // before it could move focus; the empty state's first action takes it instead.
+// The reverse swap, the first lesson or assignment replacing the empty state,
+// unmounts the create dialog's trigger, so the lesson list takes focus then.
 function ModuleBody({ module, ...options }: Options & { module: Module }) {
   const { courseId, readOnly } = options;
   const emptyState = useRef<HTMLDivElement>(null);
@@ -321,8 +323,40 @@ function ModuleBody({ module, ...options }: Options & { module: Module }) {
       emptyState.current?.querySelector<HTMLElement>('button') ??
       document.getElementById('content'),
   );
+  const lessons = useRef<HTMLDivElement>(null);
+  const isEmpty = module.lessons.length === 0;
+  const wasEmpty = useRef(isEmpty);
 
-  return module.lessons.length === 0 ? (
+  useEffect(() => {
+    const first = wasEmpty.current && !isEmpty;
+    wasEmpty.current = isEmpty;
+    if (!first) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    let tries = 0;
+    // The closing dialog hands focus back to its (now gone) trigger after this
+    // render, so wait for it to finish before looking at where focus is.
+    const settle = () => {
+      if (document.querySelector('[role="dialog"]') && tries++ < 20) {
+        timer = setTimeout(settle, 50);
+        return;
+      }
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) {
+        return;
+      }
+      lessons.current
+        ?.querySelector<HTMLElement>(
+          'article button:not([disabled]), article a[href]',
+        )
+        ?.focus();
+    };
+    timer = setTimeout(settle, 0);
+    return () => clearTimeout(timer);
+  }, [isEmpty]);
+
+  return isEmpty ? (
     <div
       ref={emptyState}
       className="flex flex-col items-center gap-2 px-4 py-10 text-center"
@@ -359,7 +393,9 @@ function ModuleBody({ module, ...options }: Options & { module: Module }) {
     </div>
   ) : (
     <>
-      <ModuleLessons {...options} module={module} register={register} />
+      <div ref={lessons}>
+        <ModuleLessons {...options} module={module} register={register} />
+      </div>
       {!readOnly && (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/20 px-4 py-3 sm:pl-12 sm:pr-5">
           <CreateAssignmentDialog
