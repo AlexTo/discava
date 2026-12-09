@@ -8,7 +8,7 @@ import { ApiError, fakeTrpcFetch } from '@discava/common-web-utils/testing';
 import type { AppRouter as CoreApiRouter } from '@discava/core-api';
 import type { AppRouter as InstructorApiRouter } from '@discava/instructor-api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
@@ -477,6 +477,32 @@ describe('My courses', () => {
 
     expect(screen.queryByText('Advanced Queries')).not.toBeInTheDocument();
     expect(screen.getByText('Intro to DynamoDB')).toBeInTheDocument();
+  });
+
+  it('announces the count in a status region once a search or filter settles', async () => {
+    const { user } = renderPage({
+      'course.listByInstructor': () => ({
+        items: [
+          course('c1', 'Intro to DynamoDB', 'published'),
+          course('c2', 'Advanced Queries', 'draft'),
+        ],
+        cursor: null,
+      }),
+    });
+    await waitFor(() =>
+      expect(screen.getByText('Intro to DynamoDB')).toBeInTheDocument(),
+    );
+    const status = within(
+      screen.getByRole('region', { name: 'All courses' }),
+    ).getByRole('status');
+    await waitFor(() => expect(status).toHaveTextContent('2 courses shown'));
+
+    await user.type(screen.getByLabelText('Search courses'), 'dynamo');
+    await waitFor(() => expect(status).toHaveTextContent('1 course shown'));
+
+    await user.clear(screen.getByLabelText('Search courses'));
+    await user.type(screen.getByLabelText('Search courses'), 'zzzz');
+    await waitFor(() => expect(status).toHaveTextContent('0 courses shown'));
   });
 
   it('shows "No courses found" with a way to clear filters, when nothing matches', async () => {
