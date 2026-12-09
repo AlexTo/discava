@@ -15,6 +15,7 @@ import {
 } from '../helpers/curriculum-guards.js';
 import { writeAtEnd } from '../helpers/order.js';
 import { hashQuizQuestions } from '../helpers/quiz-hash.js';
+import { requireNoCaseOnlyQuestionIdReuse } from '../helpers/quiz-question-ids.js';
 import { courseInstructorProcedure } from '../init.js';
 import {
   CreateContentItemQuizInputSchema,
@@ -134,6 +135,13 @@ export const updateContentItemQuiz = courseInstructorProcedure(
     if (existing.quizVersion !== quizVersion) {
       throw staleVersion();
     }
+
+    await requireNoCaseOnlyQuestionIdReuse(coreTable, {
+      courseId,
+      contentItemId,
+      existingQuestionIds: (existing.questions ?? []).map((q) => q.questionId),
+      questionIds: questions.map((q) => q.questionId),
+    });
 
     // An assignment's title is its lesson's, so a title edit in the quiz
     // builder is written to the lesson too (#1447), when it changes it.

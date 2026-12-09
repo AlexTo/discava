@@ -25,6 +25,7 @@ const {
   contentItemPatchWhere,
   lessonPatchSet,
   lessonCheck,
+  quizQuestionStatsGet,
   mockModule,
 } = await vi.hoisted(async () => ({
   transactionGo: vi.fn(),
@@ -38,6 +39,7 @@ const {
     module: ['get'],
     lesson: ['get'],
     contentItem: ['query.primary', 'create', 'get', 'patch'],
+    quizQuestionStats: ['get'],
     transaction: ['write'],
   }),
 }));
@@ -151,6 +153,9 @@ beforeEach(() => {
   });
   lessonGet.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: lesson }),
+  });
+  quizQuestionStatsGet.mockReturnValue({
+    go: vi.fn().mockResolvedValue({ data: null }),
   });
   contentItemQueryPrimary.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: [] }),
@@ -688,6 +693,50 @@ describe('updateContentItemQuiz', () => {
 
     await callAs().updateContentItemQuiz(input);
     expect(hashOf(questions)).not.toBe(editedHash);
+  });
+
+  describe('a question id that differs only by letter case (#1834)', () => {
+    const renamed = (questionId: string) => ({
+      ...input,
+      questions: [{ ...questions[0], questionId }, questions[1]],
+      answerKey: { [questionId]: answerKey.q1, q2: answerKey.q2 },
+    });
+
+    it('refuses to replace a current question with one whose id differs by case', async () => {
+      await expect(
+        callAs().updateContentItemQuiz(renamed('Q1')),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      expect(transactionWrite).not.toHaveBeenCalled();
+    });
+
+    it("refuses an id that matches a removed question's stats ignoring case", async () => {
+      contentItemGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: { ...quizContentItem, questions: [questions[1]] },
+        }),
+      });
+      quizQuestionStatsGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: { questionId: 'q1', attempts: 1, misses: 1 },
+        }),
+      });
+
+      await expect(
+        callAs().updateContentItemQuiz(renamed('Q1')),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      expect(transactionWrite).not.toHaveBeenCalled();
+    });
+
+    it('accepts a new id with no stats under any casing', async () => {
+      contentItemGet.mockReturnValue({
+        go: vi.fn().mockResolvedValue({
+          data: { ...quizContentItem, questions: [questions[1]] },
+        }),
+      });
+
+      await callAs().updateContentItemQuiz(renamed('Q1'));
+      expect(transactionWrite).toHaveBeenCalled();
+    });
   });
 
   it('keeps the same hash when only the answer key or settings change', async () => {
