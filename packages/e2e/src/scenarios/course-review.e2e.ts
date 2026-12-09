@@ -126,12 +126,12 @@ test('an administrator reviews a submitted course as a learner, then approves it
     expect(href).toContain(
       `/signin?redirect=${encodeURIComponent(`/learn/${courseId}`)}`,
     );
-    // The landing page is public, so sign in through a page that needs it.
-    await reviewer.goto(
-      `${PORTALS.student}/learn/${courseId}/lesson/${course.lessonId}`,
-    );
-    await signIn(reviewer, hana);
+    // The reviewer page is a fresh browser context, signed out of the student
+    // portal, as the administrator's new tab is. Following the link sends it
+    // through sign-in and back to the course, not to "Course not found".
     await reviewer.goto(new URL(href ?? '', PORTALS.student).toString());
+    await signIn(reviewer, hana);
+    await expect(reviewer).toHaveURL(new RegExp(`/learn/${courseId}$`));
     await expect(
       reviewer.getByText(
         "You're reviewing this course as an administrator. Nothing you do here is saved.",
