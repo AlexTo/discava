@@ -21,6 +21,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Archive, RotateCcw, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
+import { formatDate } from '../../../../../../lib/date-time';
 import { studentActivityNote, usedItemCount } from '../student-activity';
 import { useFocusAfterRemoval } from '../use-focus-after-removal';
 
@@ -255,7 +256,7 @@ function ArchivedRow({
           <p className="text-xs text-muted-foreground">
             {[
               entry.location && `in ${entry.location}`,
-              `archived ${new Date(entry.archivedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}`,
+              `archived ${formatDate(entry.archivedAt)}`,
               entry.contents,
               note,
             ]

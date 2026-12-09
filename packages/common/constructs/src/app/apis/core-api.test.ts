@@ -425,15 +425,16 @@ describe('CoreApi per-IP rate limit', () => {
 });
 
 describe('CoreApi gateway responses', () => {
-  it('lets the portal read the 4xx and 5xx API Gateway answers itself', () => {
+  it('lets every portal read the 4xx and 5xx API Gateway answers itself', () => {
     const template = synth();
     for (const type of ['DEFAULT_4XX', 'DEFAULT_5XX']) {
       template.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
         ResponseType: type,
         ResponseParameters: {
           'gatewayresponse.header.Access-Control-Allow-Origin':
-            "'https://portal.example.com'",
+            'method.request.header.Origin',
           'gatewayresponse.header.Access-Control-Allow-Credentials': "'true'",
+          'gatewayresponse.header.Vary': "'Origin'",
         },
       });
     }
@@ -451,78 +452,21 @@ describe('CoreApi gateway responses', () => {
     return { stack, api };
   };
 
-  it('keeps the first origin when restricted again', () => {
-    const { stack, api } = build();
-    api.restrictCorsTo('https://one.example.com');
-    api.restrictCorsTo('https://two.example.com');
-    const template = Template.fromStack(stack);
-    template.resourceCountIs('AWS::ApiGateway::GatewayResponse', 2);
-    template.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
-      ResponseParameters: {
-        'gatewayresponse.header.Access-Control-Allow-Origin':
-          "'https://one.example.com'",
-      },
-    });
-  });
-
-  it("allows the portal's custom domain, not its cloudfront.net one", () => {
-    const { stack, api } = build();
-    const portal = new Distribution(stack, 'Portal', {
-      defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
-      domainNames: ['portal.example.com'],
-      certificate: Certificate.fromCertificateArn(
-        stack,
-        'Cert',
-        'arn:aws:acm:us-east-1:111122223333:certificate/abc',
-      ),
-    });
-    api.restrictCorsTo(portal);
-    Template.fromStack(stack).hasResourceProperties(
-      'AWS::ApiGateway::GatewayResponse',
-      {
-        ResponseType: 'DEFAULT_4XX',
-        ResponseParameters: {
-          'gatewayresponse.header.Access-Control-Allow-Origin':
-            "'https://portal.example.com'",
-        },
-      },
-    );
-  });
-
-  it('takes the portal origin from a wrapper holding the distribution', () => {
-    const { stack, api } = build();
-    const cloudFrontDistribution = new Distribution(stack, 'Portal', {
-      defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
-      domainNames: ['portal.example.com'],
-      certificate: Certificate.fromCertificateArn(
-        stack,
-        'Cert',
-        'arn:aws:acm:us-east-1:111122223333:certificate/abc',
-      ),
-    });
-    api.restrictCorsTo({ cloudFrontDistribution });
-    Template.fromStack(stack).hasResourceProperties(
-      'AWS::ApiGateway::GatewayResponse',
-      {
-        ResponseParameters: {
-          'gatewayresponse.header.Access-Control-Allow-Origin':
-            "'https://portal.example.com'",
-        },
-      },
-    );
-  });
-
-  it('falls back to the default cloudfront.net domain without an alias', () => {
+  it('echoes the request origin rather than naming one portal', () => {
     const { stack, api } = build();
     api.restrictCorsTo(
-      new Distribution(stack, 'Portal', {
-        defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
-      }),
+      'https://www.example.com',
+      'https://instructor.example.com',
+      'https://admin.example.com',
     );
-    const responses = Template.fromStack(stack).findResources(
-      'AWS::ApiGateway::GatewayResponse',
+    const template = Template.fromStack(stack);
+    template.resourceCountIs('AWS::ApiGateway::GatewayResponse', 2);
+    const json = JSON.stringify(
+      Object.values(template.findResources('AWS::ApiGateway::GatewayResponse')),
     );
-    expect(JSON.stringify(Object.values(responses))).toContain('DomainName');
+    expect(json).toContain('method.request.header.Origin');
+    expect(json).not.toContain("'*'");
+    expect(json).not.toContain('https://www.example.com');
   });
 
   it('adds no gateway responses when no origin is given', () => {

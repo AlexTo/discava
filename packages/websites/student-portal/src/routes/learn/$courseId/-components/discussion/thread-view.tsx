@@ -20,6 +20,7 @@ import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { PostCard } from '@discava/common-shadcn/discussion/post-card';
+import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import {
   DISCUSSION_BODY_MAX,
@@ -76,6 +77,9 @@ function PostControls({
   const queryClient = useQueryClient();
   const [reported, setReported] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // The dialog has no trigger, so Cancel, Escape or a failed delete return
+  // focus to Delete.
+  const { onCloseAutoFocus } = useReturnFocus(confirmingDelete);
   const ref = { ...lesson, threadId: post.threadId, postId: post.postId };
   const settings = {
     onSuccess: () =>
@@ -176,7 +180,7 @@ function PostControls({
             open={confirmingDelete}
             onOpenChange={setConfirmingDelete}
           >
-            <AlertDialogContent>
+            <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete your {noun}?</AlertDialogTitle>
                 <AlertDialogDescription>

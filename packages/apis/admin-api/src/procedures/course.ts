@@ -91,6 +91,7 @@ type Curriculum = { updatedAt?: string }[];
 
 // Content writes in instructor-api never touch the course record, so the
 // course's last change is the latest of its own and every curriculum record's.
+// A preview change stamps the course's `updatedAt` itself.
 const lastChange = (
   course: NonNullable<StoredCourse>,
   curriculum: Curriculum,
@@ -347,6 +348,15 @@ const refuse = (
   }
 };
 
+// What a course's `updatedAt` past the reviewer's read stands for: a preview
+// change and a withdraw and resubmit stamp it without touching the details.
+const stampedChange = (course: NonNullable<StoredCourse>) =>
+  course.updatedAt === course.previewChangedAt
+    ? 'the preview video'
+    : course.updatedAt === course.submittedForReviewAt
+      ? 'the submission, which was withdrawn and sent again'
+      : 'the course details';
+
 // Refuses an approval of a waiting course that changed after the
 // administrator last read it, naming what changed. An edit between this read
 // and the approval is not caught; the window is the length of one request.
@@ -366,7 +376,7 @@ const refuseUnseenChanges = async (
     courseId,
   );
   const changed = [
-    ...(course.updatedAt > reviewedUpTo ? ['the course details'] : []),
+    ...(course.updatedAt > reviewedUpTo ? [stampedChange(course)] : []),
     ...[...modules, ...lessons, ...contentItems]
       .filter(
         ({ updatedAt }) => updatedAt !== undefined && updatedAt > reviewedUpTo,

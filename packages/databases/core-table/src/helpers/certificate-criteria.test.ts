@@ -266,6 +266,27 @@ describe('evaluateCertificateCriteria', () => {
     ]);
   });
 
+  it('counts a pass recorded before passedMarkPercent existed by the old rule', () => {
+    // No passedMarkPercent: judged as passedAt set and best score at or above
+    // the current mark.
+    const legacy = (id: string, bestScore: number) => ({
+      contentItemId: id,
+      attemptsUsed: 1,
+      bestScore,
+      passedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const { met, requirements } = evaluateCertificateCriteria({
+      criteria: required,
+      curriculum: curriculumOf([quiz('q1', 70, {}, 1), quiz('q2', 70, {}, 2)]),
+      quizSummaries: [legacy('q1', 100), legacy('q2', 30)],
+    });
+    expect(met).toBe(false);
+    expect(quizzesOf(requirements[0]).map((q) => q.state)).toEqual([
+      'passed',
+      'not-passed',
+    ]);
+  });
+
   it('gives each requirement state', () => {
     const limited = (id: string, order: number) =>
       quiz(

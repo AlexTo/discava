@@ -176,6 +176,10 @@ test('the instructor and an administrator revoke and restore a certificate from 
       row.getByText(/^Revoked on .*: Issued in error/),
     ).toBeVisible();
     await screenshot(instructorPage, 'certificates-list-revoked');
+    // The portal's date format, "8 Dec 2026", never "12/8/2026".
+    await expect(row).toContainText(/\d{1,2} [A-Z][a-z]{2} \d{4}/);
+    await expect(row).not.toContainText(/\d{1,2}\/\d{1,2}\/\d{4}/);
+    await screenshot(instructorPage, 'certificates-list-dates');
     await expect(row.getByRole('button', { name: 'Restore' })).toBeFocused();
     await expect(
       instructorPage
