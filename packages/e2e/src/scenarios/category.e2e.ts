@@ -38,7 +38,11 @@ test('an admin creates, renames and archives a category', async ({
     await admin.getByRole('button', { name: 'Add category' }).click();
     await expect(row(name)).toBeVisible();
     await expect(row(name)).toContainText('Active');
-    await screenshot(admin, 'category-added');
+    // Sighted admins get a visible confirmation, not only a screen-reader one.
+    await expect(
+      admin.getByRole('status').filter({ hasText: `${name} added.` }),
+    ).toBeVisible();
+    await screenshot(admin, 'category-added-with-visible-confirmation');
   });
 
   await test.step('a duplicate name, ignoring case, is refused', async () => {
@@ -77,7 +81,10 @@ test('an admin creates, renames and archives a category', async ({
     await row(renamed)
       .getByRole('button', { name: `Archive ${renamed}` })
       .click();
-    await screenshot(admin, 'category-archive-confirmation');
+    await expect(admin.getByRole('alertdialog')).toContainText(
+      "This can't be undone",
+    );
+    await screenshot(admin, 'category-archive-says-it-cannot-be-undone');
     await admin
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Archive' })
@@ -172,6 +179,26 @@ test('a category landing page lists only its own courses', async ({ page }) => {
     await page.getByRole('checkbox', { name: 'Beginner (1)' }).check();
     await expect(page.getByText('1 course', { exact: true })).toBeVisible();
     await screenshot(page, 'category-landing-page-filtered');
+  });
+
+  await test.step('a search with no matches talks about the words and can be cleared', async () => {
+    await page.goto(`${PORTALS.student}/category/${category.slug}`);
+    const box = page.getByRole('searchbox', {
+      name: `Search ${category.name}`,
+    });
+    await box.fill('zzqx nothing');
+    await box.press('Enter');
+    await expect(
+      page.getByText(
+        `No courses in ${category.name} match “zzqx nothing”. Try different words.`,
+      ),
+    ).toBeVisible();
+    await screenshot(page, 'category-search-with-no-matches');
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(page).not.toHaveURL(/query=/);
+    await expect(box).toHaveValue('');
+    await expect(box).toBeFocused();
+    await expect(page.getByText('2 courses')).toBeVisible();
   });
 
   await test.step('a made-up slug shows not found', async () => {

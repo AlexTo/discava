@@ -278,6 +278,32 @@ describe('LessonContentItemsRow', () => {
     expect(screen.queryByRole('button', { name: 'Quiz' })).toBeNull();
   });
 
+  // On a touch tablet (`hover: none`, 768px or wider) the buttons can be
+  // tapped but not seen, so the fade may only apply where a pointer can hover.
+  it.each([
+    ['text', {}],
+    ['video', { status: 'ready' }],
+    ['file', { fileName: 'a.pdf', fileSize: 10 }],
+    ['quiz', { questionCount: 2 }],
+  ])(
+    "never hides a %s item's buttons outside a hover media query",
+    (type, extra) => {
+      renderRow({
+        contentItems: [{ ...item('x', 'Thing'), type, ...extra }],
+      });
+
+      const buttons = screen.getAllByRole('button', {
+        name: /^(Publish|Hide|Edit|Remove)\b.*Thing$/,
+      });
+      expect(buttons.length).toBeGreaterThanOrEqual(3);
+      for (const button of buttons) {
+        const classes = button.className.split(/\s+/);
+        expect(classes).not.toContain('opacity-0');
+        expect(classes).not.toContain('sm:opacity-0');
+      }
+    },
+  );
+
   describe('a file (#102)', () => {
     const file = {
       contentItemId: 'f',
@@ -597,6 +623,27 @@ describe('LessonContentItemsRow', () => {
 
       await waitFor(() => expect(focusedRow()).toHaveTextContent('Item A'));
     });
+
+    it('focuses the next item when a video is archived, not the page body', async () => {
+      const video = {
+        ...item('v', 'Lecture'),
+        type: 'video',
+      } as unknown as ReturnType<typeof item>;
+      const { user, lesson } = renderLesson([video, items[1]]);
+
+      await user.click(screen.getByRole('button', { name: 'Remove Lecture' }));
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Archive video',
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      act(() => lesson.show([items[1]]));
+
+      await waitFor(() => expect(focusedRow()).toHaveTextContent('Item B'));
+    });
   });
 
   it("shows each kind of item's whole title, wrapping rather than truncating", () => {
@@ -613,7 +660,13 @@ describe('LessonContentItemsRow', () => {
     for (const kind of ['text', 'video', 'file', 'quiz']) {
       const title = screen.getByText(`${long} ${kind}`);
       expect(title).toBeVisible();
-      expect(title).toHaveClass('min-w-0', 'flex-1', 'break-words');
+      expect(title).toHaveClass(
+        'min-w-0',
+        'flex-1',
+        'basis-full',
+        'break-words',
+        'sm:basis-32',
+      );
       expect(title).not.toHaveClass('truncate');
     }
   });

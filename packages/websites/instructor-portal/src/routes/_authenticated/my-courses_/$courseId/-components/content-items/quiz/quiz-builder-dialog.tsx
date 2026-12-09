@@ -107,7 +107,7 @@ export function QuizBuilderDialog({
           <DialogTitle>
             {contentItemId ? `Edit ${quiz?.title ?? 'quiz'}` : 'New quiz'}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="[overflow-wrap:anywhere]">
             {module && lesson
               ? `In ${module.title} › ${lesson.title}`
               : 'Questions students answer in this lesson.'}

@@ -136,6 +136,12 @@ describe('CoursePage', () => {
       within(team).getByText('Professor of mathematics'),
     ).toBeInTheDocument();
     expect(within(team).getAllByText('View profile')).toHaveLength(2);
+    // A 24px minimum target, which jsdom cannot measure: the class asks for it.
+    for (const link of within(team).getAllByRole('link', {
+      name: 'View profile',
+    })) {
+      expect(link).toHaveClass('min-h-6');
+    }
     // The name has no photo here, so its initials stand in.
     expect(within(team).getByText('GS')).toBeInTheDocument();
     expect(within(team).getByText('A')).toBeInTheDocument();

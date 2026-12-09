@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,7 +15,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@discava/common-shadcn/components/ui/alert-dialog';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -106,10 +106,11 @@ export function DeleteLessonDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
             variant={archive ? 'default' : 'destructive'}
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel={archive ? 'Archiving…' : 'Deleting…'}
             onClick={async () => {
               try {
                 await deleteLesson({ courseId, moduleId, lessonId });
@@ -123,14 +124,8 @@ export function DeleteLessonDialog({
               });
             }}
           >
-            {archive
-              ? isPending
-                ? 'Archiving…'
-                : `Archive ${noun}`
-              : isPending
-                ? 'Deleting…'
-                : `Delete ${noun}`}
-          </Button>
+            {archive ? `Archive ${noun}` : `Delete ${noun}`}
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

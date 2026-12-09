@@ -16,6 +16,7 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../../../api';
+import { formatDateTime } from '../../../../../../../../lib/date-time';
 import {
   clearGradingDraft,
   readGradingDraft,
@@ -246,7 +247,7 @@ export function GradingForm({
             Returned: {submission.points} / {submission.pointsOutOf}
           </span>
           {submission.gradedAt
-            ? ` (updated ${new Date(submission.gradedAt).toLocaleString()})`
+            ? ` (updated ${formatDateTime(submission.gradedAt)})`
             : ''}
         </p>
         <Button

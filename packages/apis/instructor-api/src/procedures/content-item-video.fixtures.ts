@@ -21,6 +21,7 @@ export const spies = {
     courseInstructor: ['get'],
     lesson: ['get'],
     contentItem: ['query.primary', 'create', 'get', 'patch', 'delete'],
+    quizQuestionStats: ['get'],
     transaction: ['write'],
   }),
   courseCheck: vi.fn(),
@@ -41,6 +42,7 @@ export const spies = {
   contentItemPatchWhere: vi.fn(),
 };
 export const {
+  quizQuestionStatsGet,
   moduleGet,
   courseGet,
   courseInstructorGet,
@@ -199,6 +201,9 @@ export const installDefaults = () => {
   });
   lessonGet.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: lesson }),
+  });
+  quizQuestionStatsGet.mockReturnValue({
+    go: vi.fn().mockResolvedValue({ data: null }),
   });
   contentItemQueryPrimary.mockReturnValue({
     go: vi.fn().mockResolvedValue({ data: [] }),

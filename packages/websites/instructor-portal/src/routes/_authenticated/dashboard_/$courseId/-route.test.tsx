@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
@@ -420,6 +421,96 @@ describe('Course analytics', () => {
 
       await screen.findByText('No learners have enrolled yet');
       expect(screen.queryByText('Warm-up')).toBeNull();
+    });
+  });
+
+  describe('changing the range', () => {
+    // The page reads its range from the mocked router, so a wrapper that
+    // owns the range stands in for following the link.
+    const Harness = () => {
+      const [days, setDays] = useState<30 | 90>(90);
+      search = { days };
+      return (
+        <>
+          <button type="button" onClick={() => setDays(30)}>
+            switch to 30
+          </button>
+          <button type="button" onClick={() => setDays(90)}>
+            switch to 90
+          </button>
+          <RouteComponent />
+        </>
+      );
+    };
+    const quizzes = [
+      { contentItemId: 'q-a', lessonId: 'l1', title: 'Warm-up', students: 3 },
+    ];
+    const quizHandler = () => ({
+      questions: [
+        {
+          questionId: 'q1',
+          text: 'What is a partition key?',
+          attempts: 6,
+          misses: 3,
+          missRate: 50,
+          ranked: true,
+        },
+      ],
+      scoreBands: [],
+      students: 3,
+    });
+
+    it('keeps the totals on screen, marked busy, until the new range arrives', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { user } = renderWithInstructorApi(<Harness />, {
+        handlers: {
+          'analytics.course': async ({ days }: { days: number }) => {
+            if (days === 30) await gate;
+            return analytics({ days });
+          },
+          'analytics.courseSummaries': () => [],
+        },
+      });
+      await screen.findByLabelText('Totals');
+
+      await user.click(screen.getByRole('button', { name: 'switch to 30' }));
+
+      expect(screen.getByLabelText('Totals')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Loading the analytics')).toBeNull();
+      await waitFor(() =>
+        expect(document.querySelector('[aria-busy="true"]')).not.toBeNull(),
+      );
+      release();
+      await waitFor(() =>
+        expect(document.querySelector('[aria-busy="true"]')).toBeNull(),
+      );
+    });
+
+    it('keeps an open quiz analysis open across range changes', async () => {
+      const { user } = renderWithInstructorApi(<Harness />, {
+        handlers: {
+          'analytics.course': ({ days }: { days: number }) =>
+            analytics({ days, quizzes }),
+          'analytics.courseSummaries': () => [],
+          'analytics.quiz': quizHandler,
+        },
+      });
+      await user.click(
+        await screen.findByRole('button', { name: 'Show analysis' }),
+      );
+      await screen.findByText('What is a partition key?');
+
+      await user.click(screen.getByRole('button', { name: 'switch to 30' }));
+      await screen.findByRole('button', { name: 'Hide analysis' });
+      await user.click(screen.getByRole('button', { name: 'switch to 90' }));
+
+      expect(
+        screen.getByRole('button', { name: 'Hide analysis' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('What is a partition key?')).toBeInTheDocument();
     });
   });
 });

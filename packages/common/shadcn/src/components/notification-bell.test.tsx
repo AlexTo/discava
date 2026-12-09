@@ -30,6 +30,10 @@ const renderBell = (props: Partial<NotificationBellProps> = {}) => {
   const handlers = {
     onOpenChange: vi.fn(),
     onSelect: vi.fn(),
+    linkFor: (i: NotificationBellItem) => ({
+      href: i.link.path,
+      portalLabel: null,
+    }),
     onMarkAllRead: vi.fn(),
     onLoadMore: vi.fn(),
     onRetry: vi.fn(),
@@ -123,26 +127,54 @@ describe('NotificationBell', () => {
     });
     await open();
 
-    const unread = await screen.findByRole('button', { name: /Title b/ });
+    const unread = await screen.findByRole('link', { name: /Title b/ });
     expect(unread).toHaveTextContent('Unread:');
     expect(unread).toHaveTextContent('Body b');
     expect(unread).toHaveTextContent('2 hours ago');
-    expect(unread.querySelector('time')).toHaveAttribute('title');
-    expect(
-      screen.getByRole('button', { name: /Title a/ }),
-    ).not.toHaveTextContent('Unread:');
+    // The full date is text, not only a tooltip.
+    expect(unread.querySelector('time')).toHaveTextContent(
+      /2 hours ago · \w{3} \d{1,2}, \d{4}/,
+    );
+    expect(screen.getByRole('link', { name: /Title a/ })).not.toHaveTextContent(
+      'Unread:',
+    );
+  });
+
+  it('renders each item as a link to its address', async () => {
+    renderBell({
+      unreadCount: 1,
+      items: [
+        item('b', { link: { portal: 'student', path: '/my-learning' } }),
+        item('a'),
+      ],
+      linkFor: (i) =>
+        i.position === 'b'
+          ? {
+              href: 'https://learn.example/my-learning',
+              portalLabel: 'student portal',
+            }
+          : { href: '/here', portalLabel: null },
+    });
+    await open();
+
+    const other = await screen.findByRole('link', { name: /Title b/ });
+    expect(other).toHaveAttribute('href', 'https://learn.example/my-learning');
+    expect(other).toHaveAttribute('target', '_blank');
+    expect(other).toHaveTextContent('Opens the student portal in a new tab');
+    const same = screen.getByRole('link', { name: /Title a/ });
+    expect(same).toHaveAttribute('href', '/here');
+    expect(same).not.toHaveAttribute('target');
   });
 
   it('selects an item', async () => {
     const { onSelect } = renderBell({ unreadCount: 1, items: [item('b')] });
     await open();
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Title b/ }),
-    );
+    await userEvent.click(await screen.findByRole('link', { name: /Title b/ }));
 
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ position: 'b' }),
+      expect.anything(),
     );
   });
 
@@ -204,6 +236,7 @@ describe('NotificationBell', () => {
         hasMore={false}
         open={false}
         onOpenChange={vi.fn()}
+        linkFor={(i) => ({ href: i.link.path, portalLabel: null })}
         onSelect={vi.fn()}
         onMarkAllRead={vi.fn()}
         onLoadMore={vi.fn()}

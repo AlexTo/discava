@@ -76,7 +76,7 @@ describe('the Courses screen', () => {
     const rendered = await render();
 
     const link = await screen.findByRole('link', { name: 'Physics' });
-    expect(link).toHaveAttribute('href', `/courses/${ID}`);
+    expect(link).toHaveAttribute('href', `/courses/${ID}?state=in_review`);
     const row = link.closest('tr') as HTMLElement;
     expect(within(row).getByText('Ada L., Bo K.')).toBeInTheDocument();
     expect(within(row).getByText('$19.99')).toBeInTheDocument();

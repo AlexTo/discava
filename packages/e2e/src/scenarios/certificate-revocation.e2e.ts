@@ -176,6 +176,10 @@ test('the instructor and an administrator revoke and restore a certificate from 
       row.getByText(/^Revoked on .*: Issued in error/),
     ).toBeVisible();
     await screenshot(instructorPage, 'certificates-list-revoked');
+    // The portal's date format, "8 Dec 2026", never "12/8/2026".
+    await expect(row).toContainText(/\d{1,2} [A-Z][a-z]{2} \d{4}/);
+    await expect(row).not.toContainText(/\d{1,2}\/\d{1,2}\/\d{4}/);
+    await screenshot(instructorPage, 'certificates-list-dates');
     await expect(row.getByRole('button', { name: 'Restore' })).toBeFocused();
     await expect(
       instructorPage
@@ -211,14 +215,16 @@ test('the instructor and an administrator revoke and restore a certificate from 
     await adminPage.goto(`${PORTALS.admin}/certificates`);
     await signIn(adminPage, cara);
     await adminPage.getByRole('button', { name: 'Look up' }).click();
-    await expect(adminPage.getByText('Enter a certificate ID.')).toBeVisible();
-    await expect(adminPage.getByLabel('Certificate ID')).toBeFocused();
+    await expect(
+      adminPage.getByText('Enter a certificate link or ID.'),
+    ).toBeVisible();
+    await expect(adminPage.getByLabel('Certificate link or ID')).toBeFocused();
     await screenshot(adminPage, 'admin-certificate-lookup-empty');
 
     // Same length and alphabet, one character different.
     const last = certificateId.endsWith('0') ? '1' : '0';
     await adminPage
-      .getByLabel('Certificate ID')
+      .getByLabel('Certificate link or ID')
       .fill(`${certificateId.slice(0, -1)}${last}`);
     await adminPage.getByRole('button', { name: 'Look up' }).click();
     await expect(
@@ -226,8 +232,14 @@ test('the instructor and an administrator revoke and restore a certificate from 
     ).toBeVisible();
     await screenshot(adminPage, 'admin-certificate-not-found');
 
-    await adminPage.getByLabel('Certificate ID').fill(certificateId);
+    await adminPage.getByLabel('Certificate link or ID').fill(certificateId);
     await adminPage.getByRole('button', { name: 'Look up' }).click();
+    await expect(
+      adminPage.getByText(
+        /^Completed \d{1,2} \w{3} \d{4} · Issued \d{1,2} \w{3} \d{4}$/,
+      ),
+    ).toBeVisible();
+    await screenshot(adminPage, 'admin-certificate-dates');
     await adminPage.getByRole('button', { name: 'Revoke' }).click();
     await adminPage.getByLabel('Reason').selectOption('other');
     await adminPage.getByRole('button', { name: 'Revoke certificate' }).click();
@@ -237,7 +249,7 @@ test('the instructor and an administrator revoke and restore a certificate from 
     await adminPage.getByLabel('Reason').selectOption('refunded');
     await adminPage.getByRole('button', { name: 'Revoke certificate' }).click();
     await expect(
-      adminPage.getByText(/^Revoked on \S+: Order refunded$/),
+      adminPage.getByText(/^Revoked on \d{1,2} \w{3} \d{4}: Order refunded$/),
     ).toBeVisible();
     await screenshot(adminPage, 'admin-certificate-revoked');
   });

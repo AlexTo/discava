@@ -20,7 +20,7 @@ import { Label } from '@discava/common-shadcn/components/ui/label';
 import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
 import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
-import { parsePriceInput } from '@discava/common-web-utils/price';
+import { formatPrice, parsePriceInput } from '@discava/common-web-utils/price';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
@@ -29,22 +29,64 @@ import { todayUtc } from './coupon-format';
 const SELECT_CLASS =
   'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs disabled:opacity-50';
 
-const isDuplicate = (error: unknown) =>
-  (error as { data?: { code?: string } } | null)?.data?.code === 'CONFLICT';
+const CODE_PATTERN = /^[A-Za-z0-9-]{4,24}$/;
+const CODE_FORMAT_PROBLEM = 'Use 4 to 24 letters, digits or dashes';
+
+const errorCode = (error: unknown) =>
+  (error as { data?: { code?: string } } | null)?.data?.code;
+
+/** The server's refusal of an amount above the course's price. */
+const isAbovePrice = (error: unknown) => {
+  const message = apiErrorMessage(error);
+  return (
+    errorCode(error) === 'BAD_REQUEST' &&
+    message.startsWith('value ') &&
+    message.includes('price')
+  );
+};
+
+/** The field a refusal is about, and what to say there, or `null`. */
+const fieldRefusal = (
+  error: unknown,
+  priceLimitProblem: string,
+): { field: 'code' | 'value'; message: string } | null => {
+  const message = apiErrorMessage(error);
+  if (errorCode(error) === 'CONFLICT') {
+    return { field: 'code', message };
+  }
+  if (errorCode(error) !== 'BAD_REQUEST') {
+    return null;
+  }
+  if (message.startsWith('code ')) {
+    return { field: 'code', message: CODE_FORMAT_PROBLEM };
+  }
+  if (message.startsWith('value ')) {
+    return {
+      field: 'value',
+      message: isAbovePrice(error)
+        ? priceLimitProblem
+        : `${message.charAt(0).toUpperCase()}${message.slice(1)}`,
+    };
+  }
+  return null;
+};
 
 /**
  * Makes a code. The code is optional: left empty, the server draws one. A
- * duplicate shows on the Code field; any other refusal shows in the dialog.
+ * refusal that names the code or the amount shows on that field; any other
+ * refusal shows in the dialog.
  */
 export function CreateCouponDialog({
   courseId,
   currency,
+  priceAmount,
   open,
   onOpenChange,
   onCreated,
 }: {
   courseId: string;
   currency: string;
+  priceAmount: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (code: string) => void;
@@ -59,6 +101,7 @@ export function CreateCouponDialog({
   const [limit, setLimit] = useState('');
   const [valueProblem, setValueProblem] = useState<string | null>(null);
   const [limitProblem, setLimitProblem] = useState<string | null>(null);
+  const [codeProblem, setCodeProblem] = useState<string | null>(null);
   const [codeNotice, setCodeNotice] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const valueRef = useRef<HTMLInputElement>(null);
@@ -72,6 +115,7 @@ export function CreateCouponDialog({
     setLimit('');
     setValueProblem(null);
     setLimitProblem(null);
+    setCodeProblem(null);
     create.reset();
   };
 
@@ -92,12 +136,20 @@ export function CreateCouponDialog({
   // The dialog has no trigger of its own, so it hands focus back itself.
   const { onCloseAutoFocus } = useReturnFocus(open);
 
+  const priceLimitProblem = `Enter an amount no higher than the course price, ${formatPrice(priceAmount, currency)}`;
+
   const submit = async () => {
     if (create.isPending) {
       return;
     }
     setValueProblem(null);
     setLimitProblem(null);
+    setCodeProblem(null);
+    if (code.trim() !== '' && !CODE_PATTERN.test(code.trim())) {
+      setCodeProblem(CODE_FORMAT_PROBLEM);
+      codeRef.current?.focus();
+      return;
+    }
     let amount: number | undefined;
     if (type === 'percent') {
       const percent = /^\d+$/.test(value.trim())
@@ -115,6 +167,11 @@ export function CreateCouponDialog({
         setValueProblem(
           'Enter an amount with at most two decimals, at least 1.00',
         );
+        valueRef.current?.focus();
+        return;
+      }
+      if (amount > priceAmount) {
+        setValueProblem(priceLimitProblem);
         valueRef.current?.focus();
         return;
       }
@@ -143,9 +200,19 @@ export function CreateCouponDialog({
       });
       onCreated(created.code);
     } catch (error) {
-      // Shown in the dialog; a duplicate shows on the Code field.
-      if (isDuplicate(error)) {
+      // A refusal that names a field shows on it; the rest show in the dialog.
+      const refused = fieldRefusal(error, priceLimitProblem);
+      if (refused?.field === 'code') {
         codeRef.current?.focus();
+      } else if (refused?.field === 'value') {
+        valueRef.current?.focus();
+      }
+      // The price changed since the screen loaded: reload it, so the
+      // message and the next check use the price the server holds.
+      if (isAbovePrice(error)) {
+        void queryClient.invalidateQueries(
+          trpc.course.view.queryFilter({ courseId }),
+        );
       }
       return;
     }
@@ -154,7 +221,13 @@ export function CreateCouponDialog({
     void queryClient.invalidateQueries(trpc.coupon.list.pathFilter());
   };
 
-  const duplicate = create.isError && isDuplicate(create.error);
+  const refused = create.isError
+    ? fieldRefusal(create.error, priceLimitProblem)
+    : null;
+  const codeShown =
+    codeProblem ?? (refused?.field === 'code' ? refused.message : null);
+  const valueShown =
+    valueProblem ?? (refused?.field === 'value' ? refused.message : null);
   const pending = create.isPending;
 
   return (
@@ -187,7 +260,7 @@ export function CreateCouponDialog({
             </DialogDescription>
           </DialogHeader>
 
-          {create.isError && !duplicate && (
+          {create.isError && refused === null && (
             <ErrorAlert type="error" header="Couldn't create the code">
               {apiErrorMessage(create.error)}
             </ErrorAlert>
@@ -201,11 +274,12 @@ export function CreateCouponDialog({
                 ref={codeRef}
                 value={code}
                 autoComplete="off"
-                aria-invalid={duplicate || undefined}
+                aria-invalid={codeShown !== null || undefined}
                 aria-describedby="coupon-code-help"
                 onChange={(event) => {
                   setCode(event.target.value);
                   setCodeNotice(null);
+                  setCodeProblem(null);
                   create.reset();
                 }}
               />
@@ -227,14 +301,13 @@ export function CreateCouponDialog({
             <p
               id="coupon-code-help"
               className={
-                duplicate
+                codeShown !== null
                   ? 'text-sm text-destructive'
                   : 'text-xs text-muted-foreground'
               }
             >
-              {duplicate
-                ? apiErrorMessage(create.error)
-                : 'Leave empty to generate a code, or enter 4 to 24 letters, digits or dashes.'}
+              {codeShown ??
+                'Leave empty to generate a code, or enter 4 to 24 letters, digits or dashes.'}
             </p>
           </div>
 
@@ -263,15 +336,19 @@ export function CreateCouponDialog({
                 inputMode="decimal"
                 value={value}
                 autoComplete="off"
-                aria-invalid={valueProblem !== null || undefined}
+                aria-invalid={valueShown !== null || undefined}
                 aria-describedby={
-                  valueProblem !== null ? 'coupon-value-error' : undefined
+                  valueShown !== null ? 'coupon-value-error' : undefined
                 }
-                onChange={(event) => setValue(event.target.value)}
+                onChange={(event) => {
+                  setValue(event.target.value);
+                  setValueProblem(null);
+                  create.reset();
+                }}
               />
-              {valueProblem !== null && (
+              {valueShown !== null && (
                 <p id="coupon-value-error" className="text-sm text-destructive">
-                  {valueProblem}
+                  {valueShown}
                 </p>
               )}
             </div>

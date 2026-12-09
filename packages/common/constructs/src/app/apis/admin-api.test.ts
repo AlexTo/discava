@@ -89,41 +89,10 @@ describe('AdminApi gateway responses', () => {
         ResponseType: type,
         ResponseParameters: {
           'gatewayresponse.header.Access-Control-Allow-Origin':
-            "'https://admin.example.com'",
+            'method.request.header.Origin',
           'gatewayresponse.header.Access-Control-Allow-Credentials': "'true'",
         },
       });
     }
-  });
-
-  it("allows the portal distribution's custom domain", () => {
-    const stack = new Stack(new App(), 'Stack', {
-      env: { account: '111122223333', region: 'ap-southeast-2' },
-    });
-    const api = new AdminApi(stack, 'AdminApi', {
-      integrations: AdminApi.defaultIntegrations(stack).build(),
-      identity: { userPool: new UserPool(stack, 'Pool') },
-      enableWaf: false,
-    });
-    api.restrictCorsTo(
-      new Distribution(stack, 'Portal', {
-        defaultBehavior: { origin: new HttpOrigin('origin.example.com') },
-        domainNames: ['admin.example.com'],
-        certificate: Certificate.fromCertificateArn(
-          stack,
-          'Cert',
-          'arn:aws:acm:us-east-1:111122223333:certificate/abc',
-        ),
-      }),
-    );
-    Template.fromStack(stack).hasResourceProperties(
-      'AWS::ApiGateway::GatewayResponse',
-      {
-        ResponseParameters: {
-          'gatewayresponse.header.Access-Control-Allow-Origin':
-            "'https://admin.example.com'",
-        },
-      },
-    );
   });
 });

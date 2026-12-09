@@ -27,11 +27,19 @@ import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard'
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
+import { formatDate } from '@discava/common-web-utils/date-time';
+import { useRuntimeConfig } from '@discava/common-web-utils/runtime-config';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
+import {
+  Link,
+  useNavigate,
+  useRouterState,
+  useSearch,
+} from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useAdminApi } from '../../api';
 import { certificatesSearch } from '../-search';
+import { parseCertificateRef } from './certificate-ref';
 
 export const NOTE_MAX = 500;
 
@@ -47,7 +55,7 @@ const REASONS: { value: Reason; label: string }[] = [
 const reasonLabel = (reason: string | undefined) =>
   REASONS.find((r) => r.value === reason)?.label ?? 'Other';
 
-const date = (iso: string) => new Date(iso).toLocaleDateString();
+const date = formatDate;
 
 function RevokeDialog({
   certificateId,
@@ -294,6 +302,7 @@ function Certificate({
   // The button that replaces the one used, once the certificate has refetched.
   const focusNext = useRef<'revoke' | 'restore'>(undefined);
   const status = query.data?.status;
+  const { portals } = useRuntimeConfig();
 
   const placeFocus = () => {
     const button = (
@@ -322,8 +331,8 @@ function Certificate({
     if (notFound) {
       return (
         <ErrorAlert type="info" header="No certificate has this ID">
-          Check the ID against the certificate's page or PDF. IDs look like
-          7V0Y-TKB5-6T6K-RPB3.
+          Paste the certificate's link or its ID, from its page or PDF. IDs look
+          like 7V0Y-TKB5-6T6K-RPB3.
         </ErrorAlert>
       );
     }
@@ -354,6 +363,25 @@ function Certificate({
           <p className="text-sm text-muted-foreground">
             {cert.courseTitle} ·{' '}
             <span className="break-all">{cert.certificateId}</span>
+          </p>
+          <p className="flex flex-wrap gap-x-4 text-sm">
+            {portals?.StudentPortal && (
+              <a
+                href={`${portals.StudentPortal}/certificates/${cert.certificateId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-4"
+              >
+                Open the public page (opens in a new tab)
+              </a>
+            )}
+            <Link
+              to="/courses/$courseId"
+              params={{ courseId: cert.courseId }}
+              className="underline underline-offset-4"
+            >
+              Open the course
+            </Link>
           </p>
           <p className="text-xs text-muted-foreground">
             {`Completed ${date(cert.completedAt)} · Issued ${date(cert.issuedAt)}`}
@@ -474,7 +502,7 @@ export function CertificatesScreen() {
       <header>
         <h1 className="text-2xl font-semibold">Certificates</h1>
         <p className="text-sm text-muted-foreground">
-          Look up a certificate by its ID to revoke or restore it.
+          Look up a certificate by its link or ID to revoke or restore it.
         </p>
       </header>
       <form
@@ -483,16 +511,18 @@ export function CertificatesScreen() {
         onSubmit={(event) => {
           event.preventDefault();
           if (input.trim() === '') {
-            setProblem('Enter a certificate ID.');
+            setProblem('Enter a certificate link or ID.');
             idField.current?.focus();
             return;
           }
-          void navigate({ search: { id: input.trim() } });
+          const id = parseCertificateRef(input);
+          setInput(id);
+          void navigate({ search: { id } });
         }}
       >
         <div className="flex items-end gap-2">
           <div className="flex-1 space-y-1">
-            <Label htmlFor="certificate-id">Certificate ID</Label>
+            <Label htmlFor="certificate-id">Certificate link or ID</Label>
             <Input
               id="certificate-id"
               ref={idField}

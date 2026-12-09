@@ -351,13 +351,16 @@ export function CoursePlayerLayout({
     <PageContainer>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <PageBreadcrumbs crumbs={crumbs} className="min-w-0" />
-        <Link
-          to="/learn/$courseId"
-          params={{ courseId }}
-          className="shrink-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Course page
-        </Link>
+        {/* Archived (and taken-down) courses have no public landing page. */}
+        {course.status === 'archived' ? null : (
+          <Link
+            to="/learn/$courseId"
+            params={{ courseId }}
+            className="inline-flex min-h-6 shrink-0 items-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Course page
+          </Link>
+        )}
       </div>
 
       <div className="mt-5 flex flex-wrap items-end justify-between gap-4">

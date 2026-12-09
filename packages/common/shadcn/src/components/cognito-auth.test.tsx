@@ -5,15 +5,26 @@
 
 import { RuntimeConfigContext } from '@discava/common-web-utils/runtime-config';
 import { render, screen, waitFor } from '@testing-library/react';
+import { WebStorageStateStore } from 'oidc-client-ts';
 import type { AuthContextProps } from 'react-oidc-context';
 import { describe, expect, it, vi } from 'vitest';
 
 const authState = vi.hoisted(() => ({
   value: { isLoading: false, error: undefined } as Partial<AuthContextProps>,
 }));
+const providerProps = vi.hoisted(() => ({
+  value: undefined as Record<string, unknown> | undefined,
+}));
 vi.mock('react-oidc-context', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-oidc-context')>();
-  return { ...actual, useAuth: () => authState.value };
+  return {
+    ...actual,
+    useAuth: () => authState.value,
+    AuthProvider: (props: Record<string, unknown>) => {
+      providerProps.value = props;
+      return actual.AuthProvider(props as never);
+    },
+  };
 });
 
 const { default: CognitoAuth } = await import('./cognito-auth');
@@ -43,6 +54,18 @@ describe('CognitoAuth', () => {
       screen.getByText('Runtime config configuration error'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
+  });
+
+  it('keeps the signed-in user in localStorage so a new tab is signed in too', () => {
+    authState.value = { isLoading: false, error: undefined };
+
+    renderAuth({ localOidc: { authority: 'http://local', clientId: 'x' } });
+
+    const { userStore } = providerProps.value as {
+      userStore: { _store: Storage };
+    };
+    expect(userStore).toBeInstanceOf(WebStorageStateStore);
+    expect(userStore._store).toBe(window.localStorage);
   });
 
   it('shows a spinner while signing in', async () => {

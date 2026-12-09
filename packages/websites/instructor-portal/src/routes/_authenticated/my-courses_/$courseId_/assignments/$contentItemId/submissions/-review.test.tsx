@@ -151,6 +151,15 @@ describe('Review page', () => {
     expect(screen.getByText(/by Ines/)).toBeVisible();
   });
 
+  it('shows the submission time in the portal date format, without seconds', async () => {
+    render(() => view());
+
+    const submitted = await screen.findByText(/^Submitted /);
+    expect(submitted).toHaveTextContent(
+      /^Submitted \d{1,2} \w{3} 2026, \d{1,2}:\d{2}\s(am|pm)$/,
+    );
+  });
+
   it('offers Try again when the submission fails to load', async () => {
     let attempts = 0;
     const { user } = render(() => {

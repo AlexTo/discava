@@ -127,3 +127,45 @@ test('every instructor page has a title, one h1 and one main', async ({
     await screenshot(page, 'course analytics breadcrumb without its title');
   });
 });
+
+// The profile page counts the display name, says what is wrong with a long
+// one, and asks before a link throws unsaved edits away.
+test('the profile page guards unsaved edits and explains a long display name', async ({
+  page,
+}) => {
+  await page.goto(`${PORTALS.instructor}/`);
+  await signIn(page, newUser('Pia', ['instructor']));
+  await page.goto(`${PORTALS.instructor}/profile`);
+  const name = page.getByLabel('Display name');
+  await expect(name).toBeVisible();
+
+  await test.step('a display name over 60 characters says how to fix it', async () => {
+    const saved = await name.inputValue();
+    await name.fill('x'.repeat(61));
+    await expect(
+      page.getByText('Keep the display name under 60 characters'),
+    ).toBeVisible();
+    await screenshot(page, 'profile display name over 60 characters');
+    await name.fill(saved);
+    await expect(
+      page.getByText(`${saved.length} / 60 characters`),
+    ).toBeVisible();
+  });
+
+  await test.step('leaving with an edit asks first, and Stay keeps it', async () => {
+    await page.getByLabel('Bio').fill('Unsaved words');
+    await page.getByRole('link', { name: 'Earnings' }).first().click();
+    await expect(page.getByText('Leave without saving?')).toBeVisible();
+    await screenshot(page, 'profile leave without saving prompt');
+    await page.getByRole('button', { name: 'Stay' }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page.getByLabel('Bio')).toHaveValue('Unsaved words');
+  });
+
+  await test.step('saving keeps the saved words in the fields', async () => {
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Profile saved.')).toBeVisible();
+    await expect(page.getByLabel('Bio')).toHaveValue('Unsaved words');
+    await screenshot(page, 'profile saved keeps the saved bio');
+  });
+});

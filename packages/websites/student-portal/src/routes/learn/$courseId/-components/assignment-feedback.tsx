@@ -56,7 +56,7 @@ export function AssignmentFeedback({ rounds }: { rounds: FeedbackRound[] }) {
   }
   return (
     <Collapsible className="space-y-3">
-      <CollapsibleTrigger className="text-sm font-medium underline-offset-4 hover:underline">
+      <CollapsibleTrigger className="inline-flex min-h-6 items-center text-sm font-medium underline-offset-4 hover:underline">
         Earlier feedback ({rounds.length})
       </CollapsibleTrigger>
       <CollapsibleContent>

@@ -145,6 +145,32 @@ describe('EnrolmentActions', () => {
     expect(dialog.querySelector('button svg[class*="arrow"]')).toBeNull();
   });
 
+  it('with continueTo, closing the "You\'re enrolled" dialog with Escape focuses Start learning, not the page body', async () => {
+    const { user } = renderWithCoreApi(
+      <EnrolmentActions
+        courseId="course-1"
+        courseTitle="Linear Algebra"
+        continueTo={{ lessonId: 'lesson-1' }}
+      />,
+      {
+        handlers: {
+          'course.myEnrolment': () => null,
+          'course.enrol': () => enrolment(),
+        },
+      },
+    );
+
+    await user.click(await enrolButton());
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(
+      screen.getByRole('link', { name: 'Start learning' }),
+    );
+  });
+
   it('shows an enrolled student their progress and a way back in', async () => {
     const { calls } = renderPreview({
       'course.myEnrolment': () => enrolment({ progressPercent: 40 }),

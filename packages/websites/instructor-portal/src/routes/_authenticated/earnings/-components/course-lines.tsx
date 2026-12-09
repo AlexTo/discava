@@ -5,7 +5,7 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
-import { Button } from '@discava/common-shadcn/components/ui/button';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useInstructorApi } from '../../../../api';
@@ -15,9 +15,11 @@ import type { Period } from './period';
 /** The orders behind one course's row, 50 at a time, with no buyer shown. */
 export function CourseLines({
   courseId,
+  courseTitle,
   period,
 }: {
   courseId: string;
+  courseTitle: string;
   period: Period;
 }) {
   const trpc = useInstructorApi();
@@ -47,7 +49,12 @@ export function CourseLines({
   }
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label={`Orders for ${courseTitle}`}
+        className="overflow-x-auto rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
         <table aria-label="Orders" className="w-full text-left text-sm">
           <thead className="border-b text-muted-foreground">
             <tr>
@@ -101,15 +108,16 @@ export function CourseLines({
         </ErrorAlert>
       ) : null}
       {query.hasNextPage && !query.isFetchNextPageError ? (
-        <Button
+        <PendingButton
           type="button"
           variant="outline"
           size="sm"
-          disabled={query.isFetchingNextPage}
+          pending={query.isFetchingNextPage}
+          pendingLabel="Loading…"
           onClick={() => query.fetchNextPage()}
         >
-          {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
-        </Button>
+          Load more
+        </PendingButton>
       ) : null}
     </div>
   );

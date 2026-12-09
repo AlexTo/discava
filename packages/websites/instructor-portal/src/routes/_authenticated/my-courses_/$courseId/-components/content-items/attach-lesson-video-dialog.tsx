@@ -41,6 +41,7 @@ import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useInstructorApi } from '../../../../../../api';
 import { putFileWithProgress } from '../../../../../../lib/put-file-with-progress';
+import { ITEM_BUTTON_FADE, ROW_CONTROLS } from '../sortable-list';
 import { studentActivityNote } from '../student-activity';
 import type { VideoItem } from './video-questions/video-questions-form';
 import {
@@ -496,6 +497,7 @@ export function RemoveLessonVideoButton({
   title,
   archive,
   students = 0,
+  onRemoved,
 }: {
   courseId: string;
   moduleId: string;
@@ -507,8 +509,15 @@ export function RemoveLessonVideoButton({
   archive: boolean;
   // How many students have used it, for the warning on archiving.
   students?: number;
+  // Called once it's removed, so the list can move focus again after it
+  // redraws.
+  onRemoved?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Where focus goes once the video is gone: the next row's controls, else the
+  // previous row's, else the lesson's own.
+  const afterRemoval = useRef<HTMLElement | null>(null);
   const { course, contentItem } = useInstructorApi();
   const queryClient = useQueryClient();
   const {
@@ -531,16 +540,27 @@ export function RemoveLessonVideoButton({
     >
       <AlertDialogTrigger asChild>
         <Button
+          ref={triggerRef}
           variant="ghost"
           size="icon-sm"
           type="button"
           aria-label={`Remove ${title}`}
-          className="-ml-2 transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+          className={cn('-ml-2', ITEM_BUTTON_FADE)}
         >
           <Trash2 />
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="sm:max-w-md">
+      <AlertDialogContent
+        className="sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          const target = afterRemoval.current;
+          afterRemoval.current = null;
+          if (target?.isConnected) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {archive ? 'Archive video' : 'Remove video'}
@@ -573,10 +593,11 @@ export function RemoveLessonVideoButton({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
             variant={archive ? 'default' : 'destructive'}
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel={archive ? 'Archiving…' : 'Removing…'}
             onClick={async () => {
               try {
                 await removeContentItem({
@@ -589,20 +610,28 @@ export function RemoveLessonVideoButton({
                 // Surfaced via the error above; keep the dialog open.
                 return;
               }
+              const row = triggerRef.current?.closest('[data-content-row]');
+              // The add buttons follow the last row, so a sibling only counts
+              // if it is a row.
+              const neighbour = [
+                row?.nextElementSibling,
+                row?.previousElementSibling,
+              ].find((element) => element?.matches('[data-content-row]'));
+              afterRemoval.current =
+                neighbour?.querySelector<HTMLElement>(ROW_CONTROLS) ??
+                row
+                  ?.closest('article')
+                  ?.querySelector<HTMLElement>('button, a[href]') ??
+                null;
               setOpen(false);
+              onRemoved?.();
               void queryClient.invalidateQueries({
                 queryKey: course.view.queryKey({ courseId }),
               });
             }}
           >
-            {archive
-              ? isPending
-                ? 'Archiving…'
-                : 'Archive video'
-              : isPending
-                ? 'Removing…'
-                : 'Remove video'}
-          </Button>
+            {archive ? 'Archive video' : 'Remove video'}
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

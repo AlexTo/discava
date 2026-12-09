@@ -418,6 +418,26 @@ test('the caption languages card fits a phone and each checkbox is one target', 
     await chooseCaptionLanguages(page, title, ['Spanish']);
     await expectNoSidewaysScroll(page);
   });
+
+  await test.step('at the limit, the disabled languages say why', async () => {
+    const limitMessage = card.getByText(
+      /^\d+ of \d+ languages chosen\. Untick one to choose another\.$/,
+    );
+    // Tick every box still enabled until the limit is reached.
+    for (const box of await card.getByRole('checkbox').all()) {
+      if (await limitMessage.isVisible()) break;
+      if (await box.isEnabled()) await box.check();
+    }
+    await expect(limitMessage).toBeVisible();
+    await expect(
+      card.getByRole('checkbox', { disabled: true }).first(),
+    ).toBeVisible();
+    await expect(card.getByRole('list')).toHaveAccessibleDescription(
+      await limitMessage.innerText(),
+    );
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'caption languages at the limit at phone width');
+  });
 });
 
 test('transcript search results fit a phone, even for a 70-character word', async ({
@@ -501,6 +521,10 @@ test('the course home and the Up next lines fit a phone with long names', async 
       page.getByRole('heading', { level: 2, name: 'About this course' }),
     ).toBeVisible();
     await expectNoSidewaysScroll(page);
+    await expectTargetAtLeast24(
+      page.getByRole('link', { name: 'Course page' }),
+    );
+    await screenshot(page, 'course home Course page link at phone width');
     await screenshot(page, 'course home with long names at phone width', {
       fullPage: true,
     });

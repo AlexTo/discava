@@ -121,7 +121,13 @@ export const UploadRequirementItemSchema = z.object({
   contentItemId: entityId().max(128),
   lessonId: entityId().max(128),
   title: z.string(),
-  state: z.enum(['met', 'not-submitted', 'awaiting-grade', 'below-score']),
+  state: z.enum([
+    'met',
+    'not-submitted',
+    'awaiting-grade',
+    'resubmission-requested',
+    'below-score',
+  ]),
   // The caller's returned score, once there is one.
   scorePercent: z.number().optional(),
 });

@@ -53,6 +53,12 @@ function SortableItem({
 
 // A row's controls other than its drag handle: the handle goes when the list
 // drops below two rows, so it can't be where focus is sent.
+// A row's buttons fade out until it is hovered or one has focus, but only where
+// a pointer can hover: on a touch tablet (768px or wider) they would be
+// tappable yet invisible.
+export const ITEM_BUTTON_FADE =
+  'transition-opacity [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:group-hover/resource:opacity-100 focus-visible:opacity-100';
+
 export const ROW_CONTROLS = 'button:not([data-drag-handle]), a[href]';
 
 // The grip a row is dragged by. Being the handle, rather than the whole row,

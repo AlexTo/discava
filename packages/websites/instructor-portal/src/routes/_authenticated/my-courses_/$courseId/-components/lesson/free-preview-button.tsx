@@ -13,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@discava/common-shadcn/components/ui/alert-dialog';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -107,9 +106,10 @@ export function FreePreviewButton({
 
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button
+            <PendingButton
               type="button"
-              disabled={mutation.isPending}
+              pending={mutation.isPending}
+              pendingLabel="Saving…"
               onClick={async () => {
                 try {
                   await set(true);
@@ -120,8 +120,8 @@ export function FreePreviewButton({
                 setOpen(false);
               }}
             >
-              {mutation.isPending ? 'Saving…' : 'Make free preview'}
-            </Button>
+              Make free preview
+            </PendingButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

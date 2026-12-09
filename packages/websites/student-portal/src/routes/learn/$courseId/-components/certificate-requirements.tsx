@@ -39,6 +39,7 @@ const UPLOAD_STATE_TEXT = {
   met: 'Done',
   'not-submitted': 'Not submitted',
   'awaiting-grade': 'Waiting to be graded',
+  'resubmission-requested': 'Resubmission requested',
 } as const;
 
 const requirementLabel = (requirement: {

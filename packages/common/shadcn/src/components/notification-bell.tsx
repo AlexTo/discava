@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { Bell } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Skeleton } from './ui/skeleton';
@@ -18,6 +19,13 @@ export interface NotificationBellItem {
   read: boolean;
 }
 
+// Where an item goes: a real address, so it opens in a new tab. `portalLabel`
+// names another portal the link leads to, and is null for this portal.
+export interface NotificationBellLink {
+  href: string;
+  portalLabel: string | null;
+}
+
 export interface NotificationBellProps {
   unreadCount: number;
   items: NotificationBellItem[];
@@ -27,7 +35,13 @@ export interface NotificationBellProps {
   // Controlled by the portal, which closes the list when an item is selected.
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelect: (item: NotificationBellItem) => void;
+  linkFor: (item: NotificationBellItem) => NotificationBellLink;
+  // Called on a click or middle-click of an item's link, which the portal may
+  // leave to the browser or take over (see the portal's container).
+  onSelect: (
+    item: NotificationBellItem,
+    event: MouseEvent<HTMLAnchorElement>,
+  ) => void;
   onMarkAllRead: () => void;
   onLoadMore: () => void;
   onRetry: () => void;
@@ -53,6 +67,12 @@ const relativeTime = (iso: string, now = Date.now()) => {
   return 'just now';
 };
 
+const absoluteTime = (iso: string) =>
+  new Date(iso).toLocaleString('en', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
 // The bell in a portal's header: a badge with the unread count, and a popover
 // listing the newest notifications. Presentational; the portal supplies the
 // data and what selecting an item does.
@@ -64,6 +84,7 @@ export function NotificationBell({
   hasMore,
   open,
   onOpenChange,
+  linkFor,
   onSelect,
   onMarkAllRead,
   onLoadMore,
@@ -130,44 +151,59 @@ export function NotificationBell({
             </p>
           ) : (
             <ul>
-              {items.map((item) => (
-                <li key={item.position} className="border-b last:border-b-0">
-                  <button
-                    type="button"
-                    className="flex w-full cursor-pointer items-start gap-2 px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent"
-                    onClick={() => onSelect(item)}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`mt-1.5 size-2 shrink-0 rounded-full ${
-                        item.read ? 'bg-transparent' : 'bg-primary'
-                      }`}
-                    />
-                    <span className="min-w-0 flex-1">
+              {items.map((item) => {
+                const { href, portalLabel } = linkFor(item);
+                return (
+                  <li key={item.position} className="border-b last:border-b-0">
+                    <a
+                      href={href}
+                      {...(portalLabel
+                        ? { target: '_blank', rel: 'noopener noreferrer' }
+                        : {})}
+                      className="flex w-full cursor-pointer items-start gap-2 px-3 py-2 text-left outline-none hover:bg-accent focus-visible:bg-accent"
+                      onClick={(event) => onSelect(item, event)}
+                      onAuxClick={(event) => {
+                        if (event.button === 1) onSelect(item, event);
+                      }}
+                    >
                       <span
-                        className={`block text-sm ${
-                          item.read ? 'font-normal' : 'font-semibold'
+                        aria-hidden="true"
+                        className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                          item.read ? 'bg-transparent' : 'bg-primary'
                         }`}
-                      >
-                        {!item.read ? (
-                          <span className="sr-only">Unread: </span>
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={`block text-sm ${
+                            item.read ? 'font-normal' : 'font-semibold'
+                          }`}
+                        >
+                          {!item.read ? (
+                            <span className="sr-only">Unread: </span>
+                          ) : null}
+                          {item.title}
+                        </span>
+                        <span className="line-clamp-2 block text-sm text-muted-foreground">
+                          {item.body}
+                        </span>
+                        {portalLabel ? (
+                          <span className="block text-xs text-muted-foreground">
+                            {`Opens the ${portalLabel} in a new tab`}
+                          </span>
                         ) : null}
-                        {item.title}
+                        <time
+                          className="block text-xs text-muted-foreground"
+                          dateTime={item.occurredAt}
+                        >
+                          {relativeTime(item.occurredAt)}
+                          {' · '}
+                          {absoluteTime(item.occurredAt)}
+                        </time>
                       </span>
-                      <span className="line-clamp-2 block text-sm text-muted-foreground">
-                        {item.body}
-                      </span>
-                      <time
-                        className="block text-xs text-muted-foreground"
-                        dateTime={item.occurredAt}
-                        title={new Date(item.occurredAt).toLocaleString()}
-                      >
-                        {relativeTime(item.occurredAt)}
-                      </time>
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {hasMore && !isLoading && !isError ? (

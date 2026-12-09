@@ -49,6 +49,13 @@ export const createCourseEntity = async () =>
         imageKey: {
           type: 'string',
         },
+        // When an instructor last added, replaced or removed the preview
+        // video. Admin review reads it as a change to the course: the preview
+        // is its own record, so processing never touches it. Always written
+        // with the same `updatedAt`.
+        previewChangedAt: {
+          type: 'string',
+        },
         // Set when the course is first published and never cleared. A course
         // with this set has been open to students, so archiving and
         // restoring it can't send it back to draft, where deletes are

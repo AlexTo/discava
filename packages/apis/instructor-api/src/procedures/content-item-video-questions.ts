@@ -10,6 +10,7 @@ import {
   requireNotArchived,
 } from '../helpers/curriculum-guards.js';
 import { hashQuizQuestions } from '../helpers/quiz-hash.js';
+import { requireNoCaseOnlyQuestionIdReuse } from '../helpers/quiz-question-ids.js';
 import { courseInstructorProcedure } from '../init.js';
 import {
   type IUpdateVideoQuestionsOutput,
@@ -88,6 +89,15 @@ export const updateContentItemVideoQuestions = courseInstructorProcedure(
     if ((existing.quizVersion ?? 0) !== quizVersion) {
       throw staleVersion();
     }
+
+    await requireNoCaseOnlyQuestionIdReuse(coreTable, {
+      courseId,
+      contentItemId,
+      existingQuestionIds: (existing.questions ?? []).map(
+        (q: { questionId: string }) => q.questionId,
+      ),
+      questionIds: questions.map((q) => q.questionId),
+    });
 
     // One transaction: the module and lesson still active, the item itself
     // not archived, and its questions still at the version the editor

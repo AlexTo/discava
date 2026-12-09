@@ -17,7 +17,7 @@ interface Line {
 }
 
 const LINK_CLASS =
-  'font-medium text-primary underline-offset-4 hover:underline';
+  'inline-flex min-h-6 items-center font-medium text-primary underline-offset-4 hover:underline';
 
 /**
  * Five things that make the public page persuasive, each ticked or not and

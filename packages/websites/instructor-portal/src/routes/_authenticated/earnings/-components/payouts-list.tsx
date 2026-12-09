@@ -56,7 +56,12 @@ export function PayoutsList({
         ) : overview.data.payouts.length === 0 ? (
           <p className="text-sm text-muted-foreground">No payouts yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label="Payouts"
+            className="overflow-x-auto rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
             <table aria-label="Payouts" className="w-full text-left text-sm">
               <thead className="border-b text-muted-foreground">
                 <tr>

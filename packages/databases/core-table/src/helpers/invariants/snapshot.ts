@@ -67,6 +67,7 @@ export interface TableSnapshot {
     | 'status'
     | 'publishedAt'
     | 'updatedAt'
+    | 'previewChangedAt'
     | 'submittedForReviewAt'
     | 'takedown'
     | 'lastChildOrder'
