@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type { IPaymentStatus } from '@discava/admin-api';
+import { formatDateTime } from '@discava/common-web-utils/date-time';
 
 export type PaymentChange = IPaymentStatus['changes'][number];
 
-export const formatWhen = (iso: string) => new Date(iso).toLocaleString();
+export const formatWhen = formatDateTime;
 
 export const keyEnding = (last4: string) => `Key ending ····${last4}`;
 
