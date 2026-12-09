@@ -393,8 +393,13 @@ test('the course editor fits a phone', async ({ page }) => {
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
     await expectDialogFits(dialog);
-    await expectOnScreen(dialog.getByRole('button', { name: 'Cancel' }));
-    await expectOnScreen(dialog.getByRole('button', { name: 'Delete lesson' }));
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeVisible();
+    await expectOnScreen(cancel);
+    // The course is published, so the action reads "Archive lesson".
+    const action = dialog.getByRole('button', { name: 'Archive lesson' });
+    await expect(action).toBeVisible();
+    await expectOnScreen(action);
     await screenshot(page, 'remove lesson with a long word in the title');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
