@@ -148,7 +148,6 @@ test('the home page queues work waiting for grading across courses', async ({
       await expect(page.getByText(sample)).toHaveCount(0);
     }
     await screenshot(page, 'grading queue on the home page');
-    await screenshot(page, 'grading queue with its count labelled waiting');
   });
 
   await test.step('an entry opens its review page, and returning it empties its place', async () => {
@@ -162,5 +161,54 @@ test('the home page queues work waiting for grading across courses', async ({
     await expect(queue.getByRole('link')).toHaveText([/Sam/]);
     await expect(queue.getByRole('link', { name: /Tess/ })).toHaveCount(0);
     await screenshot(page, 'grading queue after returning one');
+  });
+});
+
+// The home page lists the longest-waiting ten, says so, and loads the rest.
+test('the home page says how much of a long grading queue it lists and loads the rest', async ({
+  page,
+}) => {
+  const waiting = 12;
+  const ivy = newUser('Ivy', ['instructor']);
+  const instructor = await apiUserFor(ivy);
+  const course = await createUploadAssignmentCourse(instructor, {
+    courseTitle: uniqueName('E2E long queue course'),
+    assignmentTitle: 'Essay',
+  });
+  const students = await Promise.all(
+    Array.from({ length: waiting }, (_, i) =>
+      apiUser(`Queue${i + 1}`, ['student']),
+    ),
+  );
+  for (const student of students) {
+    await student.core.course.enrol.mutate({ courseId: course.courseId });
+    await student.core.assignment.submit.mutate(
+      await uploadSubmissionFile(student, course, 'a.txt', Buffer.from('a')),
+    );
+  }
+
+  await page.goto(`${PORTALS.instructor}/`);
+  await signIn(page, ivy);
+  const queue = page.getByRole('region', { name: 'Waiting for grading' });
+
+  await test.step('it lists ten of them and says how many wait in all', async () => {
+    await expect(queue.getByRole('link')).toHaveCount(10);
+    await expect(
+      queue.getByText(`${waiting} waiting`, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      queue.getByText(`Showing the 10 longest-waiting of ${waiting}`),
+    ).toBeVisible();
+    await screenshot(page, 'grading queue showing 10 of 12');
+  });
+
+  await test.step('Show all loads the rest and keeps focus on the section', async () => {
+    await queue.getByRole('button', { name: `Show all ${waiting}` }).click();
+    await expect(queue.getByRole('link')).toHaveCount(waiting);
+    await expect(queue.getByText(/Showing the/)).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Waiting for grading' }),
+    ).toBeFocused();
+    await screenshot(page, 'grading queue after show all');
   });
 });

@@ -5,6 +5,7 @@
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
 import { LoadingState } from '@discava/common-shadcn/components/loading-state';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import { Badge } from '@discava/common-shadcn/components/ui/badge';
 import { Button } from '@discava/common-shadcn/components/ui/button';
 import {
@@ -21,7 +22,7 @@ import { getUserIdentity } from '@discava/common-web-utils/user-profile';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { BookOpen, CirclePlus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useInstructorApi } from '../../api';
 import { CreateCourseDialog } from '../../components/create-course-dialog';
@@ -57,6 +58,19 @@ function RouteComponent() {
     ...instructorApi.gradingQueue.list.queryOptions({ limit: queueLimit }),
     placeholderData: keepPreviousData,
   });
+
+  // "Show all" swaps its own control for the longer list, so focus moves to the
+  // section heading once the longer list has arrived.
+  const queueHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [queueExpanding, setQueueExpanding] = useState(false);
+  const queueLoadingMore =
+    queueLimit > HOME_QUEUE_LIMIT && queueQuery.isPlaceholderData;
+  useEffect(() => {
+    if (queueExpanding && !queueQuery.isPlaceholderData) {
+      setQueueExpanding(false);
+      queueHeadingRef.current?.focus();
+    }
+  }, [queueExpanding, queueQuery.isPlaceholderData]);
 
   const activeCourses = coursesQuery.items.filter(
     (course) => course.status !== 'archived',
@@ -98,6 +112,8 @@ function RouteComponent() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2
             id="grading-queue-heading"
+            ref={queueHeadingRef}
+            tabIndex={-1}
             className="text-xl font-semibold tracking-tight"
           >
             Waiting for grading
@@ -123,7 +139,7 @@ function RouteComponent() {
             Nothing is waiting for grading.
           </p>
         ) : (
-          <Card className="py-0">
+          <Card className="py-0" aria-busy={queueLoadingMore}>
             <ul className="divide-y">
               {queueQuery.data.items.map((entry) => (
                 <li
@@ -160,18 +176,22 @@ function RouteComponent() {
                   Showing the {queueQuery.data.items.length} longest-waiting of{' '}
                   {queueQuery.data.total}
                 </p>
-                {queueLimit < MAX_QUEUE_LIMIT && (
-                  <Button
+                {(queueLimit < MAX_QUEUE_LIMIT || queueLoadingMore) && (
+                  <PendingButton
                     variant="outline"
                     size="sm"
                     type="button"
-                    disabled={queueQuery.isPlaceholderData}
-                    onClick={() => setQueueLimit(MAX_QUEUE_LIMIT)}
+                    pending={queueLoadingMore}
+                    pendingLabel="Loading…"
+                    onClick={() => {
+                      setQueueExpanding(true);
+                      setQueueLimit(MAX_QUEUE_LIMIT);
+                    }}
                   >
                     {queueQuery.data.total <= MAX_QUEUE_LIMIT
                       ? `Show all ${queueQuery.data.total}`
                       : `Show ${MAX_QUEUE_LIMIT}`}
-                  </Button>
+                  </PendingButton>
                 )}
               </div>
             )}

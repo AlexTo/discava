@@ -448,13 +448,22 @@ describe('Instructor home: waiting for grading', () => {
   it('says how many of the total it shows and loads the rest on request', async () => {
     const user = userEvent.setup();
     const names = Array.from({ length: 24 }, (_, i) => `Student ${i + 1}`);
+    // The longer list is held back until the test lets it through.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const { instructorCalls } = renderPage(listing([]), {
-      'gradingQueue.list': (input: unknown) => ({
-        total: 24,
-        items: names
-          .slice(0, (input as { limit: number }).limit)
-          .map((name, i) => queueItem(`u${i}`, name)),
-      }),
+      'gradingQueue.list': async (input: unknown) => {
+        const { limit } = input as { limit: number };
+        if (limit > 10) await held;
+        return {
+          total: 24,
+          items: names
+            .slice(0, limit)
+            .map((name, i) => queueItem(`u${i}`, name)),
+        };
+      },
     });
 
     expect(
@@ -465,7 +474,16 @@ describe('Instructor home: waiting for grading', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show all 24' }));
 
+    // The control stays (and says it is working) while the longer list loads.
+    expect(screen.getByRole('button', { name: 'Loading…' })).toBeVisible();
+    release();
     expect(await screen.findByText('Student 24')).toBeVisible();
+    // The control is gone now, so focus moves to the section heading.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Waiting for grading' }),
+      ).toHaveFocus(),
+    );
     expect(screen.getAllByText(/^Student \d+$/)).toHaveLength(24);
     expect(
       screen.queryByRole('button', { name: /Show/ }),
