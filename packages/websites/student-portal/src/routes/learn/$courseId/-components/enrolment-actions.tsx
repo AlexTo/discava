@@ -150,6 +150,11 @@ export function EnrolmentActions({
   const endedRef = useRef<HTMLDivElement>(null);
   const refundStatusRef = useRef<HTMLParagraphElement>(null);
   const focusAfterClose = useRef<'ended' | 'refund' | undefined>(undefined);
+  // Enrolling from a free preview removes the "Enrol now" button that opened
+  // the "You're enrolled" dialog, so closing it focuses the enrolled view's
+  // first control.
+  // Typed as the Button's element; with `asChild` it holds the link.
+  const learnLinkRef = useRef<HTMLButtonElement>(null);
   const leaveReturn = useReturnFocus(leaveOpen);
   const unenrol = useMutation(
     trpc.course.unenrol.mutationOptions({
@@ -387,7 +392,7 @@ export function EnrolmentActions({
     </>
   );
   const learnLink = (label: string) => (
-    <Button className="w-full" size="lg" asChild>
+    <Button ref={learnLinkRef} className="w-full" size="lg" asChild>
       <Link to="/learn/$courseId/home" params={{ courseId }}>
         {label}
       </Link>
@@ -668,7 +673,15 @@ export function EnrolmentActions({
 
       {continueTo ? (
         <Dialog open={enrolledOpen} onOpenChange={setEnrolledOpen}>
-          <DialogContent>
+          <DialogContent
+            onCloseAutoFocus={(event) => {
+              const target = learnLinkRef.current;
+              if (target) {
+                event.preventDefault();
+                target.focus();
+              }
+            }}
+          >
             <DialogHeader>
               <DialogTitle className="text-center">You're enrolled</DialogTitle>
               <DialogDescription className="text-center [overflow-wrap:anywhere]">
