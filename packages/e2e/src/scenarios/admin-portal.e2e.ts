@@ -317,6 +317,13 @@ test('Back to courses keeps the state and title the list was filtered by', async
     page.getByRole('heading', { level: 1, name: title }),
   ).toBeVisible();
   await screenshot(page, 'admin course opened from the Published list');
+  await expect(
+    page.getByRole('list', { name: 'Course links' }).getByRole('listitem'),
+  ).toHaveCount(2);
+  await screenshot(
+    page,
+    'reviews link and learner link as separate items of one list',
+  );
   await page.getByRole('link', { name: 'Back to courses' }).click();
 
   await expect(page).toHaveURL(/\/courses\?state=published&title=/);

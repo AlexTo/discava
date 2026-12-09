@@ -340,24 +340,36 @@ export function CourseReviewScreen() {
                 </span>
               </p>
             )}
-            {REVIEWED_STATES.includes(course.state) && (
-              <Link
-                to="/reviews"
-                search={{ course: courseId, title: undefined }}
-                className="inline-block text-sm underline underline-offset-4"
+            {/* A list with gaps, so two links never run together as one. */}
+            {(REVIEWED_STATES.includes(course.state) || learnerLink) && (
+              <ul
+                aria-label="Course links"
+                className="flex flex-wrap gap-x-4 gap-y-1 text-sm"
               >
-                Reviews of this course
-              </Link>
-            )}
-            {learnerLink && (
-              <a
-                href={learnerLink}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-block text-sm underline underline-offset-4"
-              >
-                Open as a learner (new tab)
-              </a>
+                {REVIEWED_STATES.includes(course.state) && (
+                  <li>
+                    <Link
+                      to="/reviews"
+                      search={{ course: courseId, title: undefined }}
+                      className="underline underline-offset-4"
+                    >
+                      Reviews of this course
+                    </Link>
+                  </li>
+                )}
+                {learnerLink && (
+                  <li>
+                    <a
+                      href={learnerLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      Open as a learner (new tab)
+                    </a>
+                  </li>
+                )}
+              </ul>
             )}
           </section>
 
