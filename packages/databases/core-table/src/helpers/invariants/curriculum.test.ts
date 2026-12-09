@@ -26,6 +26,18 @@ describe('course-has-instructor', () => {
   });
 });
 
+describe('preview-changed-at-not-after-updated-at', () => {
+  it('reports a preview change the course updatedAt does not reach', () => {
+    table.courses[0].previewChangedAt = '2099-01-01T00:00:00.000Z';
+    expectOnly('preview-changed-at-not-after-updated-at');
+  });
+
+  it('accepts a preview change stamped with the course updatedAt', () => {
+    table.courses[0].previewChangedAt = table.courses[0].updatedAt;
+    expect(broken().invariants).toEqual([]);
+  });
+});
+
 describe('instructor-course-updated-at', () => {
   it("reports a courseUpdatedAt that isn't the course's updatedAt", () => {
     table.courseInstructors[0].courseUpdatedAt = '2025-12-31T23:59:59.999Z';
