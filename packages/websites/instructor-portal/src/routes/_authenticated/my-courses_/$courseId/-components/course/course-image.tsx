@@ -109,6 +109,7 @@ function CourseImageDialog({
       description="Shown on course cards and the course page. Drag and zoom to choose the 16:9 area to use."
       fileLabel="Course image file"
       errorHeader="Couldn't save the image"
+      removeErrorHeader="Couldn't remove the image"
       aspect={16 / 9}
       output={COURSE_IMAGE_SIZE}
       current={
