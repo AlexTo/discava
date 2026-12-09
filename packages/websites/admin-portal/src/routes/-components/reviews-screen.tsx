@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@discava/common-shadcn/components/ui/dialog';
+import { Input } from '@discava/common-shadcn/components/ui/input';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
@@ -27,11 +28,17 @@ import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
+import {
+  Link,
+  useNavigate,
+  useRouterState,
+  useSearch,
+} from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useAdminApi } from '../../api';
 import { reviewsSearch } from '../-search';
@@ -224,6 +231,9 @@ function CourseReviews({
     }
   };
 
+  // The first page names the course, so a course opened from a link is named.
+  const course = query.data?.pages[0]?.course;
+
   if (query.isPending) {
     return <LoadingState label="Loading the reviews…" />;
   }
@@ -238,12 +248,24 @@ function CourseReviews({
       </ErrorAlert>
     );
   }
+  const heading = course && (
+    <h2 className="break-words text-lg font-semibold">
+      {`Reviews of ${course.title}`}
+      {course.status === 'archived' && ' (archived)'}
+    </h2>
+  );
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">No reviews yet.</p>;
+    return (
+      <>
+        {heading}
+        <p className="text-sm text-muted-foreground">No reviews yet.</p>
+      </>
+    );
   }
 
   return (
     <>
+      {heading}
       <ul
         ref={list}
         tabIndex={-1}
@@ -358,39 +380,174 @@ function CourseReviews({
   );
 }
 
+// Finds a course by part of its title. The title and the chosen course are in
+// the address, so a link opens the same view.
+function CoursePicker({
+  courseId,
+  title,
+}: {
+  courseId: string;
+  title: string | undefined;
+}) {
+  const trpc = useAdminApi();
+  const navigate = useNavigate({ from: '/reviews' });
+  const [text, setText] = useState(title ?? '');
+  // The address can change under the field (back, a cleared search).
+  useEffect(() => setText(title ?? ''), [title]);
+  const results = useRef<HTMLUListElement>(null);
+  const courses = useInfiniteQuery(
+    trpc.review.courses.infiniteQueryOptions(
+      { title },
+      {
+        getNextPageParam: (lastPage) => lastPage.cursor,
+        placeholderData: keepPreviousData,
+      },
+    ),
+  );
+  const items = courses.data?.pages.flatMap((page) => page.items) ?? [];
+
+  // More courses can unmount its own button, so focus goes to the list.
+  const loadMoreCourses = async () => {
+    await courses.fetchNextPage();
+    results.current?.focus();
+  };
+
+  return (
+    <section
+      aria-labelledby="find-course-heading"
+      className="max-w-xl space-y-3"
+    >
+      <h2 id="find-course-heading" className="sr-only">
+        Find a course
+      </h2>
+      <form
+        role="search"
+        className="space-y-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void navigate({
+            search: (previous) => ({
+              ...previous,
+              title: text.trim() || undefined,
+            }),
+          });
+        }}
+      >
+        <Label htmlFor="review-course-title">Find a course by title</Label>
+        <div className="flex flex-wrap items-start gap-2">
+          <Input
+            id="review-course-title"
+            className="min-w-0 flex-1 basis-60"
+            value={text}
+            maxLength={200}
+            placeholder="Part of a course title"
+            onChange={(event) => setText(event.target.value)}
+          />
+          <Button type="submit" variant="outline">
+            Search
+          </Button>
+          {title !== undefined && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() =>
+                void navigate({
+                  search: (previous) => ({ ...previous, title: undefined }),
+                })
+              }
+            >
+              Clear
+            </Button>
+          )}
+        </div>
+      </form>
+
+      {courses.isPending && <LoadingState label="Loading the courses…" />}
+      {courses.isError && (
+        <ErrorAlert
+          type="error"
+          header="Couldn't load the courses"
+          onRetry={() => courses.refetch()}
+        >
+          {apiErrorMessage(courses.error)}
+        </ErrorAlert>
+      )}
+      {courses.data && items.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {title === undefined
+            ? 'No published or archived courses yet.'
+            : `No published or archived courses have a title containing "${title}".`}
+        </p>
+      )}
+      {items.length > 0 && (
+        <>
+          <ul
+            ref={results}
+            tabIndex={-1}
+            aria-label="Courses"
+            aria-busy={courses.isFetching}
+            className="divide-y rounded-xl border focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {items.map((course) => (
+              <li key={course.courseId}>
+                <Link
+                  to="/reviews"
+                  search={{ course: course.courseId, title }}
+                  aria-current={course.courseId === courseId || undefined}
+                  className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-2 text-sm hover:bg-muted/50 aria-[current]:bg-muted aria-[current]:font-medium"
+                >
+                  <span className="min-w-0 basis-full break-words sm:basis-auto">
+                    {`${course.title}${course.status === 'archived' ? ' (archived)' : ''}`}
+                  </span>{' '}
+                  <span className="text-xs text-muted-foreground">
+                    {`${course.ratingCount} ${course.ratingCount === 1 ? 'rating' : 'ratings'}`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {courses.hasNextPage && (
+            <PendingButton
+              variant="outline"
+              onClick={loadMoreCourses}
+              pending={courses.isFetchingNextPage}
+              pendingLabel="Loading more…"
+            >
+              More courses
+            </PendingButton>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 /**
- * Admin removal of course reviews: pick a published or archived course, then
- * see its reviews of every status and remove a visible one with a reason.
+ * Admin removal of course reviews: find a published or archived course by
+ * title, then see its reviews of every status and remove a visible one with a reason.
  */
 export function ReviewsScreen() {
   usePageTitle('Reviews');
-  const trpc = useAdminApi();
-  const courseId = useSearch({ from: '/reviews' }).course ?? '';
+  const { course, title } = useSearch({ from: '/reviews' });
+  const courseId = course ?? '';
   const navigate = useNavigate({ from: '/reviews' });
   const address = useRouterState({ select: (state) => state.location.search });
 
   // An empty or over-long course is dropped from the address, without adding
   // a step to Back.
   useEffect(() => {
-    if ('course' in address && reviewsSearch(address).course === undefined) {
-      void navigate({ search: { course: undefined }, replace: true });
+    const clean = reviewsSearch(address);
+    const dropped = (['course', 'title'] as const).filter(
+      (key) => key in address && clean[key] === undefined,
+    );
+    if (dropped.length > 0) {
+      void navigate({
+        search: Object.fromEntries(dropped.map((key) => [key, undefined])),
+        replace: true,
+      });
     }
   }, [address, navigate]);
   const [announcement, announce] = useStatusMessage();
-  const picker = useRef<HTMLSelectElement>(null);
-  const courses = useInfiniteQuery(
-    trpc.review.courses.infiniteQueryOptions(
-      {},
-      { getNextPageParam: (lastPage) => lastPage.cursor },
-    ),
-  );
-  const items = courses.data?.pages.flatMap((page) => page.items) ?? [];
-
-  // More courses can unmount its own button, so focus goes to the picker.
-  const loadMoreCourses = async () => {
-    await courses.fetchNextPage();
-    picker.current?.focus();
-  };
 
   return (
     <div className="space-y-6">
@@ -405,61 +562,7 @@ export function ReviewsScreen() {
 
       <StatusMessage {...announcement} visuallyHidden />
 
-      {courses.isPending && <LoadingState label="Loading the courses…" />}
-      {courses.isError && (
-        <ErrorAlert
-          type="error"
-          header="Couldn't load the courses"
-          onRetry={() => courses.refetch()}
-        >
-          {apiErrorMessage(courses.error)}
-        </ErrorAlert>
-      )}
-      {courses.data && items.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No published or archived courses yet.
-        </p>
-      )}
-      {items.length > 0 && (
-        <div className="flex max-w-xl items-end gap-2">
-          <div className="flex-1 space-y-1">
-            <Label htmlFor="review-course">Course</Label>
-            <select
-              id="review-course"
-              ref={picker}
-              className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
-              value={courseId}
-              aria-busy={courses.isFetchingNextPage}
-              onChange={(event) =>
-                void navigate({
-                  search: { course: event.target.value || undefined },
-                })
-              }
-            >
-              <option value="">Choose a course</option>
-              {courseId !== '' &&
-                !items.some((course) => course.courseId === courseId) && (
-                  <option value={courseId}>The course from the link</option>
-                )}
-              {items.map((course) => (
-                <option key={course.courseId} value={course.courseId}>
-                  {`${course.title}${course.status === 'archived' ? ' (archived)' : ''} · ${course.ratingCount} ${course.ratingCount === 1 ? 'rating' : 'ratings'}`}
-                </option>
-              ))}
-            </select>
-          </div>
-          {courses.hasNextPage && (
-            <PendingButton
-              variant="outline"
-              onClick={loadMoreCourses}
-              pending={courses.isFetchingNextPage}
-              pendingLabel="Loading more…"
-            >
-              More courses
-            </PendingButton>
-          )}
-        </div>
-      )}
+      <CoursePicker courseId={courseId} title={title} />
 
       {courseId && (
         <CourseReviews

@@ -264,9 +264,13 @@ test('Escape on Remove review with a reason typed asks before discarding', async
 
   await page.goto(`${PORTALS.admin}/reviews`);
   await signIn(page, newUser('Cara', ['admin']));
-  await page
-    .getByLabel('Course')
-    .selectOption({ label: `${title} · 1 rating` });
+  await page.getByLabel('Find a course by title').fill(title);
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('link', { name: `${title} 1 rating` }).click();
+  await expect(
+    page.getByRole('heading', { name: `Reviews of ${title}` }),
+  ).toBeVisible();
+  await screenshot(page, 'Reviews found by title, the course named');
   await page.getByRole('button', { name: /^Remove .* review$/ }).click();
   await page.getByLabel('Reason').fill('Abusive language');
 

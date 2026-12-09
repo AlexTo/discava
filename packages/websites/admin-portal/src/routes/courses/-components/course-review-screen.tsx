@@ -209,6 +209,9 @@ function RestoreDialog({
   );
 }
 
+// Published and archived (including taken down) courses can have reviews.
+const REVIEWED_STATES: CourseState[] = ['published', 'archived', 'taken_down'];
+
 /** One course for an administrator to check, and decide on. */
 export function CourseReviewScreen() {
   const { courseId } = useParams({ strict: false }) as { courseId: string };
@@ -321,6 +324,15 @@ export function CourseReviewScreen() {
                   {course.takedown.reason}
                 </span>
               </p>
+            )}
+            {REVIEWED_STATES.includes(course.state) && (
+              <Link
+                to="/reviews"
+                search={{ course: courseId }}
+                className="inline-block text-sm underline underline-offset-4"
+              >
+                Reviews of this course
+              </Link>
             )}
             {learnerLink && (
               <a

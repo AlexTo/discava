@@ -73,7 +73,11 @@ const input = { courseId: 'course-1', reviewerId: 'student-1' };
 beforeEach(() => {
   vi.clearAllMocks();
   courseGet.mockReturnValue(
-    resolves({ courseId: 'course-1', status: 'published' }),
+    resolves({
+      courseId: 'course-1',
+      title: 'Physics',
+      status: 'published',
+    }),
   );
   reviewWrites.mockReturnValue([]);
 });
@@ -139,6 +143,38 @@ describe('courses', () => {
     expect(courseRatingGet).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the courses whose title contains the text, ignoring case', async () => {
+    courseQueryByStatus
+      .mockReturnValueOnce(
+        resolves([
+          { courseId: 'c3', title: 'Quantum PHYSICS' },
+          { courseId: 'c2', title: 'Maths' },
+        ]),
+      )
+      .mockReturnValueOnce(
+        resolves([{ courseId: 'c1', title: 'Physics 101' }]),
+      );
+    courseRatingGet.mockReturnValue(resolves([]));
+
+    const result = await callAs().courses({ title: ' physics ' });
+
+    expect(result.items.map(({ courseId }) => courseId)).toEqual(['c3', 'c1']);
+  });
+
+  it('reads on past pages with no match until the limit is met', async () => {
+    courseQueryByStatus
+      .mockReturnValueOnce(resolves([{ courseId: 'c9', title: 'Art' }], 'p2'))
+      .mockReturnValueOnce(
+        resolves([{ courseId: 'c8', title: 'Physics' }], 'p3'),
+      );
+    courseRatingGet.mockReturnValue(resolves([]));
+
+    const result = await callAs().courses({ title: 'phys', limit: 1 });
+
+    expect(result.items.map(({ courseId }) => courseId)).toEqual(['c8']);
+    expect(result.cursor).toBe('published:p3');
+  });
+
   it('returns a cursor naming the query it stopped in', async () => {
     courseQueryByStatus.mockReturnValueOnce(
       resolves([{ courseId: 'c2', title: 'Two' }], 'next-page'),
@@ -169,6 +205,14 @@ describe('courses', () => {
 });
 
 describe('list', () => {
+  it('names the course the reviews belong to', async () => {
+    reviewQueryByCourse.mockReturnValue(resolves([]));
+
+    const result = await callAs().list({ courseId: 'course-1' });
+
+    expect(result.course).toEqual({ title: 'Physics', status: 'published' });
+  });
+
   it('shows removed reviews with their reason, and no email or version', async () => {
     reviewQueryByCourse.mockReturnValue(
       resolves([

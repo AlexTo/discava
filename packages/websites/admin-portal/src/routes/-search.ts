@@ -11,14 +11,18 @@ import { parseCertificateRef } from './-components/certificate-ref';
 
 export const reviewsSearch = (
   search: Record<string, unknown>,
-): { course: string | undefined } => ({
-  course:
-    typeof search.course === 'string' &&
-    search.course !== '' &&
-    search.course.length <= 100
-      ? search.course
-      : undefined,
-});
+): { course: string | undefined; title: string | undefined } => {
+  const title = typeof search.title === 'string' ? search.title.trim() : '';
+  return {
+    course:
+      typeof search.course === 'string' &&
+      search.course !== '' &&
+      search.course.length <= 100
+        ? search.course
+        : undefined,
+    title: title !== '' && title.length <= 200 ? title : undefined,
+  };
+};
 
 export const certificatesSearch = (
   search: Record<string, unknown>,

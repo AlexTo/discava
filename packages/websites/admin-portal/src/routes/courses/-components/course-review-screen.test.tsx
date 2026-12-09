@@ -216,6 +216,22 @@ describe('the course review screen', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
+  it('links a published course to its reviews, and a course waiting for review not', async () => {
+    const published = await render({
+      'course.get': () => ({ ...course, state: 'published' }),
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Reviews of this course' }),
+    ).toHaveAttribute('href', expect.stringContaining('/reviews?course='));
+    published.unmount();
+
+    await render();
+    await screen.findByRole('heading', { level: 1, name: 'Physics' });
+    expect(
+      screen.queryByRole('link', { name: 'Reviews of this course' }),
+    ).toBeNull();
+  });
+
   describe('Request changes', () => {
     const open = async (rendered: Awaited<ReturnType<typeof render>>) => {
       await rendered.user.click(

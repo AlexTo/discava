@@ -21,6 +21,8 @@ export const ReviewCourseSchema = z.object({
 export type IReviewCourse = z.output<typeof ReviewCourseSchema>;
 
 export const ListReviewCoursesInputSchema = z.object({
+  // Only courses whose title contains this text, ignoring case.
+  title: z.string().trim().min(1).max(200).optional(),
   cursor: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(50).default(20),
 });
@@ -61,6 +63,11 @@ export const ListAdminReviewsInputSchema = z.object({
 });
 
 export const ListAdminReviewsOutputSchema = z.object({
+  // The course the reviews belong to, so a page opened from a link can name it.
+  course: z.object({
+    title: z.string(),
+    status: z.enum(['published', 'archived']),
+  }),
   items: z.array(AdminReviewSchema),
   cursor: z.string().optional(),
 });
