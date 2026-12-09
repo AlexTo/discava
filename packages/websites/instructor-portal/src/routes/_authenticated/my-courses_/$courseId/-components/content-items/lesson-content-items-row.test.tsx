@@ -639,7 +639,13 @@ describe('LessonContentItemsRow', () => {
     for (const kind of ['text', 'video', 'file', 'quiz']) {
       const title = screen.getByText(`${long} ${kind}`);
       expect(title).toBeVisible();
-      expect(title).toHaveClass('min-w-0', 'flex-1', 'break-words');
+      expect(title).toHaveClass(
+        'min-w-0',
+        'flex-1',
+        'basis-full',
+        'break-words',
+        'sm:basis-32',
+      );
       expect(title).not.toHaveClass('truncate');
     }
   });
