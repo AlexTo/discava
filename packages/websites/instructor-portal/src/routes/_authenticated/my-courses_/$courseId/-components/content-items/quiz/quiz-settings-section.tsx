@@ -62,7 +62,10 @@ export function QuizSettingsSection({
           </CardTitle>
         </CardHeader>
         <CardContent className="px-0">
-          <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-2">
+          <fieldset
+            disabled={readOnly}
+            className="grid min-w-0 gap-4 sm:grid-cols-2"
+          >
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor={`${ids}-title`}>Title</Label>
               <Input

@@ -350,6 +350,22 @@ test('the course editor fits a phone', async ({ page }) => {
     await expect(dialog).toBeHidden();
   });
 
+  await test.step('a new quiz fits with a long word in its description', async () => {
+    await page
+      .getByRole('button', { name: 'Quiz', exact: true })
+      .last()
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'New quiz' });
+    await dialog
+      .getByLabel('Description (optional)')
+      .fill(`Read this first: ${longWord}`);
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Close' }));
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   await test.step('the video questions fit, with Save in reach', async () => {
     const dialog = await openVideoQuestions(page, 'Video');
     await expectDialogFits(dialog);

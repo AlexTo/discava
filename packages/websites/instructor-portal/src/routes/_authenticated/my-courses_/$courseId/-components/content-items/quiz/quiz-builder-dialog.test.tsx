@@ -91,6 +91,22 @@ describe('QuizBuilderDialog', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps a long word from widening the dialog on a phone', async () => {
+    const { user } = renderDialog('quiz-1');
+
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Edit Module check' });
+    const title = await within(dialog).findByRole('textbox', { name: 'Title' });
+    // A fieldset's default min-inline-size is min-content, so a long word in
+    // the field-sizing description would stretch it past the screen.
+    expect(title.closest('fieldset')).toHaveClass('min-w-0');
+    // The "In module › lesson" line wraps a long module or lesson name.
+    expect(within(dialog).getByText('In Module One › Lesson One')).toHaveClass(
+      '[overflow-wrap:anywhere]',
+    );
+  });
+
   it('opens an archived quiz read-only', async () => {
     const { user } = renderDialog(
       'quiz-1',
