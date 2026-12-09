@@ -370,7 +370,23 @@ test.describe('a student goes from a preview to enrolling', () => {
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText("You're enrolled")).toBeVisible();
       await screenshot(page, 'preview-enrolled-dialog');
-      await dialog.getByRole('link', { name: 'Start this lesson' }).click();
+      // Escape closes it; the Enrol now button is gone, so focus goes to the
+      // enrolled view and the box no longer sells enrolment.
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(
+        page.getByRole('link', { name: 'Start learning' }),
+      ).toBeFocused();
+      await expect(
+        page.getByRole('heading', { name: "You're enrolled" }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Your progress is saved once you enrol.'),
+      ).toHaveCount(0);
+      await screenshot(page, 'preview-enrolled-after-escape');
+      await page.goto(
+        `${new URL(page.url()).origin}/learn/${courseId}/lesson/${open.lessonId}`,
+      );
       await page.waitForURL(
         new RegExp(`/learn/${courseId}/lesson/${open.lessonId}$`),
       );

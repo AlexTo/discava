@@ -26,19 +26,25 @@ import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard'
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
+import { formatDate } from '@discava/common-web-utils/date-time';
 import {
   useInfiniteQuery,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
+import {
+  Link,
+  useNavigate,
+  useRouterState,
+  useSearch,
+} from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useAdminApi } from '../../api';
 import { reviewsSearch } from '../-search';
 
 export const REASON_MAX = 200;
 
-const date = (iso: string) => new Date(iso).toLocaleDateString();
+const date = formatDate;
 
 interface ReviewToRemove {
   reviewerId: string;
@@ -228,6 +234,21 @@ function CourseReviews({
     return <LoadingState label="Loading the reviews…" />;
   }
   if (query.isError) {
+    const code = query.error.data?.code;
+    if (code === 'NOT_FOUND' || code === 'BAD_REQUEST') {
+      return (
+        <ErrorAlert type="info" header="No course has this ID">
+          Check the link you followed.{' '}
+          <Link
+            to="/reviews"
+            search={{ course: undefined }}
+            className="underline underline-offset-4"
+          >
+            Choose another course
+          </Link>
+        </ErrorAlert>
+      );
+    }
     return (
       <ErrorAlert
         type="error"

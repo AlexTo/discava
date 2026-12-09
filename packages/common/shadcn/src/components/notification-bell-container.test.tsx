@@ -174,6 +174,32 @@ describe('NotificationBell container', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('shows an item read in the open list after a modified click', async () => {
+    const { calls, user } = renderWithCoreApi(
+      <NotificationBell portal="instructor" />,
+      { handlers: handlers(), runtimeConfig: { portals } },
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /Notifications/ }),
+    );
+    const link = await screen.findByRole('link', { name: /Title c/ });
+    expect(link).toHaveTextContent('Unread:');
+
+    await user.keyboard('{Control>}');
+    await user.click(link);
+    await user.click(link);
+    await user.keyboard('{/Control}');
+
+    // The list stays open, so the item stops reading as unread, and a second
+    // click doesn't mark it read again.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('link', { name: /Title c/ }),
+      ).not.toHaveTextContent('Unread:'),
+    );
+    expect(callsTo(calls, 'notification.markRead')).toHaveLength(1);
+  });
+
   it('marks an item read on a middle-click, leaving the page to the browser', async () => {
     const { calls, user } = renderWithCoreApi(
       <NotificationBell portal="instructor" />,

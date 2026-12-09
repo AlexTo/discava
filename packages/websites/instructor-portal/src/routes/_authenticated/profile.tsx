@@ -235,6 +235,7 @@ function ProfileForm({
             description="Shown beside your name. Drag and zoom to choose the square area to use."
             fileLabel="Profile photo file"
             errorHeader="Couldn't save the photo"
+            removeErrorHeader="Couldn't remove the photo"
             aspect={1}
             output={PROFILE_PHOTO_SIZE}
             current={

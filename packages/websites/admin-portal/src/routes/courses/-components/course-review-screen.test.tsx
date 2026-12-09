@@ -74,6 +74,49 @@ describe('the course review screen', () => {
     expect(back).toHaveAttribute('href', '/courses?state=in_review');
   });
 
+  it.each(['NOT_FOUND', 'BAD_REQUEST'] as const)(
+    'says no course has the ID on %s, with no retry and a way back',
+    async (code) => {
+      await render({
+        'course.get': () => {
+          throw new ApiError(code, 'nope');
+        },
+      });
+
+      const header = await screen.findByText('No course has this ID');
+      expect(header.closest('[role="status"]')).not.toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Try again' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getAllByRole('link', { name: 'Back to courses' }),
+      ).not.toHaveLength(0);
+    },
+  );
+
+  it('offers a retry when the course fails to load for another reason', async () => {
+    let fail = true;
+    const rendered = await render({
+      'course.get': () => {
+        if (fail) {
+          throw new ApiError('INTERNAL_SERVER_ERROR', 'Boom');
+        }
+        return course;
+      },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't load the course");
+    fail = false;
+    await rendered.user.click(
+      screen.getByRole('button', { name: 'Try again' }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Physics' }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the summary, the history and a link to open it as a learner', async () => {
     await render();
 

@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@discava/common-shadcn/components/ui/alert-dialog';
+import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useCoreApi, useInstructorApi } from '../../../../../../api';
@@ -112,6 +113,8 @@ export function DeletePostButton({
   onConfirm: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Opened from state, so Radix has no trigger to return focus to.
+  const { onCloseAutoFocus } = useReturnFocus(open);
   return (
     <>
       <PendingButton
@@ -130,7 +133,7 @@ export function DeletePostButton({
         Delete
       </PendingButton>
       <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this {kind}?</AlertDialogTitle>
             <AlertDialogDescription>

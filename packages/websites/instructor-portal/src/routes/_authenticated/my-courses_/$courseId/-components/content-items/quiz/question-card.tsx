@@ -279,14 +279,14 @@ export function QuestionCard({
           problems.length > 0 && 'border-destructive/60',
         )}
       >
-        <div className="flex min-w-0 items-center gap-2 px-3 py-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap">
           {handle}
-          <span className="text-sm font-semibold">{label}</span>
+          <span className="shrink-0 text-sm font-semibold">{label}</span>
           <Badge variant="outline" className="text-[10px]">
             {question.kind === 'single' ? 'Single choice' : 'Multiple choice'}
           </Badge>
           {!expanded && (
-            <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+            <span className="order-last min-w-0 basis-full line-clamp-2 text-sm text-muted-foreground sm:order-none sm:flex-1 sm:basis-auto sm:line-clamp-1">
               {summary}
             </span>
           )}
