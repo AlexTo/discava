@@ -330,11 +330,17 @@ test('an administrator requests changes, the instructor resubmits, and another c
     await expect(banner).toContainText('The price looks too high.');
     await screenshot(instructor, 'editor with the requested changes');
 
+    // The date is the portal's day-month-year format, whatever the browser's locale.
+    await expect(banner).toContainText(
+      /Changes requested by .+ on \d{1,2} [A-Z][a-z]{2} \d{4}/,
+    );
+    await screenshot(instructor, 'requested changes banner with its date');
+
     // At phone width the title wraps instead of clipping, so the date shows.
     const viewport = instructor.viewportSize();
     await instructor.setViewportSize({ width: 375, height: 800 });
     await expect(banner).toContainText(
-      /Changes requested by .+ on \w+ \d+, \d{4}/,
+      /Changes requested by .+ on \d{1,2} [A-Z][a-z]{2} \d{4}/,
     );
     await screenshot(instructor, 'requested changes banner at phone width');
     if (viewport) await instructor.setViewportSize(viewport);
