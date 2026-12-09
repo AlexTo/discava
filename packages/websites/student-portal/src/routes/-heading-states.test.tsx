@@ -271,12 +271,16 @@ describe('/learn/course-1/home', () => {
     expect(heading).toHaveTextContent('Course');
     heading.tabIndex = -1;
     heading.focus();
+    // What RouteAnnouncer does to the h1 it focuses.
+    heading.classList.add('focus-visible:outline-none', 'outline-none');
     expect(heading).toHaveFocus();
 
     resolveCourse(course);
     await waitFor(() => expect(heading).toHaveTextContent('Linear Algebra'));
     expect(screen.getAllByRole('heading', { level: 1 })).toEqual([heading]);
     expect(heading).toHaveFocus();
+    // React rewrote its class attribute; the focused title must not get a ring.
+    expect(heading).toHaveClass('outline-none', 'focus-visible:outline-none');
   });
 });
 

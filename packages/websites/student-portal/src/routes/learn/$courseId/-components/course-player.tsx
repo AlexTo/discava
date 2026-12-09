@@ -47,8 +47,11 @@ import { TranscriptSearchBox } from './transcript-search-box';
 export type { CoursePlayer };
 
 const HEADING_ROW_CLASS = 'mt-5 flex flex-wrap items-end justify-between gap-4';
-const HEADING_CLASS =
-  'text-balance min-w-0 break-words text-2xl font-bold tracking-tight sm:text-3xl';
+// RouteAnnouncer adds the two outline classes when it focuses the h1. React
+// rewrites the whole class attribute when the loading h1 becomes the title,
+// so both states list them, or the focused title would get a focus ring.
+const NO_RING_CLASS = 'outline-none focus-visible:outline-none';
+const HEADING_CLASS = `text-balance min-w-0 break-words text-2xl font-bold tracking-tight sm:text-3xl ${NO_RING_CLASS}`;
 
 const count = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -323,7 +326,7 @@ export function CoursePlayerLayout({
       <PageContainer>
         {null}
         <div>
-          <h1 className="sr-only">Course</h1>
+          <h1 className={`sr-only ${NO_RING_CLASS}`}>Course</h1>
         </div>
         <div
           className="flex items-center justify-center gap-3 py-24 text-sm text-muted-foreground"
