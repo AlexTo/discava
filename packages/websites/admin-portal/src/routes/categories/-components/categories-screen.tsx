@@ -224,7 +224,7 @@ export function CategoriesScreen() {
               <tr
                 key={category.id}
                 ref={category.id === addedId ? addedRow : undefined}
-                className={`border-b max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3 max-sm:[grid-template-areas:'name_name'_'slug_slug'_'status_count'_'actions_actions']${category.id === addedId ? ' bg-muted' : ''}`}
+                className={`border-b max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3 max-sm:[grid-template-areas:'name_name'_'slug_slug'_'status_count'_'actions_actions'] ${category.id === addedId ? 'bg-muted' : ''}`}
               >
                 <td className="min-w-0 break-words py-2 [overflow-wrap:anywhere] max-sm:block max-sm:py-0 max-sm:[grid-area:name]">
                   {renaming?.id === category.id ? (
