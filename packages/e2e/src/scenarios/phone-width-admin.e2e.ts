@@ -62,7 +62,7 @@ test('the admin pages fit a phone with long content', async ({ page }) => {
     await expect(row).toBeVisible();
     await expectNoSidewaysScroll(page);
     await expectOnScreen(row.getByRole('button'));
-    await screenshot(page, 'admin categories at phone width');
+    await screenshot(page, 'admin categories stacked as cards at phone width');
     await row.getByRole('button', { name: `Rename ${categoryName}` }).click();
     await expectNoSidewaysScroll(page);
     await expectOnScreen(row.getByRole('button'));
