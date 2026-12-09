@@ -153,7 +153,8 @@ export function EnrolmentActions({
   // Enrolling from a free preview removes the "Enrol now" button that opened
   // the "You're enrolled" dialog, so closing it focuses the enrolled view's
   // first control.
-  const learnLinkRef = useRef<HTMLAnchorElement>(null);
+  // Typed as the Button's element; with `asChild` it holds the link.
+  const learnLinkRef = useRef<HTMLButtonElement>(null);
   const leaveReturn = useReturnFocus(leaveOpen);
   const unenrol = useMutation(
     trpc.course.unenrol.mutationOptions({

@@ -383,6 +383,7 @@ test.describe('a student goes from a preview to enrolling', () => {
       await expect(
         page.getByText('Your progress is saved once you enrol.'),
       ).toHaveCount(0);
+      await screenshot(page, 'preview-enrolled-after-escape');
       await page.goto(
         `${new URL(page.url()).origin}/learn/${courseId}/lesson/${open.lessonId}`,
       );
