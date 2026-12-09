@@ -328,7 +328,7 @@ export function CourseReviewScreen() {
             {REVIEWED_STATES.includes(course.state) && (
               <Link
                 to="/reviews"
-                search={{ course: courseId }}
+                search={{ course: courseId, title: undefined }}
                 className="inline-block text-sm underline underline-offset-4"
               >
                 Reviews of this course

@@ -542,7 +542,10 @@ export function ReviewsScreen() {
     );
     if (dropped.length > 0) {
       void navigate({
-        search: Object.fromEntries(dropped.map((key) => [key, undefined])),
+        search: (previous) => ({
+          course: dropped.includes('course') ? undefined : previous.course,
+          title: dropped.includes('title') ? undefined : previous.title,
+        }),
         replace: true,
       });
     }
