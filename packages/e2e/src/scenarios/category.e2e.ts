@@ -181,6 +181,26 @@ test('a category landing page lists only its own courses', async ({ page }) => {
     await screenshot(page, 'category-landing-page-filtered');
   });
 
+  await test.step('a search with no matches talks about the words and can be cleared', async () => {
+    await page.goto(`${PORTALS.student}/category/${category.slug}`);
+    const box = page.getByRole('searchbox', {
+      name: `Search ${category.name}`,
+    });
+    await box.fill('zzqx nothing');
+    await box.press('Enter');
+    await expect(
+      page.getByText(
+        `No courses in ${category.name} match “zzqx nothing”. Try different words.`,
+      ),
+    ).toBeVisible();
+    await screenshot(page, 'category-search-with-no-matches');
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(page).not.toHaveURL(/query=/);
+    await expect(box).toHaveValue('');
+    await expect(box).toBeFocused();
+    await expect(page.getByText('2 courses')).toBeVisible();
+  });
+
   await test.step('a made-up slug shows not found', async () => {
     await page.goto(
       `${PORTALS.student}/category/${uniqueName('nope').toLowerCase()}`,
