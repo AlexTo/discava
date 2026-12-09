@@ -186,7 +186,10 @@ function ProfileForm({
           bio: value.bio.trim() || undefined,
         });
         // What was saved is the new baseline, so leaving no longer asks.
-        form.reset(value);
+        // Keep the default values: replacing them makes the next render's
+        // defaults (the profile before the refetch) look new, and the form
+        // would show the old profile until the refetch arrives.
+        form.reset(value, { keepDefaultValues: true });
         onSaved(true);
         await refresh();
       } catch (error) {
