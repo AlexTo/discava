@@ -361,6 +361,7 @@ test('the course editor fits a phone', async ({ page }) => {
       .fill(`Read this first: ${longWord}`);
     await expectDialogFits(dialog);
     await expectOnScreen(dialog.getByRole('button', { name: 'Close' }));
+    await screenshot(page, 'new quiz with a long word in the description');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Discard changes' }).click();
     await expect(dialog).toBeHidden();

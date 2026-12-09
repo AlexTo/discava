@@ -100,7 +100,12 @@ describe('QuizBuilderDialog', () => {
     const title = await within(dialog).findByRole('textbox', { name: 'Title' });
     // A fieldset's default min-inline-size is min-content, so a long word in
     // the field-sizing description would stretch it past the screen.
-    expect(title.closest('fieldset')).toHaveClass('min-w-0');
+    // Below sm its one column is minmax(0, 1fr), not auto, which would grow to
+    // the textarea's min-content width.
+    expect(title.closest('fieldset')).toHaveClass(
+      'min-w-0',
+      'grid-cols-[minmax(0,1fr)]',
+    );
     // The "In module › lesson" line wraps a long module or lesson name.
     expect(within(dialog).getByText('In Module One › Lesson One')).toHaveClass(
       '[overflow-wrap:anywhere]',
