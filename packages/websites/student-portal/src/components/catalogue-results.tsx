@@ -129,6 +129,7 @@ export function CatalogueResults({
       )}
       <div
         className={[
+          'min-w-0',
           !panelFacets && 'lg:col-span-2',
           searchQuery.isPlaceholderData && 'opacity-60',
         ]
@@ -173,7 +174,9 @@ export function CatalogueResults({
           <div className="rounded-2xl border border-dashed px-6 py-14 text-center">
             <Search className="mx-auto size-8 text-muted-foreground" />
             <h2 className="mt-4 font-semibold">No courses match</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{emptyMessage}</p>
+            <p className="mt-2 break-words text-sm text-muted-foreground">
+              {emptyMessage}
+            </p>
             {(emptyAction || hasCatalogueFilters(filters)) && (
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 {emptyAction}

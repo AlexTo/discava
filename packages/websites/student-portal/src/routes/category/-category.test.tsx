@@ -135,6 +135,17 @@ describe('/category/$slug', () => {
     expect(box).toHaveFocus();
   });
 
+  it('lets a long unbroken query wrap in the empty message', async () => {
+    open(`/category/science?query=${'a'.repeat(70)}`, {
+      'course.publicSearch': () => ({ items: [], cursor: null, facets }),
+    });
+
+    const message = await screen.findByText(/No courses in Science match/);
+    expect(message).toHaveClass('break-words');
+    // The column may shrink below the word, so the page does not scroll.
+    expect(message.closest('.min-w-0')).not.toBeNull();
+  });
+
   it('keeps the filter advice when only filters are set', async () => {
     open('/category/science?levels=beginner', {
       'course.publicSearch': () => ({ items: [], cursor: null, facets }),
