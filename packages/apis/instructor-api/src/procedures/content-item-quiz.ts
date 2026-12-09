@@ -139,7 +139,9 @@ export const updateContentItemQuiz = courseInstructorProcedure(
     await requireNoCaseOnlyQuestionIdReuse(coreTable, {
       courseId,
       contentItemId,
-      existingQuestionIds: (existing.questions ?? []).map((q) => q.questionId),
+      existingQuestionIds: (existing.questions ?? []).map(
+        (q: { questionId: string }) => q.questionId,
+      ),
       questionIds: questions.map((q) => q.questionId),
     });
 
