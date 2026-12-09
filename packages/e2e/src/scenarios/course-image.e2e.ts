@@ -20,6 +20,7 @@ import {
   setCourseImage,
 } from '../helpers/instructor-portal.js';
 import { PORTALS } from '../helpers/portals.js';
+import { screenshot } from '../helpers/screenshots.js';
 import { expectAfterReloads, openCourse } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
@@ -79,5 +80,28 @@ test('an instructor adds, replaces and removes a course image', async ({
       ).toBeVisible({ timeout: 2_000 });
       await expect(publicMediaImages(visitor)).toHaveCount(0);
     });
+  });
+
+  await test.step('the dialog asks to choose an image, and before throwing a picked one away', async () => {
+    await instructor.getByRole('button', { name: 'Add image' }).click();
+    const dialog = instructor.getByRole('dialog', { name: 'Course image' });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText('Choose an image first.')).toBeVisible();
+    await screenshot(instructor, 'save with no image asks to choose one');
+
+    await dialog
+      .getByLabel('Course image file')
+      .setInputFiles(COURSE_IMAGE_BARS);
+    await expect(dialog.getByLabel('Zoom')).toBeVisible();
+    await instructor.keyboard.press('Escape');
+    const confirm = instructor.getByRole('alertdialog');
+    await expect(confirm).toContainText('Discard unsaved changes?');
+    await screenshot(
+      instructor,
+      'escape after picking an image asks to discard',
+    );
+
+    await confirm.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(dialog).toBeHidden();
   });
 });
