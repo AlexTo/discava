@@ -507,4 +507,17 @@ test('an instructor uploads a video, and a student watches it', async ({
     await student.getByRole('link', { name: course }).click();
     await expectCourseCompleted(student);
   });
+
+  await test.step('removing a video leaves focus in the lesson, not on the page body', async () => {
+    await instructor.getByRole('button', { name: 'Remove Video two' }).click();
+    await instructor
+      .getByRole('alertdialog', { name: /^(Archive|Remove) video$/ })
+      .getByRole('button', { name: /^(Archive|Remove) video$/ })
+      .click();
+    await expect(
+      instructor.getByRole('button', { name: 'Remove Video two' }),
+    ).toHaveCount(0);
+    await expect(instructor.locator('body')).not.toBeFocused();
+    await screenshot(instructor, 'focus stays in the lesson after a video goes');
+  });
 });
