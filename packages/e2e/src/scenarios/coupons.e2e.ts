@@ -19,7 +19,8 @@ test('an instructor manages discount codes on the Coupons screen', async ({
 }) => {
   const title = uniqueName('E2E coupon course');
   await connectLocalPayments();
-  const instructor = await browser.newPage();
+  const context = await browser.newContext();
+  const instructor = await context.newPage();
   const code = `E2E${Date.now().toString(36).toUpperCase()}`.slice(0, 12);
 
   await test.step('a free course asks for a price first', async () => {
@@ -178,5 +179,26 @@ test('an instructor manages discount codes on the Coupons screen', async ({
     await screenshot(instructor, 'coupons-delete-confirm');
     await instructor.getByRole('button', { name: 'Delete code' }).click();
     await expect(instructor.getByText('No codes yet')).toBeVisible();
+  });
+
+  await test.step('an amount the server refuses quotes the price it holds now', async () => {
+    await instructor.getByRole('button', { name: 'Create code' }).click();
+    const dialog = instructor.getByRole('dialog');
+    await dialog.getByLabel('Type').selectOption('fixed');
+    await dialog.getByLabel('Amount (', { exact: false }).fill('15');
+    // The price is lowered in another tab after this screen loaded.
+    const otherTab = await context.newPage();
+    await otherTab.goto(instructor.url().replace(/\/coupons.*$/, ''));
+    await otherTab.getByLabel('Price', { exact: true }).fill('10');
+    await otherTab.getByRole('button', { name: 'Save price' }).click();
+    await expect(otherTab.getByText('Saved', { exact: true })).toBeVisible();
+    await otherTab.close();
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await expect(
+      dialog.getByText(
+        /Enter an amount no higher than the course price, .*10\.00/,
+      ),
+    ).toBeVisible();
+    await screenshot(instructor, 'coupons-amount-refused-at-current-price');
   });
 });

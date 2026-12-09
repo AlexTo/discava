@@ -35,6 +35,16 @@ const CODE_FORMAT_PROBLEM = 'Use 4 to 24 letters, digits or dashes';
 const errorCode = (error: unknown) =>
   (error as { data?: { code?: string } } | null)?.data?.code;
 
+/** The server's refusal of an amount above the course's price. */
+const isAbovePrice = (error: unknown) => {
+  const message = apiErrorMessage(error);
+  return (
+    errorCode(error) === 'BAD_REQUEST' &&
+    message.startsWith('value ') &&
+    message.includes('price')
+  );
+};
+
 /** The field a refusal is about, and what to say there, or `null`. */
 const fieldRefusal = (
   error: unknown,
@@ -53,7 +63,7 @@ const fieldRefusal = (
   if (message.startsWith('value ')) {
     return {
       field: 'value',
-      message: message.includes('price')
+      message: isAbovePrice(error)
         ? priceLimitProblem
         : `${message.charAt(0).toUpperCase()}${message.slice(1)}`,
     };
@@ -196,6 +206,13 @@ export function CreateCouponDialog({
         codeRef.current?.focus();
       } else if (refused?.field === 'value') {
         valueRef.current?.focus();
+      }
+      // The price changed since the screen loaded: reload it, so the
+      // message and the next check use the price the server holds.
+      if (isAbovePrice(error)) {
+        void queryClient.invalidateQueries(
+          trpc.course.view.queryFilter({ courseId }),
+        );
       }
       return;
     }

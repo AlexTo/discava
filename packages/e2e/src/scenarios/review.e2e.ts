@@ -129,7 +129,9 @@ test.describe('course reviews in the instructor portal', () => {
     await response.fill('Thanks, Sam!');
     await screenshot(page, 'the response dialog');
     await page.getByRole('button', { name: 'Save response' }).click();
-    await expect(page.getByText('Thanks, Sam!')).toBeVisible();
+    await expect(
+      page.locator('#main-content').getByText('Thanks, Sam!'),
+    ).toBeVisible();
     await screenshot(page, 'the review with the response');
 
     await page
@@ -139,7 +141,9 @@ test.describe('course reviews in the instructor portal', () => {
       .getByRole('textbox', { name: 'Response', exact: true })
       .fill('Thanks, Sam, glad it helped.');
     await page.getByRole('button', { name: 'Save response' }).click();
-    await expect(page.getByText('Thanks, Sam, glad it helped.')).toBeVisible();
+    await expect(
+      page.locator('#main-content').getByText('Thanks, Sam, glad it helped.'),
+    ).toBeVisible();
 
     await page
       .getByRole('button', { name: /^Delete response to .* review$/ })
@@ -166,7 +170,9 @@ test.describe('course reviews in the instructor portal', () => {
       .getByRole('textbox', { name: 'Response', exact: true })
       .fill('Thanks again, Sam!');
     await page.getByRole('button', { name: 'Save response' }).click();
-    await expect(page.getByText('Thanks again, Sam!')).toBeVisible();
+    await expect(
+      page.locator('#main-content').getByText('Thanks again, Sam!'),
+    ).toBeVisible();
     await page
       .getByRole('button', { name: /^Delete response to .* review$/ })
       .click();

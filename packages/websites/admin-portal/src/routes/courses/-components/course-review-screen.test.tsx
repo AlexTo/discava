@@ -275,6 +275,19 @@ describe('the course review screen', () => {
     ).toBeNull();
   });
 
+  it('keeps the reviews link and the learner link apart, as items of one list', async () => {
+    await render({
+      'course.get': () => ({ ...course, state: 'published' }),
+    });
+
+    const links = await screen.findByRole('list', { name: 'Course links' });
+    expect(
+      within(links)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Reviews of this course', 'Open as a learner (new tab)']);
+  });
+
   describe('Request changes', () => {
     const open = async (rendered: Awaited<ReturnType<typeof render>>) => {
       await rendered.user.click(

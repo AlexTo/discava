@@ -250,6 +250,18 @@ test('the course editor fits a phone', async ({ page }) => {
         );
       }
     }
+    // An item's title takes the row's width, its controls wrap below it.
+    const itemTitle = content.getByText(textTitle, { exact: true });
+    const titleBox = await itemTitle.boundingBox();
+    const rowBox = await itemTitle.locator('xpath=..').boundingBox();
+    expect(titleBox?.width ?? 0).toBeGreaterThanOrEqual(
+      (rowBox?.width ?? Infinity) * 0.8,
+    );
+    await itemTitle.scrollIntoViewIfNeeded();
+    await screenshot(
+      page,
+      'content item title takes the full row at phone width',
+    );
     await content.scrollIntoViewIfNeeded();
     await screenshot(page, 'course editor at phone width', { fullPage: true });
   });
