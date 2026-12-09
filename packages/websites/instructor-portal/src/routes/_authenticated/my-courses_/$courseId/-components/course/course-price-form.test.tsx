@@ -87,6 +87,22 @@ describe('CoursePriceForm', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Saved');
   });
 
+  it('keeps focus in Price when Enter saves', async () => {
+    const { calls, user } = renderForm(0, 'USD', {
+      'course.setPrice': () => ({}),
+    });
+
+    await typePrice(user, '5');
+    await user.keyboard('{Enter}');
+
+    expect(priceField()).toHaveFocus();
+    expect(priceField()).not.toBeDisabled();
+    expect(currencyField()).not.toBeDisabled();
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved');
+    expect(priceField()).toHaveFocus();
+    expect(calls).toHaveLength(1);
+  });
+
   it('sends 0 as free', async () => {
     const { calls, user } = renderForm(1999, 'USD', {
       'course.setPrice': () => ({}),

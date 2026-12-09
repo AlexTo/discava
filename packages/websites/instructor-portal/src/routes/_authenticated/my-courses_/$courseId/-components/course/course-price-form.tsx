@@ -20,7 +20,7 @@ import { useInstructorApi } from '../../../../../../api';
 import { useReportUnsavedChanges } from './unsaved-changes-context';
 
 const SELECT_CLASS =
-  'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs disabled:opacity-50';
+  'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs';
 
 const FORMAT_RULE =
   'Enter 0 for free, or a price with at most two decimals (minimum 1.00, maximum 10,000.00)';
@@ -61,6 +61,9 @@ export function CoursePriceForm({
   );
 
   const handleSave = async () => {
+    // The fields stay enabled while saving so focus isn't lost: Enter must not
+    // send a second request.
+    if (isPending) return;
     reset();
     setSaved(false);
     const amount = parsePriceInput(price);
@@ -111,7 +114,6 @@ export function CoursePriceForm({
             value={price}
             aria-invalid={problem !== undefined}
             aria-describedby={`price-help-${courseId}`}
-            disabled={isPending}
             onChange={(event) => {
               setPrice(event.target.value);
               setProblem(undefined);
@@ -125,7 +127,6 @@ export function CoursePriceForm({
             id={`price-currency-${courseId}`}
             className={SELECT_CLASS}
             value={currency}
-            disabled={isPending}
             onChange={(event) => {
               setCurrency(event.target.value);
               setSaved(false);

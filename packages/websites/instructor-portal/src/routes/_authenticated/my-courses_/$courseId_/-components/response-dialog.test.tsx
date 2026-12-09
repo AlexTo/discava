@@ -4,10 +4,14 @@
  */
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { renderWithInstructorApi } from '../../../../../test/render-with-instructor-api';
+import {
+  ApiError,
+  type Handler,
+  renderWithInstructorApi,
+} from '../../../../../test/render-with-instructor-api';
 import { ResponseDialog } from './response-dialog';
 
-const renderDialog = () =>
+const renderDialog = (handlers: Record<string, Handler> = {}) =>
   renderWithInstructorApi(
     <ResponseDialog
       courseId="course-1"
@@ -16,6 +20,7 @@ const renderDialog = () =>
       existing="Thanks"
       trigger={<button type="button">Edit response</button>}
     />,
+    { handlers },
   );
 
 describe('ResponseDialog', () => {
@@ -45,5 +50,44 @@ describe('ResponseDialog', () => {
     expect(screen.getByText('Discard unsaved changes?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByLabelText('Response')).toHaveValue('Thanks!');
+  });
+
+  it('keeps Save response usable when empty, and refuses it with an error on the field', async () => {
+    const { user, calls } = renderDialog();
+
+    await user.click(screen.getByRole('button', { name: 'Edit response' }));
+    const field = screen.getByLabelText('Response');
+    await user.clear(field);
+    const save = screen.getByRole('button', { name: 'Save response' });
+    expect(save).not.toBeDisabled();
+    await user.click(save);
+
+    const error = screen.getByText('Write a response');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field.getAttribute('aria-describedby')).toContain(error.id);
+    expect(field).toHaveFocus();
+    expect(calls.some((c) => c.path === 'review.respond')).toBe(false);
+  });
+
+  it('keeps focus on Save response while it saves, and after it fails', async () => {
+    let fail: () => void = () => {};
+    const gate = new Promise<void>((_, reject) => {
+      fail = () => reject(new ApiError('PRECONDITION_FAILED', 'Try later'));
+    });
+    const { user } = renderDialog({ 'review.respond': () => gate });
+
+    await user.click(screen.getByRole('button', { name: 'Edit response' }));
+    await user.type(screen.getByLabelText('Response'), '!');
+    const save = screen.getByRole('button', { name: 'Save response' });
+    save.focus();
+    await user.keyboard('{Enter}');
+
+    const pending = await screen.findByRole('button', { name: 'Saving…' });
+    expect(pending).toBe(save);
+    expect(pending).toHaveFocus();
+
+    fail();
+    expect(await screen.findByText('Try later')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save response' })).toHaveFocus();
   });
 });

@@ -380,4 +380,26 @@ describe('QuestionsSection', () => {
     await screen.findByText('What is a basis?');
     expect(container.querySelector('button svg')).toBeNull();
   });
+
+  it('focuses the thread on open, then the question’s button on Back', async () => {
+    const { user } = render({
+      'discussion.thread': () => ({ question: question(), replies: [] }),
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Open question' }),
+    );
+    const back = await screen.findByRole('button', {
+      name: 'Back to questions',
+    });
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement).toBe(
+      screen.getByText('What is a basis?').closest('[tabindex="-1"]'),
+    );
+    await user.click(back);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Open question' }),
+      ),
+    );
+  });
 });

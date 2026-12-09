@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { RichTextView } from '@discava/common-shadcn/components/rich-text-view';
+import { formatDateTime } from '../../../../../../../../lib/date-time';
 
 export interface FeedbackRound {
   feedbackId: string;
@@ -45,7 +46,7 @@ export function FeedbackHistory({ rounds }: { rounds: FeedbackRound[] }) {
                 Version {round.version}
               </span>
               <span className="text-muted-foreground">
-                {new Date(round.givenAt).toLocaleString()}
+                {formatDateTime(round.givenAt)}
               </span>
               <span className="text-muted-foreground">
                 by {round.givenBy.displayName}

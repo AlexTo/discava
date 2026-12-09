@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,7 +15,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@discava/common-shadcn/components/ui/alert-dialog';
-import { Button } from '@discava/common-shadcn/components/ui/button';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
@@ -77,10 +77,11 @@ export function DeleteResponseDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
             variant="destructive"
-            disabled={remove.isPending}
+            pending={remove.isPending}
+            pendingLabel="Deleting…"
             onClick={async () => {
               try {
                 await remove.mutateAsync({ courseId, reviewerId });
@@ -94,8 +95,8 @@ export function DeleteResponseDialog({
               void queryClient.invalidateQueries(trpc.review.list.pathFilter());
             }}
           >
-            {remove.isPending ? 'Deleting…' : 'Delete response'}
-          </Button>
+            Delete response
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

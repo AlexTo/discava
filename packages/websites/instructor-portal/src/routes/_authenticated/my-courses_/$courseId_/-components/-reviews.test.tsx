@@ -60,6 +60,21 @@ describe('ReviewsScreen', () => {
     expect(screen.getByText(/Response from Alice S\./)).toBeInTheDocument();
   });
 
+  it('shows dates in the portal medium format, not the browser locale', async () => {
+    render({
+      instructor: {
+        'review.list': () => ({
+          items: [review(1, { response })],
+        }),
+      },
+    });
+
+    expect(await screen.findByText(/17 Nov 2026/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Response from Alice S\. · 18 Nov 2026/),
+    ).toBeInTheDocument();
+  });
+
   it('offers Respond on an unanswered review and Edit and Delete on an answered one', async () => {
     render({
       instructor: {
@@ -212,7 +227,7 @@ describe('ReviewsScreen', () => {
       }),
     );
     const save = screen.getByRole('button', { name: 'Save response' });
-    expect(save).toBeDisabled();
+    expect(save).not.toBeDisabled();
     await user.type(screen.getByLabelText('Response'), '  Thanks!  ');
     expect(screen.getByText('11/1000')).toBeInTheDocument();
     await user.click(save);

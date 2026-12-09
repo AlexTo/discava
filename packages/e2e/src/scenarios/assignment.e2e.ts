@@ -32,6 +32,7 @@ import {
 } from '../helpers/student-portal.js';
 import { expect, test } from '../helpers/test.js';
 import { newUser, signIn, uniqueName } from '../helpers/users.js';
+import { expectTargetAtLeast24 } from '../helpers/viewport.js';
 
 // Submitting to an upload assignment (#102): the file goes to S3Mock's upload
 // bucket through the presigned PUT, core-api copies it into a folder of its
@@ -56,7 +57,16 @@ test.describe('submitting to an upload assignment', () => {
 
     const item = assignmentItem(page, ASSIGNMENT);
     await expect(item.getByText('Write about the lesson.')).toBeVisible();
-    await expect(item.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    await screenshot(page, 'assignment before a file is chosen');
+
+    // Submit is not disabled: with no file it says what is missing and
+    // focuses Choose file.
+    await item.getByRole('button', { name: 'Submit' }).click();
+    await expect(item.getByText('Choose a file to submit')).toBeVisible();
+    await expect(
+      item.locator('button').filter({ hasText: 'Choose file' }),
+    ).toBeFocused();
+    await screenshot(page, 'submit without a file asks for one');
 
     await chooseSubmissionFile(page, ASSIGNMENT, WORKSHEET_PDF);
     await expect(item.getByText(/worksheet\.pdf \(/)).toBeVisible();
@@ -150,7 +160,7 @@ test.describe('submitting to an upload assignment', () => {
     await file.close();
     await chooseSubmissionFile(page, ASSIGNMENT, huge);
     await expect(item.getByText('huge.pdf is over 100 MB')).toBeVisible();
-    await expect(item.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    await expect(item.getByRole('button', { name: 'Submit' })).toBeEnabled();
 
     await chooseSubmissionFile(page, ASSIGNMENT, {
       name: 'run.exe',
@@ -160,7 +170,7 @@ test.describe('submitting to an upload assignment', () => {
     await expect(
       item.getByText("run.exe can't be attached (type)"),
     ).toBeVisible();
-    await expect(item.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    await expect(item.getByRole('button', { name: 'Submit' })).toBeEnabled();
   });
 
   test('a user who isn’t enrolled is refused', async () => {
@@ -361,6 +371,9 @@ test.describe('submitting to an upload assignment', () => {
         timeout: 30_000,
       });
       // Waiting for grading again, with the request still reachable.
+      await expectTargetAtLeast24(
+        item.getByRole('button', { name: /Earlier feedback/ }),
+      );
       await item.getByRole('button', { name: /Earlier feedback/ }).click();
       await expect(item.getByText('Cite your sources')).toBeVisible();
       const current =

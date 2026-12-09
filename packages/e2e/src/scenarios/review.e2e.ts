@@ -51,12 +51,22 @@ test.describe('course reviews in the student portal', () => {
 
     await expect(page.getByText('Your review', { exact: true })).toBeVisible();
     await expect(page.getByText('(1 rating)')).toBeVisible();
-    await screenshot(page, 'the review after posting');
+    await expect(page.getByText('Your review', { exact: true })).toBeFocused();
+    await screenshot(page, 'the review after posting, focus on its summary');
 
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByRole('radio', { name: '1 star' })).toBeFocused();
+    await screenshot(page, 'focus on the first rating after choosing Edit');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Edit', exact: true }),
+    ).toBeFocused();
+    await screenshot(page, 'focus back on Edit after Cancel');
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('radio', { name: '5 stars' }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText(/· edited/).first()).toBeVisible();
+    await expect(page.getByText('Your review', { exact: true })).toBeFocused();
     await screenshot(page, 'the review after editing');
 
     await page.getByRole('button', { name: 'Delete review' }).click();
@@ -66,6 +76,8 @@ test.describe('course reviews in the student portal', () => {
       .getByRole('button', { name: 'Delete review' })
       .click();
     await expect(page.getByText('No ratings yet')).toBeVisible();
+    await expect(page.getByRole('radio', { name: '1 star' })).toBeFocused();
+    await screenshot(page, 'focus on the new form after deleting');
     await screenshot(page, 'the section after deleting the review');
   });
 });
@@ -106,9 +118,15 @@ test.describe('course reviews in the instructor portal', () => {
     await screenshot(page, 'a review waiting for a response');
 
     await page.getByRole('button', { name: /^Respond to .* review$/ }).click();
-    await page
-      .getByRole('textbox', { name: 'Response', exact: true })
-      .fill('Thanks, Sam!');
+    const response = page.getByRole('textbox', {
+      name: 'Response',
+      exact: true,
+    });
+    await page.getByRole('button', { name: 'Save response' }).click();
+    await expect(page.getByText('Write a response')).toBeVisible();
+    await expect(response).toBeFocused();
+    await screenshot(page, 'an empty response refused with an error');
+    await response.fill('Thanks, Sam!');
     await screenshot(page, 'the response dialog');
     await page.getByRole('button', { name: 'Save response' }).click();
     await expect(page.getByText('Thanks, Sam!')).toBeVisible();

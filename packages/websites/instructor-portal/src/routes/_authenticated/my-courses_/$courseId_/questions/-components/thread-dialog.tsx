@@ -22,6 +22,7 @@ import { Label } from '@discava/common-shadcn/components/ui/label';
 import { Skeleton } from '@discava/common-shadcn/components/ui/skeleton';
 import { Textarea } from '@discava/common-shadcn/components/ui/textarea';
 import { PostCard } from '@discava/common-shadcn/discussion/post-card';
+import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import {
   DISCUSSION_BODY_MAX,
@@ -35,7 +36,7 @@ import {
 import { useRef, useState } from 'react';
 import { useCoreApi } from '../../../../../../api';
 import type { LessonRef, LessonState } from './lessons';
-import { DeletePostButton, useModeration } from './moderation';
+import { DeletePostButton, runningOn, useModeration } from './moderation';
 
 interface Post {
   postId: string;
@@ -64,14 +65,19 @@ const readOnlyReason = (
 function ReplyForm({
   lesson,
   threadId,
+  body,
+  setBody,
 }: {
   lesson: LessonRef;
   threadId: string;
+  /** Held by the dialog, so closing it can ask before the text is lost. */
+  body: string;
+  setBody: (body: string) => void;
 }) {
   const trpc = useCoreApi();
   const queryClient = useQueryClient();
   const { postId, renew, renewIfTooOld } = usePostId();
-  const [body, setBody] = useState('');
+  const [missing, setMissing] = useState(false);
   const [status, setStatus] = useStatusMessage();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const reply = useMutation(
@@ -88,14 +94,16 @@ function ReplyForm({
       },
     }),
   );
-  const empty = body.trim() === '';
 
   return (
     <form
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!empty && !reply.isPending) {
+        if (body.trim() === '') {
+          setMissing(true);
+          textarea.current?.focus();
+        } else if (!reply.isPending) {
           reply.mutate({ ...lesson, threadId, postId: postId(), body });
         }
       }}
@@ -105,12 +113,25 @@ function ReplyForm({
         <Textarea
           ref={textarea}
           id="instructor-reply-body"
-          aria-describedby="instructor-reply-count"
+          aria-invalid={missing}
+          aria-describedby={
+            missing
+              ? 'instructor-reply-error instructor-reply-count'
+              : 'instructor-reply-count'
+          }
           value={body}
           rows={3}
           maxLength={DISCUSSION_BODY_MAX}
-          onChange={(event) => setBody(event.target.value)}
+          onChange={(event) => {
+            setBody(event.target.value);
+            setMissing(false);
+          }}
         />
+        {missing ? (
+          <p id="instructor-reply-error" className="text-xs text-destructive">
+            Write a reply
+          </p>
+        ) : null}
         <p
           id="instructor-reply-count"
           className="text-xs text-muted-foreground"
@@ -128,7 +149,6 @@ function ReplyForm({
         type="submit"
         pending={reply.isPending}
         pendingLabel="Posting…"
-        disabled={empty}
       >
         Post reply
       </PendingButton>
@@ -167,6 +187,7 @@ export function ThreadDialog({
   const coreApi = useCoreApi();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<unknown>();
+  const [replyText, setReplyText] = useState('');
   const moderation = useModeration(setActionError);
   const accept = useMutation(
     coreApi.discussion.accept.mutationOptions({
@@ -204,16 +225,22 @@ export function ThreadDialog({
                 type="button"
                 size="sm"
                 variant="outline"
-                pending={accept.isPending}
+                pending={
+                  accept.isPending &&
+                  (accept.variables?.postId ?? post.postId) === post.postId
+                }
                 pendingLabel="Marking…"
-                disabled={moderation.busy}
-                onClick={() =>
+                aria-disabled={busy || undefined}
+                onClick={() => {
+                  if (busy) {
+                    return;
+                  }
                   accept.mutate({
                     ...lesson,
                     threadId,
                     postId: isAccepted ? null : post.postId,
-                  })
-                }
+                  });
+                }}
               >
                 {isAccepted ? 'Remove answer' : 'Mark as answer'}
               </PendingButton>
@@ -222,28 +249,29 @@ export function ThreadDialog({
               type="button"
               size="sm"
               variant="outline"
-              pending={
-                hidden ? moderation.unhide.isPending : moderation.hide.isPending
-              }
+              pending={runningOn(
+                hidden ? moderation.unhide : moderation.hide,
+                post.postId,
+              )}
               pendingLabel={hidden ? 'Unhiding…' : 'Hiding…'}
-              disabled={
-                moderation.remove.isPending ||
-                accept.isPending ||
-                (hidden
-                  ? moderation.hide.isPending
-                  : moderation.unhide.isPending)
-              }
-              onClick={() =>
-                hidden
-                  ? moderation.unhide.mutate(ref)
-                  : moderation.hide.mutate(ref)
-              }
+              aria-disabled={busy || undefined}
+              onClick={() => {
+                if (busy) {
+                  return;
+                }
+                if (hidden) {
+                  moderation.unhide.mutate(ref);
+                } else {
+                  moderation.hide.mutate(ref);
+                }
+              }}
             >
               {hidden ? 'Unhide' : 'Hide'}
             </PendingButton>
             <DeletePostButton
               kind={post.kind}
-              disabled={busy}
+              pending={runningOn(moderation.remove, post.postId)}
+              busy={busy}
               onConfirm={() => moderation.remove.mutate(ref)}
             />
           </div>
@@ -294,27 +322,39 @@ export function ThreadDialog({
           ))}
         </ul>
         {query.hasNextPage ? (
-          <Button
+          <PendingButton
             type="button"
             variant="outline"
-            disabled={query.isFetchingNextPage}
+            pending={query.isFetchingNextPage}
+            pendingLabel="Loading…"
             onClick={() => query.fetchNextPage()}
           >
             Load more
-          </Button>
+          </PendingButton>
         ) : null}
         {reason ? (
           <p className="text-sm text-muted-foreground">{reason}</p>
         ) : (
-          <ReplyForm lesson={lesson} threadId={threadId} />
+          <ReplyForm
+            lesson={lesson}
+            threadId={threadId}
+            body={replyText}
+            setBody={setReplyText}
+          />
         )}
       </>
     );
   }
 
+  const { contentProps, requestClose, confirmation } = useDiscardGuard({
+    dirty: replyText.trim() !== '',
+    discard: onClose,
+  });
+
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && requestClose()}>
       <DialogContent
+        {...contentProps}
         className="max-h-[85vh] overflow-y-auto sm:max-w-2xl"
         onCloseAutoFocus={(event) => {
           const target =
@@ -337,6 +377,7 @@ export function ThreadDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">{content}</div>
+        {confirmation}
       </DialogContent>
     </Dialog>
   );

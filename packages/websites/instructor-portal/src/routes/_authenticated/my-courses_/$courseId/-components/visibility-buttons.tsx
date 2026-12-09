@@ -4,6 +4,7 @@
  */
 
 import { ErrorAlert } from '@discava/common-shadcn/components/error-alert';
+import { PendingButton } from '@discava/common-shadcn/components/pending-button';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -132,9 +133,10 @@ function VisibilityDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button
+          <PendingButton
             type="button"
-            disabled={isPending}
+            pending={isPending}
+            pendingLabel={publish ? 'Publishing…' : 'Hiding…'}
             onClick={async () => {
               try {
                 await onConfirm();
@@ -145,12 +147,8 @@ function VisibilityDialog({
               setOpen(false);
             }}
           >
-            {isPending
-              ? publish
-                ? 'Publishing…'
-                : 'Hiding…'
-              : `${action} ${noun}`}
-          </Button>
+            {`${action} ${noun}`}
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

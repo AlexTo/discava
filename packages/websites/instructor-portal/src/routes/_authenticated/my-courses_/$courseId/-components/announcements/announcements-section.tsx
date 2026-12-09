@@ -9,10 +9,9 @@ import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
+import { formatDateTime } from '../../../../../../lib/date-time';
 import { AnnouncementForm } from './announcement-form';
 import { DeleteAnnouncementDialog } from './delete-announcement-dialog';
-
-const absoluteTime = (iso: string) => new Date(iso).toLocaleString();
 
 /**
  * A course's announcements: the form to post one, and the list with edit and
@@ -117,9 +116,9 @@ export function AnnouncementsSection({
                         <p className="text-xs text-muted-foreground">
                           <time
                             dateTime={item.createdAt}
-                            title={absoluteTime(item.createdAt)}
+                            title={formatDateTime(item.createdAt)}
                           >
-                            {absoluteTime(item.createdAt)}
+                            {formatDateTime(item.createdAt)}
                           </time>
                           {item.editedAt ? (
                             <>
@@ -127,9 +126,9 @@ export function AnnouncementsSection({
                               ·{' '}
                               <time
                                 dateTime={item.editedAt}
-                                title={absoluteTime(item.editedAt)}
+                                title={formatDateTime(item.editedAt)}
                               >
-                                edited {absoluteTime(item.editedAt)}
+                                edited {formatDateTime(item.editedAt)}
                               </time>
                             </>
                           ) : null}

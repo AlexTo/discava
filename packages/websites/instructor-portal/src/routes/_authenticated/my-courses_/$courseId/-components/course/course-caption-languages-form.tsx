@@ -10,7 +10,7 @@ import { Checkbox } from '@discava/common-shadcn/components/ui/checkbox';
 import { Label } from '@discava/common-shadcn/components/ui/label';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { useReportUnsavedChanges } from './unsaved-changes-context';
 
@@ -26,6 +26,7 @@ export function CourseCaptionLanguagesForm({
   courseId: string;
   readOnly?: boolean;
 }) {
+  const limitId = useId();
   const trpc = useInstructorApi();
   const queryClient = useQueryClient();
   // The course editor's route asks for these too; the form uses that answer
@@ -106,6 +107,7 @@ export function CourseCaptionLanguagesForm({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (draft === null) return;
         void handleSave();
       }}
     >
@@ -123,7 +125,10 @@ export function CourseCaptionLanguagesForm({
           {apiErrorMessage(save.error)}
         </ErrorAlert>
       )}
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul
+        className="grid gap-3 sm:grid-cols-2"
+        aria-describedby={atLimit && !locked ? limitId : undefined}
+      >
         {supported.map(({ tag, label, nativeLabel }) => {
           const checked = selected.includes(tag);
           return (
@@ -144,8 +149,9 @@ export function CourseCaptionLanguagesForm({
           );
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">
-        {selected.length} of {maxLanguages}
+      <p id={limitId} className="text-xs text-muted-foreground">
+        {selected.length} of {maxLanguages} languages chosen.
+        {atLimit && !locked && ' Untick one to choose another.'}
       </p>
       {removed.length > 0 && (
         <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
@@ -164,7 +170,10 @@ export function CourseCaptionLanguagesForm({
             type="submit"
             pending={save.isPending}
             pendingLabel="Saving…"
-            disabled={draft === null}
+            aria-disabled={draft === null || undefined}
+            className={
+              draft === null ? 'cursor-not-allowed opacity-50' : undefined
+            }
           >
             Save
           </PendingButton>

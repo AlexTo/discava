@@ -61,6 +61,38 @@ describe('CreateCourseDialog', () => {
     expect(screen.getByText('5 / 2000 characters')).toBeInTheDocument();
   });
 
+  it('counts the title characters, out of 200', async () => {
+    const { user } = renderDialog();
+
+    await user.click(screen.getByRole('button', { name: 'New course' }));
+    expect(screen.getByText('0 / 200 characters')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Course title'), 'Hello');
+    expect(screen.getByText('5 / 200 characters')).toBeInTheDocument();
+  });
+
+  it('shows a plain-language message for a title over 200 characters and does not create the course', async () => {
+    const { calls, user } = renderDialog();
+
+    await user.click(screen.getByRole('button', { name: 'New course' }));
+    await user.click(screen.getByLabelText('Course title'));
+    await user.paste('a'.repeat(201));
+
+    const title = screen.getByLabelText('Course title');
+    expect(
+      screen.getByText('Keep the title under 200 characters'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Too big/)).not.toBeInTheDocument();
+    expect(screen.getByText('201 / 200 characters')).toBeInTheDocument();
+    expect(title).toBeInvalid();
+    expect(title).toHaveAccessibleDescription(
+      'Keep the title under 200 characters',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(calls).toEqual([]);
+  });
+
   it('creates the course with the trimmed title and summary, closes, and navigates to the new course', async () => {
     const { calls, user } = renderDialog({
       'course.create': () => ({ courseId: 'course-42' }),

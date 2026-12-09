@@ -78,8 +78,10 @@ const router = t.router({
 });
 
 const USER_SUB = 'student-1';
-const call = (sub: string | null = USER_SUB) =>
-  callerFor(router, { sub: sub ?? undefined });
+const call = (
+  sub: string | null = USER_SUB,
+  groups: string[] = ['student', 'instructor'],
+) => callerFor(router, { sub: sub ?? undefined, groups });
 
 const notification = (n: number, extra: Record<string, unknown> = {}) => ({
   userId: USER_SUB,
@@ -299,6 +301,33 @@ describe('notification.preferences', () => {
       'required',
       'type',
     ]);
+  });
+
+  it('offers a student-only caller no instructor notifications', async () => {
+    const result = await call(USER_SUB, ['student']).preferences();
+    const types = result.map((p) => p.type);
+    for (const type of [
+      'assignment.submissions_received',
+      'course_review.approved',
+      'course_review.changes_requested',
+      'course_review.taken_down',
+      'course_review.restored',
+      'review.received',
+    ]) {
+      expect(types).not.toContain(type);
+    }
+    expect(types).toContain('assignment.returned');
+    expect(types).toHaveLength(12);
+  });
+
+  it('offers admins the instructor notifications too', async () => {
+    const result = await call(USER_SUB, ['admin']).preferences();
+    expect(result.map((p) => p.type)).toContain('review.received');
+  });
+
+  it('gives every row a distinct name', async () => {
+    const names = (await call().preferences()).map((p) => p.name);
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it('has one Certificates row and none for the reminder', async () => {

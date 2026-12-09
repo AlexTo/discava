@@ -5,6 +5,7 @@
 
 import { readFile } from 'node:fs/promises';
 import {
+  type ApiUser,
   apiUser,
   connectLocalPayments,
   connectLocalStripe,
@@ -253,6 +254,14 @@ test('the course editor fits a phone', async ({ page }) => {
     await screenshot(page, 'course editor at phone width', { fullPage: true });
   });
 
+  await test.step('the landing page checklist\'s "Add it" links are big enough to hit', async () => {
+    const addIt = page.getByRole('link', { name: /^Add it: / });
+    for (const link of await addIt.all()) {
+      await expectTargetAtLeast24(link);
+    }
+    await screenshot(page, 'landing page checklist Add it links');
+  });
+
   await test.step('the editor does not scroll sideways at 200% text zoom on a desktop', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     // Scaling the root font size makes rem lengths follow, as text-only zoom
@@ -341,6 +350,23 @@ test('the course editor fits a phone', async ({ page }) => {
     await expect(dialog).toBeHidden();
   });
 
+  await test.step('a new quiz fits with a long word in its description', async () => {
+    await page
+      .getByRole('button', { name: 'Quiz', exact: true })
+      .last()
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'New quiz' });
+    await dialog
+      .getByLabel('Description (optional)')
+      .fill(`Read this first: ${longWord}`);
+    await expectDialogFits(dialog);
+    await expectOnScreen(dialog.getByRole('button', { name: 'Close' }));
+    await screenshot(page, 'new quiz with a long word in the description');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   await test.step('the video questions fit, with Save in reach', async () => {
     const dialog = await openVideoQuestions(page, 'Video');
     await expectDialogFits(dialog);
@@ -423,7 +449,7 @@ test('the instructor pages fit a phone with long content', async ({
   // An item added to a published course starts hidden.
   await instructor.instructor.contentItem.publish.mutate(longQuiz);
 
-  const students = [];
+  const students: ApiUser[] = [];
   for (const [index, name] of [
     'Ann',
     'Ben',
@@ -529,7 +555,22 @@ test('the instructor pages fit a phone with long content', async ({
     await screenshot(page, 'course analytics at phone width');
   });
 
-  await test.step('the most-missed table keeps Misses and Miss rate inside the card at desktop width', async () => {
+  await test.step('the most-missed table scrolls inside a named region at phone width', async () => {
+    const card = page.getByRole('article', { name: 'Long question' });
+    await expect(card).toContainText('6 students', { timeout: 30_000 });
+    await card.getByRole('button', { name: 'Show analysis' }).click();
+    const region = card.getByRole('region', {
+      name: 'Most-missed questions for Long question',
+    });
+    await expect(region).toBeVisible();
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await expectNoSidewaysScroll(page);
+    await screenshot(page, 'most-missed table at phone width', {
+      fullPage: true,
+    });
+  });
+
+  await test.step('the most-missed table keeps its figures inside the card at desktop width', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${PORTALS.instructor}/dashboard/${courseId}`);
     // The title's long word must not widen the page beside the sidebar.
@@ -545,7 +586,9 @@ test('the instructor pages fit a phone with long content', async ({
       name: 'Most-missed questions for Long question',
     });
     await expect(table.getByText(longQuestion)).toBeVisible();
-    for (const name of ['Misses', 'Miss rate']) {
+    // A word too long for the column breaks inside it, so the figures stay in
+    // view.
+    for (const name of ['Attempts', 'Misses', 'Miss rate']) {
       const header = table.getByRole('columnheader', { name });
       const [inner, outer] = await Promise.all([
         header.boundingBox(),
@@ -587,9 +630,18 @@ test('the instructor pages fit a phone with long content', async ({
   });
 
   await test.step('reviews', async () => {
+    await instructor.instructor.review.respond.mutate({
+      courseId,
+      reviewerId: students[0].sub,
+      text: 'Thanks for the feedback.',
+    });
     await page.goto(`${PORTALS.instructor}/my-courses/${courseId}/reviews`);
     await expect(page.getByRole('list').last()).toBeVisible();
+    await expectOnScreen(
+      page.getByRole('button', { name: /^(Edit|Delete) response/ }),
+    );
     await expectNoSidewaysScroll(page);
+    await screenshot(page, 'reviews with a response at phone width');
   });
 
   await test.step('the submissions list and a submission', async () => {
@@ -609,7 +661,21 @@ test('the instructor pages fit a phone with long content', async ({
       page.getByRole('table', { name: 'Earnings in USD' }),
     ).toBeVisible({ timeout: 30_000 });
     await expectNoSidewaysScroll(page);
+    // A table wider than the phone scrolls in a region the keyboard reaches.
+    const region = page.getByRole('region', { name: 'Earnings in USD' });
+    await expect(region).toHaveAttribute('tabindex', '0');
+    await region.focus();
+    await expect(region).toBeFocused();
     await screenshot(page, 'earnings at phone width', { fullPage: true });
+    await screenshot(page, 'earnings table scroll region focused');
+
+    // The Orders table scrolls in its own named, focusable region.
+    await page.getByRole('button', { name: 'Show orders' }).first().click();
+    const orders = page.getByRole('region', { name: /^Orders for / });
+    await expect(orders).toHaveAttribute('tabindex', '0');
+    await orders.focus();
+    await expect(orders).toBeFocused();
+    await screenshot(page, 'earnings orders scroll region focused');
   });
 });
 
@@ -826,5 +892,26 @@ test('the changes-requested banner fits a phone with 5,000 characters of feedbac
       page,
       'changes requested banner with 5,000 characters at phone width',
     );
+  });
+});
+
+// On a touch tablet (no hover, 768px or wider) a content item's Hide, Edit and
+// Remove buttons are shown, not faded out until hover (#1773).
+test.describe('on a touch tablet', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("a content item's Edit button is visible", async ({ page }) => {
+    const ivy = newUser('Ivy', ['instructor']);
+    const { courseId } = await createDraftCourseViaApi(
+      await apiUserFor(ivy),
+      uniqueName('E2E tablet item controls'),
+    );
+
+    await page.goto(`${PORTALS.instructor}/my-courses/${courseId}`);
+    await signIn(page, ivy);
+    const edit = page.getByRole('button', { name: 'Edit Reading 1' });
+    await expect(edit).toBeVisible();
+    await expect(edit).toHaveCSS('opacity', '1');
+    await screenshot(page, 'tablet content item controls');
   });
 });

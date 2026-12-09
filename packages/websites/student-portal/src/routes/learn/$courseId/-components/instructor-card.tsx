@@ -49,7 +49,7 @@ export function InstructorCard({
           <Link
             to="/instructors/$handle"
             params={{ handle: instructor.handle }}
-            className="mt-2 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="mt-2 inline-flex min-h-6 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             View profile
           </Link>

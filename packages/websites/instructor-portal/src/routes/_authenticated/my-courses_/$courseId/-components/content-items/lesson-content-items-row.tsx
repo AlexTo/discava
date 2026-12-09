@@ -17,7 +17,12 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useInstructorApi } from '../../../../../../api';
 import { HiddenBadge } from '../hidden-badge';
-import { DragHandle, ROW_CONTROLS, SortableList } from '../sortable-list';
+import {
+  DragHandle,
+  ITEM_BUTTON_FADE,
+  ROW_CONTROLS,
+  SortableList,
+} from '../sortable-list';
 import { ContentItemVisibilityButton } from '../visibility-buttons';
 import { AttachLessonFileDialog } from './attach-lesson-file-dialog';
 import {
@@ -179,7 +184,7 @@ export function LessonContentItemsRow({
               title={item.title}
               visibility={item.visibility}
               draft={draft}
-              className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+              className={ITEM_BUTTON_FADE}
             />
             <QuizBuilderDialog
               courseId={courseId}
@@ -192,7 +197,7 @@ export function LessonContentItemsRow({
                   size="icon-sm"
                   type="button"
                   aria-label={`Edit ${item.title}`}
-                  className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+                  className={ITEM_BUTTON_FADE}
                 >
                   <PencilLine />
                 </Button>
@@ -240,7 +245,7 @@ export function LessonContentItemsRow({
               title={item.title}
               visibility={item.visibility}
               draft={draft}
-              className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+              className={ITEM_BUTTON_FADE}
             />
             <AttachLessonFileDialog
               courseId={courseId}
@@ -257,7 +262,7 @@ export function LessonContentItemsRow({
                   size="icon-sm"
                   type="button"
                   aria-label={`Edit ${item.title}`}
-                  className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+                  className={ITEM_BUTTON_FADE}
                 >
                   <PencilLine />
                 </Button>
@@ -319,7 +324,7 @@ export function LessonContentItemsRow({
                   : `Questions for ${item.title}`
               }
               disabled={!isPlayable(item)}
-              className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+              className={ITEM_BUTTON_FADE}
             >
               {item.questions?.length
                 ? `Questions (${item.questions.length})`
@@ -342,7 +347,7 @@ export function LessonContentItemsRow({
                     size="sm"
                     type="button"
                     aria-label={`Captions for ${item.title}`}
-                    className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+                    className={ITEM_BUTTON_FADE}
                   >
                     Captions
                   </Button>
@@ -358,7 +363,7 @@ export function LessonContentItemsRow({
               title={item.title}
               visibility={item.visibility}
               draft={draft}
-              className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+              className={ITEM_BUTTON_FADE}
             />
             <AttachLessonVideoDialog
               courseId={courseId}
@@ -383,7 +388,7 @@ export function LessonContentItemsRow({
                   size="icon-sm"
                   type="button"
                   aria-label={`Edit ${item.title}`}
-                  className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+                  className={ITEM_BUTTON_FADE}
                 >
                   <PencilLine />
                 </Button>
@@ -422,7 +427,7 @@ export function LessonContentItemsRow({
               title={item.title}
               visibility={item.visibility}
               draft={draft}
-              className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+              className={ITEM_BUTTON_FADE}
             />
             <EditLessonTextDialog
               courseId={courseId}
@@ -438,7 +443,7 @@ export function LessonContentItemsRow({
                   size="icon-sm"
                   type="button"
                   aria-label={`Edit ${item.title}`}
-                  className="transition-opacity sm:opacity-0 sm:group-hover/resource:opacity-100 focus-visible:opacity-100"
+                  className={ITEM_BUTTON_FADE}
                 >
                   <PencilLine />
                 </Button>
