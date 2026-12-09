@@ -148,6 +148,7 @@ test('the home page queues work waiting for grading across courses', async ({
       await expect(page.getByText(sample)).toHaveCount(0);
     }
     await screenshot(page, 'grading queue on the home page');
+    await screenshot(page, 'grading queue with its count labelled waiting');
   });
 
   await test.step('an entry opens its review page, and returning it empties its place', async () => {
