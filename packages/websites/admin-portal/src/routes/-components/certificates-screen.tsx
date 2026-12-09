@@ -27,6 +27,7 @@ import { useDiscardGuard } from '@discava/common-shadcn/hooks/use-discard-guard'
 import { usePageTitle } from '@discava/common-shadcn/hooks/use-page-title';
 import { useReturnFocus } from '@discava/common-shadcn/hooks/use-return-focus';
 import { apiErrorMessage } from '@discava/common-web-utils/api-errors';
+import { formatDate } from '@discava/common-web-utils/date-time';
 import { useRuntimeConfig } from '@discava/common-web-utils/runtime-config';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -54,7 +55,7 @@ const REASONS: { value: Reason; label: string }[] = [
 const reasonLabel = (reason: string | undefined) =>
   REASONS.find((r) => r.value === reason)?.label ?? 'Other';
 
-const date = (iso: string) => new Date(iso).toLocaleDateString();
+const date = formatDate;
 
 function RevokeDialog({
   certificateId,
